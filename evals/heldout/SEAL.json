@@ -1,0 +1,96 @@
+{
+  "format": "triage-heldout-seal/1",
+  "set": "H",
+  "policy": "docs/gate-policy.md v1 (frozen 15 Dec 2026)",
+  "sealedAt": "2026-12-15T10:03:45.721Z",
+  "cipher": "age v1, X25519 recipient, ASCII armor (age-encryption 0.3.1)",
+  "recipient": "age16u2w92avu6kq04093cw5nuw5x7z9ylu5c0v2a2spcasgutx09ppsuafyju",
+  "ciphertext": {
+    "file": "heldout.yaml.age",
+    "sha256": "7696355eb0140cfee49f58f111af49cd335c6cabcaf47991a1f96e37f73376dd",
+    "bytes": 335712
+  },
+  "plaintext": {
+    "sha256": "5ce44e860956eb9476b4ee8a61d5c89193a7f070e84d59c466ffb2a70dfea31f",
+    "bytes": 247611
+  },
+  "files": [
+    {
+      "name": "h-00-base.yaml",
+      "sha256": "8614434d9a6225e480b8ec59fef846cdf7240817a502e720ebb4ca30a870dc88",
+      "documents": 1
+    },
+    {
+      "name": "h-01-dependency-sequence.yaml",
+      "sha256": "9def308d63ae2228de25e94c261dc096b3acb755eebad20d7d28f9b15ba830d1",
+      "documents": 23
+    },
+    {
+      "name": "h-02-downgrade-syntax.yaml",
+      "sha256": "508a6574257be5576c7713fc29f04ec4fd55226d684a4e1b1a2f77c4ca11528e",
+      "documents": 19
+    },
+    {
+      "name": "h-03-ddic-component.yaml",
+      "sha256": "c6f299f6f6b96a2d18dee2ebab4151cb5c1af9b2bb5fe581be2314d967f6157d",
+      "documents": 17
+    },
+    {
+      "name": "h-04-critical-code.yaml",
+      "sha256": "8027030266c69441424d408db7b4bab4693c4983b81d1e235ceabf6af63d360e",
+      "documents": 20
+    },
+    {
+      "name": "h-05-policy-customizing.yaml",
+      "sha256": "bbf04b5496821c0ebb1f56ee89959d7b80518c6b2d6bd506284bd9bb2cc2c8b9",
+      "documents": 20
+    },
+    {
+      "name": "h-06-deleted-template-clean.yaml",
+      "sha256": "f61a5a3313bd78657259dfb7447dee743a10bf5e544a1fbce978fd646f051dec",
+      "documents": 21
+    }
+  ],
+  "summary": {
+    "total": 120,
+    "byDecision": {
+      "BLOCK": 72,
+      "PASS": 33,
+      "WARN": 15
+    },
+    "byClass": {
+      "clean": 12,
+      "code_rules": 15,
+      "component_level": 6,
+      "critical_object": 5,
+      "customizing_conflict": 5,
+      "ddic_consistency": 11,
+      "deleted_referenced": 5,
+      "downgrade": 8,
+      "incomplete_tasks": 4,
+      "missing_dependency": 14,
+      "parallel_collision": 5,
+      "sequence": 9,
+      "syntax_target": 11,
+      "template_protection": 4,
+      "ticket_policy": 6
+    },
+    "byModule": {
+      "gate": 120
+    },
+    "byTargetRole": {
+      "PRD": 118,
+      "QAS": 2
+    }
+  },
+  "parseCheck": {
+    "sources": 97,
+    "problems": 0
+  },
+  "limitations": [
+    "The same builder (Claude, an AI model, in one working session) wrote H and then writes the engine. Sealing stops anyone from re-reading or tuning against H's exact content from now on; it can't remove what the author already knows about the case designs. Read H's results as a check against labels fixed before any engine code existed, not as an independent blind test. The live set (L) and third-party cases are the blind tests.",
+    "H was written from general SAP transport-management knowledge for a fictional company (Orrin Foods); no external source was recorded per case.",
+    "Deleting the plaintext is best effort (overwrite, then unlink). SSD wear levelling, file history, backups and the authoring session's own transcript can keep copies.",
+    "Labels follow docs/gate-policy.md v1. Where the policy is a judgment call, H records that judgment; it is not a claim about how every SAP team would rule."
+  ]
+}

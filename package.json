@@ -1,0 +1,48 @@
+{
+  "name": "triage",
+  "private": true,
+  "version": "0.0.0",
+  "description": "TRiage v2: the agentic release gate for SAP",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.34.5",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=10.34.0"
+  },
+  "scripts": {
+    "preinstall": "node scripts/only-allow-pnpm.mjs",
+    "dev": "turbo run dev --parallel --filter=!@triage/ml",
+    "dev:all": "turbo run dev --parallel",
+    "db:dev": "pnpm --filter @triage/db run pglite:serve",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "turbo run test",
+    "evals": "pnpm --filter @triage/evals run evals",
+    "evals:gate": "pnpm --filter @triage/evals run gate",
+    "heldout:seal": "pnpm --filter @triage/evals run heldout:seal",
+    "heldout:verify": "pnpm --filter @triage/evals run heldout:verify"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^22.15.0",
+    "tsx": "4.23.16",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@biomejs/biome",
+      "@swc/core",
+      "@temporalio/core-bridge",
+      "esbuild",
+      "protobufjs",
+      "sharp",
+      "unrs-resolver",
+      "@parcel/watcher"
+    ]
+  }
+}

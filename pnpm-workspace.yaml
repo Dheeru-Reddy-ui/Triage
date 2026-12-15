@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+autoInstallPeers: true
+strictPeerDependencies: false
+linkWorkspacePackages: true
+saveExact: true

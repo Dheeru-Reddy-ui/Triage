@@ -1,0 +1,53 @@
+# dependencies and build output
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+storybook-static/
+*.tsbuildinfo
+next-env.d.ts
+
+# environment and secrets: never in git
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+!infra/**/*.key.example
+
+# sealed held-out set: only ciphertext and hashes are committed
+evals/heldout/plain/
+evals/heldout/*.yaml
+!evals/heldout/README.md
+
+# local data
+.data/
+data/repos/
+data/cache/
+data/pglite/
+
+# python
+apps/ml/.venv/
+__pycache__/
+*.pyc
+apps/ml/mlruns/
+apps/ml/artifacts/tmp/
+
+# test output
+playwright-report/
+test-results/
+reports/tmp/
+.lighthouseci/
+.stryker-tmp/
+reports/mutation/
+
+# os / editor
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

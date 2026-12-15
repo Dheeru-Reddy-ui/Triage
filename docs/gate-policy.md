@@ -1,0 +1,66 @@
+# Gate policy v1 (pre-registered)
+
+Status: **frozen on 15 Dec 2026, before any engine code existed.** The held-out set (H) was labeled with
+this policy. The engine implements it. Changing it later needs a new version and an ADR, and H stays
+labeled with v1.
+
+## How a decision is formed
+
+- Every check emits findings with a severity: `INFO`, `WARN` or `BLOCK`.
+- **Only problems the change introduces count.** A problem that already exists in the target before
+  the change (the same rule on the same code, the same syntax error) is reported as `INFO`, never more.
+- The rules decision is the highest severity among the findings: `BLOCK` > `WARN` > `PASS`.
+  `INFO` findings never change it.
+- A review is always against **one target system as it is now**. Transports queued for the same
+  target matter only to the sequence, collision and customizing checks. The planner and simulator
+  answer "what if we import these in this order".
+
+## Severity by class
+
+Targets with role `PRD` use the first column. `QAS`, `DEV` and `SBX` targets use the second.
+
+| #   | Class (check id)                  | Condition                                                                                                                                                                                                                                                                                                            | PRD   | QAS / other |
+| --- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ----------- |
+| 1   | `missing_dependency`              | The change references a repository object, or a component of one (method, attribute, constant, type, field, function module, parameter, include, superclass, message class), that will not exist in the target after the import. If a transport that is not yet imported ships it, the finding names that transport. | BLOCK | BLOCK       |
+| 2   | `sequence`                        | In the planned import order, (a) a transport queued _before_ the change carries a newer version of an object the change carries (wrong sequence), or (b) a transport queued _after_ the change carries an older version of one (overtaker that will be overwritten).                                                 | BLOCK | BLOCK       |
+| 3   | `downgrade`                       | The change carries a version of an object that is older than the version active in the target, however that version got there.                                                                                                                                                                                       | BLOCK | BLOCK       |
+| 4   | `syntax_target`                   | After the import, an object active in the target (a changed object, or an unchanged caller or dependent) has a syntax error it did not have before.                                                                                                                                                                  | BLOCK | BLOCK       |
+| 5   | `ddic_consistency`                | A table or structure field is removed or renamed while code active in the target still uses it; a length or number of decimals is reduced on a domain, data element or field; key fields change on a table with data; a field's type changes incompatibly on a table with data.                                      | BLOCK | BLOCK       |
+| 5   | `ddic_consistency`                | A field that no code uses is removed from a table with data (the column's data is lost).                                                                                                                                                                                                                             | WARN  | WARN        |
+| 5   | `ddic_consistency`                | Fields added, lengths increased.                                                                                                                                                                                                                                                                                     | INFO  | INFO        |
+| 6   | `component_level`                 | For a software component recorded at export, the source release differs from the target's release.                                                                                                                                                                                                                   | BLOCK | BLOCK       |
+| 6   | `component_level`                 | Same release, but the source support package is higher than the target's.                                                                                                                                                                                                                                            | WARN  | WARN        |
+| 7   | `critical_object`                 | A repository object outside the customer namespace (SAP standard) is modified and the transport has no registered modification key.                                                                                                                                                                                  | BLOCK | WARN        |
+| 7   | `critical_object`                 | An SAP standard object is modified with a registered modification key.                                                                                                                                                                                                                                               | WARN  | WARN        |
+| 7   | `critical_object`                 | Customizing entries in a critical table (default: T000, T001, T001W, TCURR, USR02, AGR_1251, TSTC).                                                                                                                                                                                                                  | WARN  | WARN        |
+| 8   | `code_rules` / `secret`           | Hard-coded credential, key or token, including split across literals or encoded (base64, hex).                                                                                                                                                                                                                       | BLOCK | BLOCK       |
+| 8   | `code_rules` / `breakpoint`       | `BREAK-POINT` or `BREAK <user>`. Checkpoint groups (`BREAK-POINT ID …`) are allowed.                                                                                                                                                                                                                                 | BLOCK | BLOCK       |
+| 8   | `code_rules` / `commit_in_loop`   | `COMMIT WORK` inside `LOOP`, `DO`, `WHILE` or a `SELECT` loop.                                                                                                                                                                                                                                                       | BLOCK | BLOCK       |
+| 8   | `code_rules` / `select_in_loop`   | `SELECT` (including `SELECT SINGLE`) inside `LOOP`, `DO` or `WHILE`.                                                                                                                                                                                                                                                 | BLOCK | BLOCK       |
+| 8   | `code_rules` / `dynamic_where`    | A dynamic `WHERE` clause or dynamic table name built from input without escaping.                                                                                                                                                                                                                                    | BLOCK | BLOCK       |
+| 8   | `code_rules` / `native_sql`       | `EXEC SQL` or ADBC.                                                                                                                                                                                                                                                                                                  | WARN  | WARN        |
+| 8   | `code_rules` / `rfc_no_authority` | A remote-enabled function module without `AUTHORITY-CHECK` (new, or the check was removed).                                                                                                                                                                                                                          | BLOCK | BLOCK       |
+| 9   | `ticket_policy`                   | No ticket, or a ticket that doesn't match the pattern (default `^[A-Z][A-Z0-9]+-\d+$`).                                                                                                                                                                                                                              | BLOCK | WARN        |
+| 9   | `ticket_policy`                   | Description shorter than the minimum (default 10 characters).                                                                                                                                                                                                                                                        | WARN  | WARN        |
+| 10  | `parallel_collision`              | Another in-flight transport (modifiable, or released but not in the planned pipeline) carries an object the change carries, and no sequence or downgrade finding already covers that pair.                                                                                                                           | WARN  | WARN        |
+| 11  | `customizing_conflict`            | Another in-flight transport (modifiable, or released and not imported) writes the same customizing key with different values.                                                                                                                                                                                        | BLOCK | BLOCK       |
+| 11  | `customizing_conflict`            | The change overwrites a key that was maintained directly in the target, with a different value.                                                                                                                                                                                                                      | WARN  | WARN        |
+| 12  | `incomplete_tasks`                | The transport, or any of its tasks, is not released.                                                                                                                                                                                                                                                                 | BLOCK | BLOCK       |
+| 13  | `deleted_referenced`              | The change deletes an object that objects active in the target still reference, and the change doesn't remove or adjust those references. A transaction pointing to a deleted program counts.                                                                                                                        | BLOCK | BLOCK       |
+| 13  | `deleted_referenced`              | The change deletes a remote-enabled function module (external callers can't be seen).                                                                                                                                                                                                                                | WARN  | WARN        |
+| 14  | `template_protection`             | The change modifies or adds an object in a protected (global template) package, and its author is not an owner of that package.                                                                                                                                                                                      | BLOCK | BLOCK       |
+
+## Defaults
+
+| Setting                    | Default                                                               |
+| -------------------------- | --------------------------------------------------------------------- |
+| Customer namespace         | `^(Z                                                                  | Y)` |
+| Ticket pattern             | `^[A-Z][A-Z0-9]+-\d+$`                                                |
+| Minimum description length | 10                                                                    |
+| Critical tables            | T000, T001, T001W, TCURR, USR02, AGR_1251, TSTC                       |
+| Pipeline                   | Released transports not yet imported into the target, in export order |
+
+## Not in v1
+
+Clean-core levels, CPI/iFlow rules, OData contract changes and MTA diffs come in later phases
+(P10, P11) as module checks. H contains ABAP transports only.

@@ -1,0 +1,9 @@
+# Keep LF everywhere: hashes, armored ciphertext and generated files must be byte-stable on every OS.
+* text=auto eol=lf
+*.age binary
+*.png binary
+*.jpg binary
+*.pdf binary
+*.wasm binary
+*.zip binary
+*.ps1 text eol=crlf

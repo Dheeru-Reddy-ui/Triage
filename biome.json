@@ -1,0 +1,71 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/.next",
+      "!**/.turbo",
+      "!**/coverage",
+      "!**/storybook-static",
+      "!**/next-env.d.ts",
+      "!evals/heldout",
+      "!data",
+      "!apps/ml",
+      "!packages/sdk/src/gen",
+      "!packages/policies/wasm"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 110
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" }
+  },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": { "noNonNullAssertion": "off", "useTemplate": "off" },
+      "suspicious": { "noExplicitAny": "warn", "noConsole": "off" },
+      "complexity": { "noForEach": "off" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/core/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "fs": "packages/core is pure: no I/O. Load data in services and pass it in.",
+                  "node:fs": "packages/core is pure: no I/O. Load data in services and pass it in.",
+                  "node:fs/promises": "packages/core is pure: no I/O.",
+                  "fs/promises": "packages/core is pure: no I/O.",
+                  "node:net": "packages/core is pure: no I/O.",
+                  "node:http": "packages/core is pure: no I/O.",
+                  "node:https": "packages/core is pure: no I/O.",
+                  "node:child_process": "packages/core is pure: no I/O.",
+                  "child_process": "packages/core is pure: no I/O.",
+                  "pg": "packages/core is pure: no database access.",
+                  "undici": "packages/core is pure: no network access.",
+                  "@triage/db": "packages/core is pure: no database access.",
+                  "@triage/ai": "packages/core never calls models; packages/ai depends on core, not the reverse."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

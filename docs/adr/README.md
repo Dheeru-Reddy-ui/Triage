@@ -14,3 +14,5 @@
 | [010](010-eval-policy.md)        | Evaluation policy: pre-registration, sealed held-out set, CI gates |
 | [011](011-toolchain-versions.md) | Toolchain versions differ from the plan                            |
 | [012](012-visual-design.md)      | Visual design system                                               |
+| [013](013-planner-policy.md)     | Planner and simulator policy v1                                    |
+| [014](014-structural-syntax.md)  | Syntax checks beyond abaplint, and one syntax finding per object   |

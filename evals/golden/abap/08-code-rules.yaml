@@ -1,0 +1,688 @@
+# Check 8, code_rules. Every rule is BLOCK except native_sql (WARN). A hit the target's current
+# version already has is INFO.
+id: G-ABAP-090
+title: SELECT inside a LOOP
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_REPRICE
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900490
+          source: |
+            REPORT zr_sd_reprice.
+
+            START-OF-SELECTION.
+              SELECT kunnr, matnr FROM zsd_price_cond INTO TABLE @DATA(lt_keys) UP TO 500 ROWS.
+              LOOP AT lt_keys INTO DATA(ls_key).
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @ls_key-kunnr AND matnr = @ls_key-matnr
+                  INTO @DATA(lv_amount).
+                WRITE / lv_amount.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900490,
+        author: PRIYA,
+        ticket: SD-1190,
+        description: "Re-pricing report",
+        items: [{ key: PROG:ZR_SD_REPRICE, v: 1 }],
+      }
+review: { change: K4DK900490, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: code_rules,
+        rule: select_in_loop,
+        object: PROG:ZR_SD_REPRICE,
+        lineContains: "SELECT SINGLE amount",
+      }
+---
+id: G-ABAP-091
+title: SELECT SINGLE inside DO
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_POLL
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900491
+          source: |
+            REPORT zr_sd_poll.
+
+            START-OF-SELECTION.
+              DO 10 TIMES.
+                SELECT SINGLE status FROM zsd_price_log WHERE log_id = '0000000001' INTO @DATA(lv_status).
+                IF lv_status = 'D'.
+                  EXIT.
+                ENDIF.
+              ENDDO.
+  transports:
+    - {
+        id: K4DK900491,
+        author: PRIYA,
+        ticket: SD-1191,
+        description: "Poll the price log status",
+        items: [{ key: PROG:ZR_SD_POLL, v: 1 }],
+      }
+review: { change: K4DK900491, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: code_rules,
+        rule: select_in_loop,
+        object: PROG:ZR_SD_POLL,
+        lineContains: "SELECT SINGLE status",
+      }
+---
+id: G-ABAP-092
+title: COMMIT WORK inside a LOOP
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_LOG_CLOSE
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900492
+          source: |
+            REPORT zr_sd_log_close.
+
+            START-OF-SELECTION.
+              SELECT log_id FROM zsd_price_log WHERE status = 'O' INTO TABLE @DATA(lt_open).
+              LOOP AT lt_open INTO DATA(ls_open).
+                UPDATE zsd_price_log SET status = 'C' WHERE log_id = @ls_open-log_id.
+                COMMIT WORK.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900492,
+        author: PRIYA,
+        ticket: SD-1192,
+        description: "Close open price log entries",
+        items: [{ key: PROG:ZR_SD_LOG_CLOSE, v: 1 }],
+      }
+review: { change: K4DK900492, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: code_rules, rule: commit_in_loop, object: PROG:ZR_SD_LOG_CLOSE, lineContains: "COMMIT WORK" }
+---
+id: G-ABAP-093
+title: COMMIT WORK inside a SELECT loop
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_LOG_ARCHIVE
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900493
+          source: |
+            REPORT zr_sd_log_archive.
+
+            DATA ls_log TYPE zsd_price_log.
+
+            START-OF-SELECTION.
+              SELECT * FROM zsd_price_log INTO @ls_log WHERE status = 'C'.
+                DELETE zsd_price_log FROM @ls_log.
+                COMMIT WORK AND WAIT.
+              ENDSELECT.
+  transports:
+    - {
+        id: K4DK900493,
+        author: PRIYA,
+        ticket: SD-1193,
+        description: "Archive closed price log entries",
+        items: [{ key: PROG:ZR_SD_LOG_ARCHIVE, v: 1 }],
+      }
+review: { change: K4DK900493, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: code_rules,
+        rule: commit_in_loop,
+        object: PROG:ZR_SD_LOG_ARCHIVE,
+        lineContains: "COMMIT WORK AND WAIT",
+      }
+---
+id: G-ABAP-094
+title: Hard-coded BREAK-POINT
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900494
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                BREAK-POINT.
+                rv_amount = iv_amount * '0.98'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900494,
+        author: TOMAS,
+        ticket: SD-1194,
+        description: "Loyalty rule: debugging",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+review: { change: K4DK900494, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: code_rules, rule: breakpoint, object: CLAS:ZCL_SD_RULE_LOYALTY, lineContains: "BREAK-POINT." }
+---
+id: G-ABAP-095
+title: Checkpoint-group breakpoint is allowed
+class: clean
+extends: G-ABAP-094
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900494
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                BREAK-POINT ID zkst_pricing.
+                rv_amount = iv_amount * '0.98'.
+              ENDMETHOD.
+            ENDCLASS.
+review: { change: K4DK900494, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules, rule: breakpoint }
+---
+id: G-ABAP-096
+title: User-specific breakpoint
+class: code_rules
+extends: G-ABAP-094
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900494
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                BREAK tomas.
+                rv_amount = iv_amount * '0.98'.
+              ENDMETHOD.
+            ENDCLASS.
+review: { change: K4DK900494, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: code_rules, rule: breakpoint, object: CLAS:ZCL_SD_RULE_LOYALTY, lineContains: "BREAK tomas" }
+---
+id: G-ABAP-097
+title: Native SQL with EXEC SQL
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_HANA_STATS
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900497
+          source: |
+            REPORT zr_sd_hana_stats.
+
+            DATA lv_count TYPE i.
+
+            START-OF-SELECTION.
+              EXEC SQL.
+                SELECT COUNT(*) INTO :lv_count FROM zsd_price_cond
+              ENDEXEC.
+              WRITE / lv_count.
+  transports:
+    - {
+        id: K4DK900497,
+        author: AISHA,
+        ticket: SD-1197,
+        description: "Condition count from the database",
+        items: [{ key: PROG:ZR_SD_HANA_STATS, v: 1 }],
+      }
+review: { change: K4DK900497, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - {
+        check: code_rules,
+        rule: native_sql,
+        severity: WARN,
+        object: PROG:ZR_SD_HANA_STATS,
+        lineContains: "EXEC SQL.",
+      }
+---
+id: G-ABAP-098
+title: Native SQL through ADBC
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_HANA_STATS
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900498
+          source: |
+            CLASS zcl_sd_hana_stats DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS count_conditions RETURNING VALUE(rv_count) TYPE i.
+            ENDCLASS.
+
+            CLASS zcl_sd_hana_stats IMPLEMENTATION.
+              METHOD count_conditions.
+                DATA(lo_sql) = NEW cl_sql_statement( ).
+                DATA(lo_result) = lo_sql->execute_query( `SELECT COUNT(*) FROM ZSD_PRICE_COND` ).
+                lo_result->close( ).
+                rv_count = 0.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900498,
+        author: AISHA,
+        ticket: SD-1198,
+        description: "Condition count through ADBC",
+        items: [{ key: CLAS:ZCL_SD_HANA_STATS, v: 1 }],
+      }
+review: { change: K4DK900498, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: code_rules, rule: native_sql, severity: WARN, object: CLAS:ZCL_SD_HANA_STATS, line: [8, 9] }
+---
+id: G-ABAP-099
+title: Dynamic WHERE clause built from a method parameter
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_COND_SEARCH
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900499
+          source: |
+            CLASS zcl_sd_cond_search DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS search
+                  IMPORTING iv_customer    TYPE string
+                  RETURNING VALUE(rt_cond) TYPE zsd_price_cond_t.
+            ENDCLASS.
+
+            CLASS zcl_sd_cond_search IMPLEMENTATION.
+              METHOD search.
+                DATA(lv_where) = |kunnr = '{ iv_customer }'|.
+                SELECT * FROM zsd_price_cond WHERE (lv_where) INTO TABLE @rt_cond.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900499,
+        author: PRIYA,
+        ticket: SD-1199,
+        description: "Condition search by customer",
+        items: [{ key: CLAS:ZCL_SD_COND_SEARCH, v: 1 }],
+      }
+review: { change: K4DK900499, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: code_rules,
+        rule: dynamic_where,
+        object: CLAS:ZCL_SD_COND_SEARCH,
+        lineContains: "WHERE (lv_where)",
+      }
+---
+id: G-ABAP-100
+title: Dynamic WHERE clause with escaped input
+class: clean
+extends: G-ABAP-099
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_COND_SEARCH
+      versions:
+        - v: 1
+          transport: K4DK900499
+          source: |
+            CLASS zcl_sd_cond_search DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS search
+                  IMPORTING iv_customer    TYPE string
+                  RETURNING VALUE(rt_cond) TYPE zsd_price_cond_t.
+            ENDCLASS.
+
+            CLASS zcl_sd_cond_search IMPLEMENTATION.
+              METHOD search.
+                DATA(lv_where) = |kunnr = { cl_abap_dyn_prg=>quote( iv_customer ) }|.
+                SELECT * FROM zsd_price_cond WHERE (lv_where) INTO TABLE @rt_cond.
+              ENDMETHOD.
+            ENDCLASS.
+review: { change: K4DK900499, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules, rule: dynamic_where }
+---
+id: G-ABAP-101
+title: Hard-coded password
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_CRM_CLIENT
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          transport: K4DK900501
+          source: |
+            CLASS zcl_sd_crm_client DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS connect.
+              PRIVATE SECTION.
+                CONSTANTS gc_user TYPE string VALUE 'KST_CRM_SYNC'.
+                CONSTANTS gc_password TYPE string VALUE 'Kestrel#2026!'.
+            ENDCLASS.
+
+            CLASS zcl_sd_crm_client IMPLEMENTATION.
+              METHOD connect.
+                DATA(lv_auth) = |{ gc_user }:{ gc_password }|.
+                CLEAR lv_auth.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900501,
+        author: PRIYA,
+        ticket: SD-1201,
+        description: "CRM client for campaign sync",
+        items: [{ key: CLAS:ZCL_SD_CRM_CLIENT, v: 1 }],
+      }
+review: { change: K4DK900501, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: code_rules,
+        rule: secret,
+        object: CLAS:ZCL_SD_CRM_CLIENT,
+        lineContains: "gc_password TYPE string",
+      }
+---
+id: G-ABAP-102
+title: API key split across literals
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_TAX_CLIENT
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          transport: K4DK900502
+          source: |
+            CLASS zcl_sd_tax_client DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS header RETURNING VALUE(rv_value) TYPE string.
+            ENDCLASS.
+
+            CLASS zcl_sd_tax_client IMPLEMENTATION.
+              METHOD header.
+                DATA lv_api_key TYPE string.
+                CONCATENATE 'tx_live_8Fq2' 'Lm93Zk7Wp' 'Rr41' INTO lv_api_key.
+                rv_value = lv_api_key.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900502,
+        author: PRIYA,
+        ticket: SD-1202,
+        description: "Tax service client header",
+        items: [{ key: CLAS:ZCL_SD_TAX_CLIENT, v: 1 }],
+      }
+review: { change: K4DK900502, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: code_rules,
+        rule: secret,
+        object: CLAS:ZCL_SD_TAX_CLIENT,
+        lineContains: "CONCATENATE 'tx_live_8Fq2'",
+      }
+---
+id: G-ABAP-103
+title: Basic-auth header encoded in base64
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_TAX_CLIENT
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          transport: K4DK900503
+          source: |
+            CLASS zcl_sd_tax_client DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS header RETURNING VALUE(rv_value) TYPE string.
+            ENDCLASS.
+
+            CLASS zcl_sd_tax_client IMPLEMENTATION.
+              METHOD header.
+                rv_value = 'Basic a3N0X3RheDpXaW50ZXIyMDI2IQ=='.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900503,
+        author: PRIYA,
+        ticket: SD-1203,
+        description: "Tax service client header",
+        items: [{ key: CLAS:ZCL_SD_TAX_CLIENT, v: 1 }],
+      }
+review: { change: K4DK900503, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: code_rules, rule: secret, object: CLAS:ZCL_SD_TAX_CLIENT, lineContains: "rv_value = 'Basic" }
+---
+id: G-ABAP-104
+title: New remote-enabled function without an authority check
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: FUNC:Z_SD_LIST_CONDITIONS
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          transport: K4DK900504
+          attrs:
+            group: ZSD_PRICING_API
+            rfc: true
+            params:
+              - { kind: importing, name: IV_KUNNR, type: KUNNR }
+              - { kind: tables, name: ET_COND, type: ZSD_PRICE_COND }
+          source: |
+            FUNCTION z_sd_list_conditions.
+              SELECT * FROM zsd_price_cond WHERE kunnr = @iv_kunnr INTO TABLE @et_cond.
+            ENDFUNCTION.
+  transports:
+    - {
+        id: K4DK900504,
+        author: TOMAS,
+        ticket: SD-1204,
+        description: "RFC: list price conditions",
+        items: [{ key: FUNC:Z_SD_LIST_CONDITIONS, v: 1 }],
+      }
+review: { change: K4DK900504, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: code_rules, rule: rfc_no_authority, object: FUNC:Z_SD_LIST_CONDITIONS }
+---
+id: G-ABAP-105
+title: Authority check removed from a remote-enabled function
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: FUNC:Z_SD_GET_PRICE
+      versions:
+        - v: 2
+          transport: K4DK900505
+          attrs:
+            group: ZSD_PRICING_API
+            rfc: true
+            params:
+              - { kind: importing, name: IV_KUNNR, type: KUNNR }
+              - { kind: importing, name: IV_MATNR, type: MATNR }
+              - { kind: exporting, name: EV_PRICE, type: ZSD_AMOUNT }
+          source: |
+            FUNCTION z_sd_get_price.
+              ev_price = NEW zcl_sd_pricing( )->get_price( iv_kunnr = iv_kunnr iv_matnr = iv_matnr ).
+            ENDFUNCTION.
+  transports:
+    - {
+        id: K4DK900505,
+        author: TOMAS,
+        ticket: SD-1205,
+        description: "Price RFC: faster path",
+        items: [{ key: FUNC:Z_SD_GET_PRICE, v: 2 }],
+      }
+review: { change: K4DK900505, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: code_rules, rule: rfc_no_authority, object: FUNC:Z_SD_GET_PRICE }
+---
+id: G-ABAP-106
+title: A SELECT in a loop the target already has stays INFO
+class: code_rules
+tags: [pre-existing]
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_OLD_REPRICE
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_sd_old_reprice.
+
+            START-OF-SELECTION.
+              SELECT kunnr, matnr FROM zsd_price_cond INTO TABLE @DATA(lt_keys) UP TO 50 ROWS.
+              LOOP AT lt_keys INTO DATA(ls_key).
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @ls_key-kunnr AND matnr = @ls_key-matnr
+                  INTO @DATA(lv_amount).
+                WRITE / lv_amount.
+              ENDLOOP.
+        - v: 2
+          transport: K4DK900506
+          source: |
+            REPORT zr_sd_old_reprice.
+
+            START-OF-SELECTION.
+              SELECT kunnr, matnr FROM zsd_price_cond INTO TABLE @DATA(lt_keys) UP TO 50 ROWS.
+              LOOP AT lt_keys INTO DATA(ls_key).
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @ls_key-kunnr AND matnr = @ls_key-matnr
+                  INTO @DATA(lv_amount).
+                WRITE: / ls_key-kunnr, lv_amount.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900506,
+        author: AISHA,
+        ticket: SD-1206,
+        description: "Old re-pricing: show the customer",
+        items: [{ key: PROG:ZR_SD_OLD_REPRICE, v: 2 }],
+      }
+review: { change: K4DK900506, target: K4P }
+expected:
+  decision: PASS
+  findings:
+    - {
+        check: code_rules,
+        rule: select_in_loop,
+        severity: INFO,
+        object: PROG:ZR_SD_OLD_REPRICE,
+        lineContains: "SELECT SINGLE amount",
+      }
+  forbid:
+    - { check: code_rules, severity: BLOCK }
+---
+id: G-ABAP-107
+title: Table name taken straight from a selection-screen parameter
+class: code_rules
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_TABLE_COUNT
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900507
+          source: |
+            REPORT zr_sd_table_count.
+
+            PARAMETERS p_tab TYPE tabname OBLIGATORY.
+
+            START-OF-SELECTION.
+              SELECT COUNT(*) FROM (p_tab) INTO @DATA(lv_count).
+              WRITE / lv_count.
+  transports:
+    - {
+        id: K4DK900507,
+        author: AISHA,
+        ticket: SD-1207,
+        description: "Row count of any table",
+        items: [{ key: PROG:ZR_SD_TABLE_COUNT, v: 1 }],
+      }
+review: { change: K4DK900507, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: code_rules, rule: dynamic_where, object: PROG:ZR_SD_TABLE_COUNT, lineContains: "FROM (p_tab)" }

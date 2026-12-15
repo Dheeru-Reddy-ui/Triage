@@ -1,0 +1,114 @@
+# Check 11, customizing_conflict: another in-flight transport writes the same key differently ->
+# BLOCK; the change overwrites a value maintained directly in the target -> WARN.
+id: G-ABAP-130
+title: Two released transports set the same pricing rate differently
+class: customizing_conflict
+extends: kestrel
+landscape:
+  transports:
+    - id: K4DK900530
+      author: AISHA
+      ticket: SD-1230
+      description: "Standard rate 5 percent from January"
+      exportedAt: "2026-12-14T09:00:00Z"
+      customizing:
+        - { table: ZSD_PRICE_CFG, key: "300/PR00", values: { RATE: "0.05", VALID_FROM: "20270101" } }
+    - id: K4DK900531
+      author: TOMAS
+      ticket: SD-1231
+      description: "Standard rate 7 percent from January"
+      exportedAt: "2026-12-14T10:00:00Z"
+      customizing:
+        - { table: ZSD_PRICE_CFG, key: "300/PR00", values: { RATE: "0.07", VALID_FROM: "20270101" } }
+review: { change: K4DK900530, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: customizing_conflict, severity: BLOCK, ref: K4DK900531 }
+---
+id: G-ABAP-131
+title: The same key with the same values is no conflict
+class: clean
+extends: G-ABAP-130
+landscape:
+  transports:
+    - id: K4DK900531
+      author: TOMAS
+      ticket: SD-1231
+      description: "Standard rate 5 percent from January"
+      exportedAt: "2026-12-14T10:00:00Z"
+      customizing:
+        - { table: ZSD_PRICE_CFG, key: "300/PR00", values: { RATE: "0.05", VALID_FROM: "20270101" } }
+review: { change: K4DK900530, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: customizing_conflict }
+---
+id: G-ABAP-132
+title: The change overwrites a rate maintained directly in production
+class: customizing_conflict
+extends: kestrel
+landscape:
+  state:
+    K4P:
+      customizing:
+        - {
+            table: ZSD_PRICE_CFG,
+            key: "300/PR00",
+            values: { RATE: "0.06", VALID_FROM: "20270101" },
+            direct: true,
+          }
+  transports:
+    - id: K4DK900532
+      author: AISHA
+      ticket: SD-1232
+      description: "Standard rate 5 percent from January"
+      customizing:
+        - { table: ZSD_PRICE_CFG, key: "300/PR00", values: { RATE: "0.05", VALID_FROM: "20270101" } }
+review: { change: K4DK900532, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: customizing_conflict, severity: WARN }
+  forbid:
+    - { check: customizing_conflict, severity: BLOCK }
+---
+id: G-ABAP-133
+title: Different keys in the same table
+class: clean
+extends: G-ABAP-130
+landscape:
+  transports:
+    - id: K4DK900531
+      author: TOMAS
+      ticket: SD-1231
+      description: "Promotion rate 7 percent from January"
+      exportedAt: "2026-12-14T10:00:00Z"
+      customizing:
+        - { table: ZSD_PRICE_CFG, key: "300/PR01", values: { RATE: "0.07", VALID_FROM: "20270101" } }
+review: { change: K4DK900530, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: customizing_conflict }
+---
+id: G-ABAP-134
+title: An open transport sets the same rate differently
+class: customizing_conflict
+extends: G-ABAP-130
+landscape:
+  transports:
+    - id: K4DK900531
+      author: TOMAS
+      ticket: SD-1231
+      description: "Standard rate 7 percent from January"
+      status: modifiable
+      customizing:
+        - { table: ZSD_PRICE_CFG, key: "300/PR00", values: { RATE: "0.07", VALID_FROM: "20270101" } }
+review: { change: K4DK900530, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: customizing_conflict, severity: BLOCK, ref: K4DK900531 }

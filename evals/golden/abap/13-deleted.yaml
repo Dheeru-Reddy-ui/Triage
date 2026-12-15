@@ -1,0 +1,154 @@
+# Check 13, deleted_referenced: deleting an object that active objects still reference -> BLOCK
+# (a transaction pointing to a deleted program counts); deleting a remote-enabled function -> WARN.
+id: G-ABAP-150
+title: Deleting a report that a transaction still starts
+class: deleted_referenced
+extends: kestrel
+landscape:
+  transports:
+    - {
+        id: K4DK900550,
+        author: PRIYA,
+        ticket: SD-1250,
+        description: "Retire the old pricing report",
+        items: [{ key: PROG:ZR_SD_PRICING, op: delete }],
+      }
+review: { change: K4DK900550, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: deleted_referenced, severity: BLOCK, object: PROG:ZR_SD_PRICING }
+    - { check: deleted_referenced, severity: BLOCK, object: TRAN:ZSD_PRICING }
+---
+id: G-ABAP-151
+title: Deleting an unused data element
+class: clean
+extends: kestrel
+landscape:
+  transports:
+    - {
+        id: K4DK900551,
+        author: LENA,
+        ticket: SD-1251,
+        description: "Remove the unused campaign element",
+        items: [{ key: DTEL:ZSD_CAMPAIGN, op: delete }],
+      }
+review: { change: K4DK900551, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: deleted_referenced }
+---
+id: G-ABAP-152
+title: Deleting a remote-enabled function the order API still calls
+class: deleted_referenced
+extends: kestrel
+landscape:
+  transports:
+    - {
+        id: K4DK900552,
+        author: TOMAS,
+        ticket: SD-1252,
+        description: "Remove the price RFC",
+        items: [{ key: FUNC:Z_SD_GET_PRICE, op: delete }],
+      }
+review: { change: K4DK900552, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: deleted_referenced, severity: BLOCK, object: FUNC:Z_SD_GET_PRICE }
+    - {
+        check: deleted_referenced,
+        severity: BLOCK,
+        object: CLAS:ZCL_SD_ORDER_API,
+        lineContains: "'Z_SD_GET_PRICE'",
+      }
+    - { check: deleted_referenced, severity: WARN, object: FUNC:Z_SD_GET_PRICE }
+---
+id: G-ABAP-153
+title: Deleting an unused remote-enabled function
+class: deleted_referenced
+extends: kestrel
+landscape:
+  objects:
+    - key: FUNC:Z_SD_PING
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          attrs:
+            { group: ZSD_PRICING_API, rfc: true, params: [{ kind: exporting, name: EV_OK, type: CHAR1 }] }
+          source: |
+            FUNCTION z_sd_ping.
+              AUTHORITY-CHECK OBJECT 'S_RFC' ID 'RFC_NAME' FIELD 'ZSD_PRICING_API'.
+              ev_ok = 'X'.
+            ENDFUNCTION.
+  transports:
+    - {
+        id: K4DK900553,
+        author: TOMAS,
+        ticket: SD-1253,
+        description: "Remove the ping RFC",
+        items: [{ key: FUNC:Z_SD_PING, op: delete }],
+      }
+review: { change: K4DK900553, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: deleted_referenced, severity: WARN, object: FUNC:Z_SD_PING }
+  forbid:
+    - { check: deleted_referenced, severity: BLOCK }
+---
+id: G-ABAP-154
+title: Deleting a helper class together with its last caller's reference
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_OLD_HELPER
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            CLASS zcl_sd_old_helper DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CLASS-METHODS banner RETURNING VALUE(rv_text) TYPE string.
+            ENDCLASS.
+
+            CLASS zcl_sd_old_helper IMPLEMENTATION.
+              METHOD banner.
+                rv_text = `Kestrel`.
+              ENDMETHOD.
+            ENDCLASS.
+    - key: PROG:ZR_SD_BANNER
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_sd_banner.
+
+            START-OF-SELECTION.
+              WRITE / zcl_sd_old_helper=>banner( ).
+        - v: 2
+          transport: K4DK900554
+          source: |
+            REPORT zr_sd_banner.
+
+            START-OF-SELECTION.
+              WRITE / `Kestrel`.
+  transports:
+    - {
+        id: K4DK900554,
+        author: AISHA,
+        ticket: SD-1254,
+        description: "Retire the old banner helper",
+        items: [{ key: PROG:ZR_SD_BANNER, v: 2 }, { key: CLAS:ZCL_SD_OLD_HELPER, op: delete }],
+      }
+review: { change: K4DK900554, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: deleted_referenced }
+    - { check: syntax_target }

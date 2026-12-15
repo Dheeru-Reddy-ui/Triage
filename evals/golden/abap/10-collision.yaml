@@ -1,0 +1,211 @@
+# Check 10, parallel_collision (WARN): another in-flight transport outside the planned queue carries
+# the same object, and no sequence or downgrade finding already covers that pair.
+id: G-ABAP-120
+title: An open transport also carries the class
+class: parallel_collision
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900520
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+        - v: 3
+          transport: K4DK900521
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.96'.
+                IF rv_amount < 0.
+                  rv_amount = 0.
+                ENDIF.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900520,
+        author: TOMAS,
+        ticket: SD-1220,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-14T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900521,
+        author: PRIYA,
+        ticket: SD-1221,
+        description: "Loyalty rule: never negative",
+        status: modifiable,
+        tasks: [{ id: K4DK900522, owner: PRIYA, status: modifiable }],
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+review: { change: K4DK900520, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: parallel_collision, severity: WARN, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900521 }
+---
+id: G-ABAP-121
+title: A released transport outside the planned pipeline carries the class
+class: parallel_collision
+extends: G-ABAP-120
+landscape:
+  transports:
+    - {
+        id: K4DK900521,
+        author: PRIYA,
+        ticket: SD-1221,
+        description: "Loyalty rule: never negative",
+        exportedAt: "2026-12-14T11:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+review: { change: K4DK900520, target: K4P, pipeline: [K4DK900520] }
+expected:
+  decision: WARN
+  findings:
+    - { check: parallel_collision, severity: WARN, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900521 }
+---
+id: G-ABAP-122
+title: The other transport is in the queue in the right order
+class: clean
+extends: G-ABAP-121
+review: { change: K4DK900520, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: parallel_collision }
+    - { check: sequence }
+---
+id: G-ABAP-123
+title: An open transport with different objects is no collision
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900523
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900524
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900523,
+        author: AISHA,
+        ticket: SD-1223,
+        description: "Price log shows the customer",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+    - {
+        id: K4DK900524,
+        author: TOMAS,
+        ticket: SD-1224,
+        description: "Loyalty rule: 3 percent",
+        status: modifiable,
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+review: { change: K4DK900523, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: parallel_collision }
+---
+id: G-ABAP-124
+title: A transport already imported into the target is not in flight
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900525
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+        - v: 3
+          transport: K4DK900526
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.96'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900525,
+        author: TOMAS,
+        ticket: SD-1225,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-01T09:00:00Z",
+        imported: { K4Q: { rc: 0 }, K4P: { rc: 0 } },
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900526,
+        author: TOMAS,
+        ticket: SD-1226,
+        description: "Loyalty rule: 4 percent",
+        exportedAt: "2026-12-12T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+review: { change: K4DK900526, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: parallel_collision }

@@ -1,0 +1,317 @@
+# Check 3, downgrade (BLOCK on every target): the change carries an older version than the one the
+# target already has, however that version got there.
+id: G-ABAP-030
+title: Old transport would bring back an older class version
+class: downgrade
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900341
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+        - v: 3
+          transport: K4DK900340
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.95'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900341,
+        author: TOMAS,
+        ticket: SD-1130,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-11-20T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900340,
+        author: TOMAS,
+        ticket: SD-1131,
+        description: "Loyalty rule: 5 percent",
+        exportedAt: "2026-12-01T09:00:00Z",
+        imported: { K4Q: { rc: 0, at: "2026-12-01T12:00:00Z" }, K4P: { rc: 0, at: "2026-12-02T20:00:00Z" } },
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+review: { change: K4DK900341, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 4
+  findings:
+    - { check: downgrade, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900340 }
+---
+id: G-ABAP-031
+title: Downgrade when the newer version was activated outside a transport
+class: downgrade
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900341
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+        - v: 3
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.95'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900341,
+        author: TOMAS,
+        ticket: SD-1130,
+        description: "Loyalty rule: 3 percent",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+  state:
+    K4P: { objects: { CLAS:ZCL_SD_RULE_LOYALTY: 3 } }
+review: { change: K4DK900341, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: downgrade, object: CLAS:ZCL_SD_RULE_LOYALTY }
+---
+id: G-ABAP-032
+title: Re-importing the version the target already has is not a downgrade
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900342
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900342,
+        author: TOMAS,
+        ticket: SD-1132,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-01T09:00:00Z",
+        imported: { K4Q: { rc: 0 } },
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900343,
+        author: TOMAS,
+        ticket: SD-1132,
+        description: "Loyalty rule: re-transport",
+        exportedAt: "2026-12-05T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+review: { change: K4DK900343, target: K4Q }
+expected:
+  decision: PASS
+  forbid:
+    - { check: downgrade }
+---
+id: G-ABAP-033
+title: A newer version over an older one is the normal case
+class: clean
+extends: G-ABAP-030
+review: { change: K4DK900341, target: K4D }
+landscape:
+  state:
+    K4D: { objects: { CLAS:ZCL_SD_RULE_LOYALTY: 1 } }
+expected:
+  decision: PASS
+  forbid:
+    - { check: downgrade }
+---
+id: G-ABAP-034
+title: Downgrade of a table definition
+class: downgrade
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900344
+          ddic:
+            kind: table
+            rows: 52000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: LOG_ID, type: NUMC, length: 10, key: true }
+              - { name: KUNNR, type: CHAR, length: 10 }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CREATED_ON, type: DATS, length: 8 }
+              - { name: STATUS, type: CHAR, length: 1 }
+              - { name: CHANNEL, type: CHAR, length: 2 }
+  transports:
+    - {
+        id: K4DK900344,
+        author: LENA,
+        ticket: SD-1134,
+        description: "Price log: sales channel",
+        exportedAt: "2026-12-01T09:00:00Z",
+        imported: { K4Q: { rc: 0 }, K4P: { rc: 0 } },
+        items: [{ key: TABL:ZSD_PRICE_LOG, v: 2 }],
+      }
+    - {
+        id: K4DK900345,
+        author: LENA,
+        ticket: SD-1135,
+        description: "Restore the original price log table",
+        exportedAt: "2026-12-10T09:00:00Z",
+        items: [{ key: TABL:ZSD_PRICE_LOG, v: 1 }],
+      }
+review: { change: K4DK900345, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: downgrade, object: TABL:ZSD_PRICE_LOG, ref: K4DK900344 }
+---
+id: G-ABAP-035
+title: Downgrades block QAS too
+class: downgrade
+extends: G-ABAP-030
+landscape:
+  transports:
+    - {
+        id: K4DK900340,
+        author: TOMAS,
+        ticket: SD-1131,
+        description: "Loyalty rule: 5 percent",
+        exportedAt: "2026-12-01T09:00:00Z",
+        imported: { K4Q: { rc: 0, at: "2026-12-01T12:00:00Z" } },
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+review: { change: K4DK900341, target: K4Q }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: downgrade, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900340 }
+---
+id: G-ABAP-036
+title: One downgraded object among several current ones
+class: downgrade
+extends: G-ABAP-030
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900341
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900341,
+        author: TOMAS,
+        ticket: SD-1130,
+        description: "Loyalty rule and price log",
+        exportedAt: "2026-11-20T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }, { key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900341, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: downgrade, object: CLAS:ZCL_SD_RULE_LOYALTY }
+  forbid:
+    - { check: downgrade, object: PROG:ZR_SD_PRICE_LOG }
+---
+id: G-ABAP-037
+title: Nothing to downgrade when the target no longer has the object
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900347
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900346,
+        author: TOMAS,
+        ticket: SD-1136,
+        description: "Retire the loyalty rule",
+        exportedAt: "2026-12-01T09:00:00Z",
+        imported: { K4Q: { rc: 0 }, K4P: { rc: 0 } },
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, op: delete }],
+      }
+    - {
+        id: K4DK900347,
+        author: TOMAS,
+        ticket: SD-1137,
+        description: "Bring the loyalty rule back",
+        exportedAt: "2026-12-10T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+review: { change: K4DK900347, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: downgrade }

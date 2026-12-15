@@ -46,3 +46,32 @@ written fresh.
 | 3-person comprehension test                                                                | Not done | needs three people                                                                              |
 
 Done-when check: tokens in code are done and tested; the Canva half and the 3-person test are open.
+
+## P1: Domain engine
+
+| Item                                                                                                                   | State       | Evidence                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`: one `ChangeSet` model (transport, iFlow, MTA), pure, no I/O                                           | Verified    | Biome `noRestrictedImports` on `packages/core/src` (fs, net, http, child_process, os, dns, tls, worker_threads, pg, undici, `@triage/db`, `@triage/ai`, `@triage/evals`), proven to fire; tsconfig `types: []`, so Node globals don't typecheck          |
+| The 14 gate checks (policy v1)                                                                                         | Verified    | Golden set G: 152 gate cases, 100% decision accuracy, blocker recall 83/83, false blocks 0/87, exact line 52/52                                                                                                                                          |
+| Syntax checks abaplint misses: WHERE/ON/SET columns, redefinitions without a superclass method (ADR-014)               | Verified    | G-ABAP-201 and G-ABAP-202 pass at the labeled lines; 9 unit tests in `test/structure.test.ts`                                                                                                                                                            |
+| Where-used graph shared by gate, planner and blast radius (code, DDIC, CDS, transactions, services, bindings, iFlows)  | Verified    | 9 unit tests in `test/where-used.test.ts`                                                                                                                                                                                                                |
+| Planner v2 (graphology): order, cycles as one run, smallest safe bundle, blockers (`docs/planner-policy.md`, ADR-013)  | Verified    | 18 `G-PLAN` cases: order 18/18, cycle detection 15/15, decision 18/18; 19 unit tests                                                                                                                                                                     |
+| Planner properties                                                                                                     | Verified    | 10,000 generated landscapes against an independent oracle: edge order, bundle contents, cycles, blockers, moves, decision, determinism, bundle-listing invariance. Of the 10,000, 26% have a cycle, 29% grow the bundle, 15% move a transport, 10% block |
+| Simulator v2: RC 0/4/8/12 per system and import run, restore points, rollback, what-if (skip, order, component levels) | Verified    | 14 unit tests; property: every unblocked plan imports with RC 0, step by step (300 landscapes)                                                                                                                                                           |
+| Blast radius: programs, transactions, Fiori apps, iFlows; synthetic 30-day usage per transaction                       | Verified    | 6 unit tests; usage is seeded and marked `usageSynthetic`                                                                                                                                                                                                |
+| Golden set grown to 170 (152 gate, 18 planner), pinned as a regression suite                                           | Verified    | `packages/evals/test/golden.test.ts`: every case passes as `pnpm evals run --set G` scores it, and the full output, messages included, is snapshotted                                                                                                    |
+| StrykerJS on `packages/core/src/checks` (target ≥85%)                                                                  | Not yet run | runs in place against the committed tree, next commit                                                                                                                                                                                                    |
+
+Hero check: `K4DK900231` into K4P is BLOCK, `missing_dependency` at `PROG:ZR_SD_PRICING` line 14 with
+ref `K4DK900224`; the planner moves `K4DK900224` ahead (WARN) and the simulated order imports with RC 0
+in K4Q and K4P, where the other order gives RC 8.
+
+Done-when check:
+
+- "Deterministic parts of all 150 golden cases pass": met, 170 of 170.
+- "10,000 property-test runs pass": met.
+- "StrykerJS ≥85% on packages/core/checks": measured in the next commit.
+
+Deviations: v1's `src/core` wasn't available, so the engine is written fresh (as noted in P0). The
+golden cases were written by the same builder as the engine; ADR-010's limitation applies to them more
+than to H.

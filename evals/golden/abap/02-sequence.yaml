@@ -1,0 +1,276 @@
+# Check 2, sequence (BLOCK on every target). Versions are numbered in creation order; the planned
+# import order is the released queue of the target in export order unless a pipeline is given.
+id: G-ABAP-020
+title: "Overtaker: newer version exported before the older one"
+class: sequence
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900320
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+        - v: 3
+          transport: K4DK900321
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.96'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900320,
+        author: TOMAS,
+        ticket: SD-1120,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-13T15:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900321,
+        author: TOMAS,
+        ticket: SD-1121,
+        description: "Loyalty rule: 4 percent",
+        exportedAt: "2026-12-13T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+review: { change: K4DK900321, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: sequence, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900320 }
+---
+id: G-ABAP-021
+title: "Wrong sequence: older version queued after the newer one"
+class: sequence
+extends: G-ABAP-020
+review: { change: K4DK900320, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: sequence, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900321 }
+---
+id: G-ABAP-022
+title: Versions queued in creation order are fine (newer one reviewed)
+class: clean
+extends: G-ABAP-020
+landscape:
+  transports:
+    - {
+        id: K4DK900320,
+        author: TOMAS,
+        ticket: SD-1120,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-13T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900321,
+        author: TOMAS,
+        ticket: SD-1121,
+        description: "Loyalty rule: 4 percent",
+        exportedAt: "2026-12-13T15:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+review: { change: K4DK900321, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: sequence }
+    - { check: parallel_collision }
+---
+id: G-ABAP-023
+title: Versions queued in creation order are fine (older one reviewed)
+class: clean
+extends: G-ABAP-022
+review: { change: K4DK900320, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: sequence }
+---
+id: G-ABAP-024
+title: An explicit pipeline that puts the newer version first
+class: sequence
+extends: G-ABAP-022
+review: { change: K4DK900320, target: K4P, pipeline: [K4DK900321, K4DK900320] }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: sequence, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900321 }
+---
+id: G-ABAP-025
+title: A pipeline that does not list the change places it by export time
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900325
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-kunnr, ls_log-amount, ls_log-status.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900325,
+        author: AISHA,
+        ticket: SD-1125,
+        description: "Price log shows the customer",
+        exportedAt: "2026-12-14T10:00:00Z",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+    - {
+        id: K4DK900326,
+        author: LENA,
+        ticket: SD-1126,
+        description: "Unrelated helper change",
+        exportedAt: "2026-12-14T08:00:00Z",
+        items: [],
+      }
+review: { change: K4DK900325, target: K4P, pipeline: [K4DK900326] }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: sequence }
+---
+id: G-ABAP-026
+title: Overtaker on a table definition
+class: sequence
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900327
+          ddic:
+            kind: table
+            rows: 52000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: LOG_ID, type: NUMC, length: 10, key: true }
+              - { name: KUNNR, type: CHAR, length: 10 }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CREATED_ON, type: DATS, length: 8 }
+              - { name: STATUS, type: CHAR, length: 1 }
+              - { name: CHANNEL, type: CHAR, length: 2 }
+        - v: 3
+          transport: K4DK900328
+          ddic:
+            kind: table
+            rows: 52000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: LOG_ID, type: NUMC, length: 10, key: true }
+              - { name: KUNNR, type: CHAR, length: 10 }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CREATED_ON, type: DATS, length: 8 }
+              - { name: STATUS, type: CHAR, length: 1 }
+              - { name: CHANNEL, type: CHAR, length: 2 }
+              - { name: CREATED_BY, type: CHAR, length: 12 }
+  transports:
+    - {
+        id: K4DK900327,
+        author: LENA,
+        ticket: SD-1127,
+        description: "Price log: sales channel",
+        exportedAt: "2026-12-14T12:00:00Z",
+        items: [{ key: TABL:ZSD_PRICE_LOG, v: 2 }],
+      }
+    - {
+        id: K4DK900328,
+        author: LENA,
+        ticket: SD-1128,
+        description: "Price log: created by",
+        exportedAt: "2026-12-14T08:00:00Z",
+        items: [{ key: TABL:ZSD_PRICE_LOG, v: 3 }],
+      }
+review: { change: K4DK900328, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: sequence, object: TABL:ZSD_PRICE_LOG, ref: K4DK900327 }
+---
+id: G-ABAP-027
+title: Sequence problems block QAS too
+class: sequence
+extends: G-ABAP-020
+review: { change: K4DK900321, target: K4Q }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: sequence, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900320 }
+---
+id: G-ABAP-028
+title: Two transports carrying the same version in either order
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900329
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900329,
+        author: TOMAS,
+        ticket: SD-1129,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-14T08:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900330,
+        author: TOMAS,
+        ticket: SD-1129,
+        description: "Copy of the loyalty rule for K4P",
+        exportedAt: "2026-12-14T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+review: { change: K4DK900329, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: sequence }

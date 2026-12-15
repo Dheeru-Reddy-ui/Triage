@@ -1,0 +1,130 @@
+# Check 9, ticket_policy: no ticket or a malformed one -> PRD BLOCK, other WARN; a description under
+# the minimum length -> WARN.
+id: G-ABAP-110
+title: No ticket, production
+class: ticket_policy
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900510
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900510,
+        author: AISHA,
+        description: "Price log shows the customer",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900510, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 0
+  findings:
+    - { check: ticket_policy, severity: BLOCK }
+---
+id: G-ABAP-111
+title: No ticket, QAS
+class: ticket_policy
+extends: G-ABAP-110
+review: { change: K4DK900510, target: K4Q }
+expected:
+  decision: WARN
+  findings:
+    - { check: ticket_policy, severity: WARN }
+  forbid:
+    - { check: ticket_policy, severity: BLOCK }
+---
+id: G-ABAP-112
+title: Malformed ticket, production
+class: ticket_policy
+extends: G-ABAP-110
+landscape:
+  transports:
+    - {
+        id: K4DK900510,
+        author: AISHA,
+        ticket: "sd 1210",
+        description: "Price log shows the customer",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900510, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: ticket_policy, severity: BLOCK }
+---
+id: G-ABAP-113
+title: Description too short
+class: ticket_policy
+extends: G-ABAP-110
+landscape:
+  transports:
+    - {
+        id: K4DK900510,
+        author: AISHA,
+        ticket: SD-1213,
+        description: "fix",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900510, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: ticket_policy, severity: WARN }
+  forbid:
+    - { check: ticket_policy, severity: BLOCK }
+---
+id: G-ABAP-114
+title: Ticket and description in order
+class: clean
+extends: G-ABAP-110
+landscape:
+  transports:
+    - {
+        id: K4DK900510,
+        author: AISHA,
+        ticket: SD-1214,
+        description: "Price log shows the customer",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900510, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: ticket_policy }
+---
+id: G-ABAP-115
+title: A configured ticket pattern replaces the default
+class: clean
+extends: G-ABAP-110
+landscape:
+  config:
+    ticketPattern: "^INC\\d{7}$"
+  transports:
+    - {
+        id: K4DK900510,
+        author: AISHA,
+        ticket: INC0012345,
+        description: "Price log shows the customer",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900510, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: ticket_policy }

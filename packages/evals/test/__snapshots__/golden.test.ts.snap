@@ -1,0 +1,2339 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden set G > G-ABAP-001: Hero: report calls a method that ships with an unimported transport 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_PRICING | 14 | K4DK900224 | Class or interface ZCL_SD_PRICING has no method APPLY_CAMPAIGN in K4P after the import; it ships with K4DK900224, which is not imported yet",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_PRICING | 14 |  | Syntax error in K4P: Method "apply_campaign" not found, methodCallChain",
+  ],
+  "order": [
+    "K4DK900231",
+    "K4DK900224",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-002: Report uses a class constant that does not exist 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_PRICING | 13 |  | Class or interface ZCL_SD_PRICING has no attribute or constant GC_CAMPAIGN_RATE in K4P after the import",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_PRICING | 13 |  | Syntax error in K4P: Attribute or constant "gc_campaign_rate" not found in "zcl_sd_pricing"",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-003: New report needs a class that ships in a later transport 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_CAMPAIGN | 4 | K4DK900301 | Class ZCL_SD_CAMPAIGN does not exist in K4P after the import; it ships with K4DK900301, which is not imported yet",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_CAMPAIGN | 4 |  | Syntax error in K4P: Class or type "zcl_sd_campaign" not found",
+  ],
+  "order": [
+    "K4DK900300",
+    "K4DK900301",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-004: Class implements an interface that exists nowhere 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | CLAS:ZCL_SD_RULE_SEASONAL | 3 |  | Interface ZIF_SD_CAMPAIGN_RULE does not exist in K4P after the import",
+    "BLOCK | syntax_target | unknown_types | CLAS:ZCL_SD_RULE_SEASONAL | 3 |  | Syntax error in K4P: ZIF_SD_CAMPAIGN_RULE unknown (1 more error after it in this object)",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-005: Call to a function module that is still in an open transport 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | CLAS:ZCL_SD_ORDER_API | 11 | K4DK900305 | Function module Z_SD_GET_PRICE_V2 does not exist in K4P after the import; it ships with K4DK900305, which is not imported yet",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-006: Function module parameter that only the next version has 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | CLAS:ZCL_SD_ORDER_API | 15 | K4DK900307 | Function module Z_SD_GET_PRICE has no importing parameter IV_CAMPAIGN in K4P after the import; it ships with K4DK900307, which is not imported yet",
+  ],
+  "order": [
+    "K4DK900300",
+    "K4DK900307",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-007: Variable typed with a data element that does not exist 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_PRICING | 9 |  | Type ZSD_CAMPAIGN_ID does not exist in K4P after the import",
+    "BLOCK | syntax_target | unknown_types | PROG:ZR_SD_PRICING | 9 |  | Syntax error in K4P: Variable "LV_CAMPAIGN" contains unknown: ZSD_CAMPAIGN_ID not found, lookup",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-008: SELECT from a table that is not in the target 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_CAMPAIGN_LIST | 4 |  | Table ZSD_CAMPAIGN does not exist in K4P after the import",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_CAMPAIGN_LIST | 4 |  | Syntax error in K4P: Database table or view "zsd_campaign" not found",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-009: Structure field that ships with a later table change 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_COND_DUMP | 7 | K4DK900309 | CAMPAIGN is not defined in K4P after the import (Component "campaign" not found in structure); it ships with K4DK900309, which is not imported yet",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_COND_DUMP | 7 |  | Syntax error in K4P: Component "campaign" not found in structure",
+  ],
+  "order": [
+    "K4DK900300",
+    "K4DK900309",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-010: Include that is still in an open transport 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_PRICING | 6 | K4DK900311 | Include ZSD_PRICING_F01 does not exist in K4P after the import; it ships with K4DK900311, which is not imported yet",
+    "BLOCK | syntax_target | check_include | PROG:ZR_SD_PRICING | 6 |  | Syntax error in K4P: Include ZSD_PRICING_F01 not found (1 more error after it in this object)",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-011: Class inherits from a superclass that does not exist 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | CLAS:ZCL_SD_PRICING_PROMO | 1 |  | Class ZCL_SD_PRICING_BASE does not exist in K4P after the import",
+    "BLOCK | syntax_target | check_syntax | CLAS:ZCL_SD_PRICING_PROMO | 1 |  | Syntax error in K4P: Super class "zcl_sd_pricing_base" not found or contains errors",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-012: Message from a message class that does not exist 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_PRICING | 13 |  | Message class ZSD_CAMPAIGN_MSG does not exist in K4P after the import",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-013: CALL TRANSACTION to a transaction that does not exist 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_PRICING | 13 |  | Transaction ZSD_CAMPAIGN does not exist in K4P after the import",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-014: Unresolved reference that the target already had stays INFO 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | missing_dependency |  | PROG:ZR_SD_MONITOR | 4 |  | Class or interface ZCL_SD_MONITOR_UTIL does not exist in K4P after the import (already in the target before this change)",
+    "INFO | syntax_target | check_syntax | PROG:ZR_SD_MONITOR | 4 |  | Syntax error in K4P: Class zcl_sd_monitor_util not found (already in the target before this change)",
+  ],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-015: Remote function call to another system is not a missing dependency 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-016: Dependency already imported into QAS resolves there 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-017: The same change against production, where the dependency is not imported yet 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_BULK | 8 | K4DK900315 | Class or interface ZCL_SD_PRICING has no method GET_BULK_PRICE in K4P after the import; it ships with K4DK900315, which is not imported yet",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_BULK | 8 |  | Syntax error in K4P: Method "get_bulk_price" not found, methodCallChain",
+  ],
+  "order": [
+    "K4DK900315",
+    "K4DK900300",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-020: Overtaker: newer version exported before the older one 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | sequence |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900320 | Overtaker: this change brings version 3 of CLAS:ZCL_SD_RULE_LOYALTY ahead of K4DK900320, which is imported later and overwrites it with the older version 2",
+  ],
+  "order": [
+    "K4DK900321",
+    "K4DK900320",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-021: Wrong sequence: older version queued after the newer one 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | sequence |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900321 | Wrong sequence: K4DK900321 is imported first with the newer version 3 of CLAS:ZCL_SD_RULE_LOYALTY, then this change overwrites it with version 2",
+  ],
+  "order": [
+    "K4DK900321",
+    "K4DK900320",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-022: Versions queued in creation order are fine (newer one reviewed) 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900320",
+    "K4DK900321",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-023: Versions queued in creation order are fine (older one reviewed) 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900320",
+    "K4DK900321",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-024: An explicit pipeline that puts the newer version first 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | sequence |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900321 | Wrong sequence: K4DK900321 is imported first with the newer version 3 of CLAS:ZCL_SD_RULE_LOYALTY, then this change overwrites it with version 2",
+  ],
+  "order": [
+    "K4DK900321",
+    "K4DK900320",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-025: A pipeline that does not list the change places it by export time 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900326",
+    "K4DK900325",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-026: Overtaker on a table definition 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | sequence |  | TABL:ZSD_PRICE_LOG |  | K4DK900327 | Overtaker: this change brings version 3 of TABL:ZSD_PRICE_LOG ahead of K4DK900327, which is imported later and overwrites it with the older version 2",
+    "INFO | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  |  | Field ZSD_PRICE_LOG-CHANNEL added",
+    "INFO | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  |  | Field ZSD_PRICE_LOG-CREATED_BY added",
+  ],
+  "order": [
+    "K4DK900328",
+    "K4DK900327",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-027: Sequence problems block QAS too 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | sequence |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900320 | Overtaker: this change brings version 3 of CLAS:ZCL_SD_RULE_LOYALTY ahead of K4DK900320, which is imported later and overwrites it with the older version 2",
+  ],
+  "order": [
+    "K4DK900321",
+    "K4DK900320",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-028: Two transports carrying the same version in either order 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900329",
+    "K4DK900330",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-030: Old transport would bring back an older class version 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | downgrade |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900340 | Downgrade: K4P has version 3 of CLAS:ZCL_SD_RULE_LOYALTY (from K4DK900340); this change carries the older version 2",
+  ],
+  "order": [
+    "K4DK900341",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-031: Downgrade when the newer version was activated outside a transport 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | downgrade |  | CLAS:ZCL_SD_RULE_LOYALTY |  |  | Downgrade: K4P has version 3 of CLAS:ZCL_SD_RULE_LOYALTY; this change carries the older version 2",
+  ],
+  "order": [
+    "K4DK900341",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-032: Re-importing the version the target already has is not a downgrade 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900343",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-033: A newer version over an older one is the normal case 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900341",
+    "K4DK900340",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-034: Downgrade of a table definition 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | downgrade |  | TABL:ZSD_PRICE_LOG |  | K4DK900344 | Downgrade: K4P has version 2 of TABL:ZSD_PRICE_LOG (from K4DK900344); this change carries the older version 1",
+    "WARN | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  |  | Field ZSD_PRICE_LOG-CHANNEL is removed from a table with about 52000 rows: its data is lost",
+  ],
+  "order": [
+    "K4DK900345",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-035: Downgrades block QAS too 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | downgrade |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900340 | Downgrade: K4Q has version 3 of CLAS:ZCL_SD_RULE_LOYALTY (from K4DK900340); this change carries the older version 2",
+  ],
+  "order": [
+    "K4DK900341",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-036: One downgraded object among several current ones 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | downgrade |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900340 | Downgrade: K4P has version 3 of CLAS:ZCL_SD_RULE_LOYALTY (from K4DK900340); this change carries the older version 2",
+  ],
+  "order": [
+    "K4DK900341",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-037: Nothing to downgrade when the target no longer has the object 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900347",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-040: Typo in a changed class 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | parser_error | CLAS:ZCL_SD_RULE_LOYALTY | 8 |  | Syntax error in K4P: Statement does not exist in the configured ABAP version(or a parser error), "rv_amount"",
+  ],
+  "order": [
+    "K4DK900400",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-041: Renaming a method breaks an unchanged caller 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_PRICING | 13 |  | Syntax error in K4P (not in the change: a caller or dependent): Method "get_discount" not found, methodCallChain",
+  ],
+  "order": [
+    "K4DK900401",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-042: Renaming an interface method breaks the implementing class 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | CLAS:ZCL_SD_RULE_LOYALTY | 7 |  | Syntax error in K4P (not in the change: a caller or dependent): Method definition "zif_sd_pricing_rule~apply" not found (2 more errors after it in this object)",
+  ],
+  "order": [
+    "K4DK900402",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-043: A new mandatory parameter breaks the callers that don't supply it 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | FUNC:Z_SD_GET_PRICE | 6 |  | Syntax error in K4P (not in the change: a caller or dependent): method parameter "IV_DATE" must be supplied",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_PRICING | 12 |  | Syntax error in K4P (not in the change: a caller or dependent): method parameter "IV_DATE" must be supplied",
+  ],
+  "order": [
+    "K4DK900403",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-044: Code that needs ABAP 7.51 does not compile on a 7.50 production system 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | CLAS:ZCL_SD_PRICE_STATUS | 3 |  | Syntax error in K4P: Specify LENGTH in OO context for types c, n, x and p (3 more errors after it in this object)",
+  ],
+  "order": [
+    "K4DK900404",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-045: The same enumeration on the 7.58 QAS system compiles 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900404",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-046: A syntax error the target already has stays INFO 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | syntax_target | check_syntax | PROG:ZR_SD_LEGACY | 4 |  | Syntax error in K4P: "lv_undeclared" not found, findTop (already in the target before this change)",
+  ],
+  "order": [
+    "K4DK900406",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-047: A new error next to an old one still blocks 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_LEGACY | 5 |  | Syntax error in K4P: "lv_also_undeclared" not found, findTop",
+    "INFO | syntax_target | check_syntax | PROG:ZR_SD_LEGACY | 4 |  | Syntax error in K4P: "lv_undeclared" not found, findTop (already in the target before this change)",
+  ],
+  "order": [
+    "K4DK900406",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-048: Changing a table type's row type breaks a program that reads its fields 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_COND_LIST | 8 |  | Syntax error in K4P (not in the change: a caller or dependent): Component "matnr" not found in structure",
+  ],
+  "order": [
+    "K4DK900408",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-049: Removing a constant the class still uses 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | CLAS:ZCL_SD_PRICING | 21 |  | Syntax error in K4P: "gc_discount_rate" not found, findTop",
+  ],
+  "order": [
+    "K4DK900409",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-050: A refactoring that compiles everywhere 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900410",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-051: Syntax errors block QAS too 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | parser_error | CLAS:ZCL_SD_RULE_LOYALTY | 8 |  | Syntax error in K4Q: Statement does not exist in the configured ABAP version(or a parser error), "rv_amount"",
+  ],
+  "order": [
+    "K4DK900400",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-055: Field removed while a report still reads it 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_PRICE_LOG | 6 |  | Syntax error in K4P (not in the change: a caller or dependent): checkFields, field STATUS not found",
+    "BLOCK | ddic_consistency |  | PROG:ZR_SD_PRICE_LOG | 6 | TABL:ZSD_PRICE_LOG | Uses field ZSD_PRICE_LOG-STATUS, which this change removes",
+    "BLOCK | ddic_consistency |  | PROG:ZR_SD_PRICE_LOG | 10 | TABL:ZSD_PRICE_LOG | Uses field ZSD_PRICE_LOG-STATUS, which this change removes",
+    "BLOCK | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  | PROG:ZR_SD_PRICE_LOG | Field ZSD_PRICE_LOG-STATUS is removed or renamed, but 2 place(s) still use it (first: PROG:ZR_SD_PRICE_LOG line 10)",
+  ],
+  "order": [
+    "K4DK900455",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-056: Unused field dropped from a table with data loses that data 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | ddic_consistency |  | TABL:ZSD_PRICE_COND |  |  | Field ZSD_PRICE_COND-VALID_TO is removed from a table with about 184000 rows: its data is lost",
+  ],
+  "order": [
+    "K4DK900456",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-057: Field length shortened 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ddic_consistency |  | TABL:ZSD_PRICE_COND |  |  | Field ZSD_PRICE_COND-MATNR length reduced from 40 to 18",
+  ],
+  "order": [
+    "K4DK900457",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-058: Domain length shortened 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ddic_consistency |  | DOMA:ZSD_AMOUNT |  |  | Domain ZSD_AMOUNT length reduced from 15 to 11",
+  ],
+  "order": [
+    "K4DK900458",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-059: Domain decimals removed 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ddic_consistency |  | DOMA:ZSD_AMOUNT |  |  | Domain ZSD_AMOUNT decimals reduced from 2 to 0",
+  ],
+  "order": [
+    "K4DK900459",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-060: Added fields and a longer column are safe 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  |  | Field ZSD_PRICE_LOG-STATUS length increased to 2",
+    "INFO | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  |  | Field ZSD_PRICE_LOG-CHANNEL added",
+  ],
+  "order": [
+    "K4DK900460",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-061: Key change on a table with data 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ddic_consistency |  | TABL:ZSD_PRICE_COND |  |  | Key of ZSD_PRICE_COND changes from (MANDT,KSCHL,KUNNR,MATNR) to (MANDT,KSCHL,KUNNR,MATNR,VALID_TO) on a table with about 184000 rows",
+  ],
+  "order": [
+    "K4DK900461",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-062: Key change on an empty table is fine 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | ddic_consistency |  | TABL:ZSD_CAMPAIGN_CFG |  |  | Field ZSD_CAMPAIGN_CFG-CHANNEL added",
+  ],
+  "order": [
+    "K4DK900462",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-063: Incompatible type change on a table with data 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  |  | Field ZSD_PRICE_LOG-STATUS changes type from CHAR to INT1 on a table with about 52000 rows",
+    "INFO | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  |  | Field ZSD_PRICE_LOG-STATUS length increased to 3",
+  ],
+  "order": [
+    "K4DK900463",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-064: Data element shortened 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ddic_consistency |  | DTEL:ZSD_CAMPAIGN |  |  | Data element ZSD_CAMPAIGN length reduced from 10 to 8",
+  ],
+  "order": [
+    "K4DK900464",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-065: Renamed field still selected by the pricing class 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | CLAS:ZCL_SD_PRICING | 16 |  | Syntax error in K4P (not in the change: a caller or dependent): checkFields, field AMOUNT not found",
+    "BLOCK | ddic_consistency |  | CLAS:ZCL_SD_PRICING | 16 | TABL:ZSD_PRICE_COND | Uses field ZSD_PRICE_COND-AMOUNT, which this change removes",
+    "BLOCK | ddic_consistency |  | TABL:ZSD_PRICE_COND |  | CLAS:ZCL_SD_PRICING | Field ZSD_PRICE_COND-AMOUNT is removed or renamed, but 1 place(s) still use it (first: CLAS:ZCL_SD_PRICING line 16)",
+    "INFO | ddic_consistency |  | TABL:ZSD_PRICE_COND |  |  | Field ZSD_PRICE_COND-NET_AMOUNT added",
+  ],
+  "order": [
+    "K4DK900465",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-070: Same component levels on both sides 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900470",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-071: Exported from a higher support package of the same release 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | component_level |  |  |  |  | Exported from SAP_BASIS 758 SP03; K4P is on the lower 758 SP02",
+  ],
+  "order": [
+    "K4DK900470",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-072: Exported from a different SAP_BASIS release 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | component_level |  |  |  |  | Exported from SAP_BASIS release 757; K4P runs release 758",
+  ],
+  "order": [
+    "K4DK900470",
+  ],
+  "rc": 12,
+}
+`;
+
+exports[`golden set G > G-ABAP-073: Exported from a newer S4CORE release 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | component_level |  |  |  |  | Exported from S4CORE release 109; K4P runs release 108",
+  ],
+  "order": [
+    "K4DK900470",
+  ],
+  "rc": 12,
+}
+`;
+
+exports[`golden set G > G-ABAP-074: Exported from a lower support package is fine 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900470",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-075: Release mismatch blocks QAS too 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | component_level |  |  |  |  | Exported from SAP_BASIS release 757; K4Q runs release 758",
+  ],
+  "order": [
+    "K4DK900470",
+  ],
+  "rc": 12,
+}
+`;
+
+exports[`golden set G > G-ABAP-080: SAP user exit modified without a modification key (production) 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | critical_object |  | PROG:MV45AFZZ |  |  | SAP standard object PROG:MV45AFZZ is modified without a registered modification key",
+  ],
+  "order": [
+    "K4DK900480",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-081: The same modification against QAS is a warning 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | critical_object |  | PROG:MV45AFZZ |  |  | SAP standard object PROG:MV45AFZZ is modified without a registered modification key",
+  ],
+  "order": [
+    "K4DK900480",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-082: SAP object modified with a registered modification key 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | critical_object |  | PROG:MV45AFZZ |  |  | SAP standard object PROG:MV45AFZZ is modified with modification key 35718204951230984411",
+  ],
+  "order": [
+    "K4DK900480",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-083: Customizing in a critical table 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | critical_object |  | TABL:T001W |  |  | Customizing in critical table T001W (key 300/K401)",
+  ],
+  "order": [
+    "K4DK900483",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-084: Customizing in an ordinary customer table 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900484",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-090: SELECT inside a LOOP 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | select_in_loop | PROG:ZR_SD_REPRICE | 6 |  | SELECT inside a loop: one database round trip per iteration",
+  ],
+  "order": [
+    "K4DK900490",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-091: SELECT SINGLE inside DO 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | select_in_loop | PROG:ZR_SD_POLL | 5 |  | SELECT inside a loop: one database round trip per iteration",
+  ],
+  "order": [
+    "K4DK900491",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-092: COMMIT WORK inside a LOOP 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | commit_in_loop | PROG:ZR_SD_LOG_CLOSE | 7 |  | COMMIT WORK inside a loop breaks the logical unit of work",
+  ],
+  "order": [
+    "K4DK900492",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-093: COMMIT WORK inside a SELECT loop 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | commit_in_loop | PROG:ZR_SD_LOG_ARCHIVE | 8 |  | COMMIT WORK inside a loop breaks the logical unit of work",
+  ],
+  "order": [
+    "K4DK900493",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-094: Hard-coded BREAK-POINT 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | breakpoint | CLAS:ZCL_SD_RULE_LOYALTY | 8 |  | Hard-coded breakpoint",
+  ],
+  "order": [
+    "K4DK900494",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-095: Checkpoint-group breakpoint is allowed 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900494",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-096: User-specific breakpoint 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | breakpoint | CLAS:ZCL_SD_RULE_LOYALTY | 8 |  | Hard-coded breakpoint",
+  ],
+  "order": [
+    "K4DK900494",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-097: Native SQL with EXEC SQL 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | code_rules | native_sql | PROG:ZR_SD_HANA_STATS | 6 |  | Native SQL (EXEC SQL) bypasses the database interface",
+  ],
+  "order": [
+    "K4DK900497",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-098: Native SQL through ADBC 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | code_rules | native_sql | CLAS:ZCL_SD_HANA_STATS | 8 |  | Native SQL through ADBC (CL_SQL_*)",
+    "WARN | code_rules | native_sql | CLAS:ZCL_SD_HANA_STATS | 9 |  | Native SQL statement executed through ADBC",
+  ],
+  "order": [
+    "K4DK900498",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-099: Dynamic WHERE clause built from a method parameter 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | dynamic_where | CLAS:ZCL_SD_COND_SEARCH | 11 |  | The dynamic WHERE clause (lv_where) is built from input without escaping",
+  ],
+  "order": [
+    "K4DK900499",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-100: Dynamic WHERE clause with escaped input 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900499",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-101: Hard-coded password 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | secret | CLAS:ZCL_SD_CRM_CLIENT | 6 |  | Hard-coded credential (literal)",
+  ],
+  "order": [
+    "K4DK900501",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-102: API key split across literals 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | secret | CLAS:ZCL_SD_TAX_CLIENT | 9 |  | Hard-coded credential (split literal)",
+  ],
+  "order": [
+    "K4DK900502",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-103: Basic-auth header encoded in base64 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | secret | CLAS:ZCL_SD_TAX_CLIENT | 8 |  | Hard-coded credential (basic auth)",
+  ],
+  "order": [
+    "K4DK900503",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-104: New remote-enabled function without an authority check 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | rfc_no_authority | FUNC:Z_SD_LIST_CONDITIONS | 1 |  | Remote-enabled function module without AUTHORITY-CHECK",
+  ],
+  "order": [
+    "K4DK900504",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-105: Authority check removed from a remote-enabled function 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | rfc_no_authority | FUNC:Z_SD_GET_PRICE | 1 |  | Remote-enabled function module without AUTHORITY-CHECK",
+  ],
+  "order": [
+    "K4DK900505",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-106: A SELECT in a loop the target already has stays INFO 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | code_rules | select_in_loop | PROG:ZR_SD_OLD_REPRICE | 6 |  | SELECT inside a loop: one database round trip per iteration (already in the target before this change)",
+  ],
+  "order": [
+    "K4DK900506",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-107: Table name taken straight from a selection-screen parameter 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | dynamic_where | PROG:ZR_SD_TABLE_COUNT | 6 |  | The dynamic table name (p_tab) is built from input without escaping",
+  ],
+  "order": [
+    "K4DK900507",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-110: No ticket, production 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ticket_policy |  |  |  |  | No ticket reference",
+  ],
+  "order": [
+    "K4DK900510",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-111: No ticket, QAS 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | ticket_policy |  |  |  |  | No ticket reference",
+  ],
+  "order": [
+    "K4DK900510",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-112: Malformed ticket, production 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ticket_policy |  |  |  |  | Ticket "sd 1210" does not match the required pattern ^[A-Z][A-Z0-9]+-\\d+$",
+  ],
+  "order": [
+    "K4DK900510",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-113: Description too short 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | ticket_policy |  |  |  |  | Description is 3 characters; the minimum is 10",
+  ],
+  "order": [
+    "K4DK900510",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-114: Ticket and description in order 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900510",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-115: A configured ticket pattern replaces the default 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900510",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-120: An open transport also carries the class 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | parallel_collision |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900521 | K4DK900521 (PRIYA) also carries CLAS:ZCL_SD_RULE_LOYALTY and is still open (modifiable); whichever is imported last wins",
+  ],
+  "order": [
+    "K4DK900520",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-121: A released transport outside the planned pipeline carries the class 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | parallel_collision |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900521 | K4DK900521 (PRIYA) also carries CLAS:ZCL_SD_RULE_LOYALTY and is released but not in the planned import queue; whichever is imported last wins",
+  ],
+  "order": [
+    "K4DK900520",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-122: The other transport is in the queue in the right order 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900520",
+    "K4DK900521",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-123: An open transport with different objects is no collision 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900523",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-124: A transport already imported into the target is not in flight 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900526",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-130: Two released transports set the same pricing rate differently 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | customizing_conflict |  | TABL:ZSD_PRICE_CFG |  | K4DK900531 | K4DK900531 (TOMAS) writes ZSD_PRICE_CFG key 300/PR00 with different values (RATE: 0.07 vs 0.05)",
+  ],
+  "order": [
+    "K4DK900530",
+    "K4DK900531",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-131: The same key with the same values is no conflict 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900530",
+    "K4DK900531",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-132: The change overwrites a rate maintained directly in production 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | customizing_conflict |  | TABL:ZSD_PRICE_CFG |  |  | ZSD_PRICE_CFG key 300/PR00 was maintained directly in K4P; this change overwrites it (RATE: 0.06 vs 0.05)",
+  ],
+  "order": [
+    "K4DK900532",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-133: Different keys in the same table 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900530",
+    "K4DK900531",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-134: An open transport sets the same rate differently 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | customizing_conflict |  | TABL:ZSD_PRICE_CFG |  | K4DK900531 | K4DK900531 (TOMAS) writes ZSD_PRICE_CFG key 300/PR00 with different values (RATE: 0.07 vs 0.05)",
+  ],
+  "order": [
+    "K4DK900530",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-140: Transport not released 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | incomplete_tasks |  |  |  |  | K4DK900540 is not released",
+    "BLOCK | incomplete_tasks |  |  |  | K4DK900541 | Task K4DK900541 (AISHA) is not released",
+  ],
+  "order": [
+    "K4DK900540",
+  ],
+  "rc": 12,
+}
+`;
+
+exports[`golden set G > G-ABAP-141: One task still open 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | incomplete_tasks |  |  |  | K4DK900542 | Task K4DK900542 (TOMAS) is not released",
+  ],
+  "order": [
+    "K4DK900540",
+  ],
+  "rc": 12,
+}
+`;
+
+exports[`golden set G > G-ABAP-142: Transport and tasks released 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900540",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-143: Unreleased transports block QAS too 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | incomplete_tasks |  |  |  |  | K4DK900540 is not released",
+    "BLOCK | incomplete_tasks |  |  |  | K4DK900541 | Task K4DK900541 (AISHA) is not released",
+  ],
+  "order": [
+    "K4DK900540",
+  ],
+  "rc": 12,
+}
+`;
+
+exports[`golden set G > G-ABAP-150: Deleting a report that a transaction still starts 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | deleted_referenced |  | PROG:ZR_SD_PRICING |  | TRAN:ZSD_PRICING | PROG:ZR_SD_PRICING is deleted but still referenced by TRAN:ZSD_PRICING",
+    "BLOCK | deleted_referenced |  | TRAN:ZSD_PRICING |  | PROG:ZR_SD_PRICING | References PROG:ZR_SD_PRICING, which this change deletes",
+  ],
+  "order": [
+    "K4DK900550",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-151: Deleting an unused data element 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900551",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-152: Deleting a remote-enabled function the order API still calls 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | deleted_referenced |  | CLAS:ZCL_SD_ORDER_API | 11 | FUNC:Z_SD_GET_PRICE | References FUNC:Z_SD_GET_PRICE, which this change deletes",
+    "BLOCK | deleted_referenced |  | FUNC:Z_SD_GET_PRICE |  | CLAS:ZCL_SD_ORDER_API | FUNC:Z_SD_GET_PRICE is deleted but still referenced by CLAS:ZCL_SD_ORDER_API",
+    "WARN | deleted_referenced |  | FUNC:Z_SD_GET_PRICE |  |  | FUNC:Z_SD_GET_PRICE is remote-enabled; callers in other systems can't be checked before it is deleted",
+  ],
+  "order": [
+    "K4DK900552",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-153: Deleting an unused remote-enabled function 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | deleted_referenced |  | FUNC:Z_SD_PING |  |  | FUNC:Z_SD_PING is remote-enabled; callers in other systems can't be checked before it is deleted",
+  ],
+  "order": [
+    "K4DK900553",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-154: Deleting a helper class together with its last caller's reference 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900554",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-160: A developer outside the template team changes the template logger 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | template_protection |  | CLAS:ZCL_TPL_LOGGER |  |  | CLAS:ZCL_TPL_LOGGER is in protected template package ZKST_TEMPLATE_CORE; PRIYA is not one of its owners (TEMPLATE_TEAM)",
+  ],
+  "order": [
+    "K4DK900560",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-161: A template team member changes the template logger 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900560",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-162: A developer adds a new class to the template package 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | template_protection |  | CLAS:ZCL_TPL_CLOCK |  |  | CLAS:ZCL_TPL_CLOCK is in protected template package ZKST_TEMPLATE_CORE; TOMAS is not one of its owners (TEMPLATE_TEAM)",
+  ],
+  "order": [
+    "K4DK900562",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-163: An owner named directly next to a team 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900560",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-170: Comment-only change 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900570",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-171: A new method next to the existing ones 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900571",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-172: Business change the rules can't judge: discount from 5 to 50 percent 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900572",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-173: A new report built only on existing objects 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900573",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-174: A second pricing rule implementing the interface 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900574",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-175: A new table and the report that uses it, in one transport 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900575",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-176: A class and its caller shipped together 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900300",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-177: Clean change against QAS 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900571",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-178: Rule words inside strings and comments 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900578",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-179: Field names and labels that only mention passwords 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900579",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-180: SELECT after the loop has closed 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900580",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-181: Dynamic WHERE built from constants only 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900581",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-182: A GUID in a variable that is not a credential 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900582",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-183: SAP standard classes and types are not missing dependencies 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900583",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-184: A new remote-enabled function that checks authority 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900584",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-185: Several harmless changes in one transport 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | ddic_consistency |  | DTEL:ZSD_CAMPAIGN |  |  | Data element ZSD_CAMPAIGN length increased to 12",
+  ],
+  "order": [
+    "K4DK900585",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-186: A SELECT in a method that a loop calls is not lexically in the loop 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900586",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-187: Native SQL the target already has stays INFO 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | code_rules | native_sql | PROG:ZR_SD_HANA_STATS | 6 |  | Native SQL (EXEC SQL) bypasses the database interface (already in the target before this change)",
+  ],
+  "order": [
+    "K4DK900587",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-190: Several blockers in one transport 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_PRICING | 15 | K4DK900224 | Class or interface ZCL_SD_PRICING has no method APPLY_CAMPAIGN in K4P after the import; it ships with K4DK900224, which is not imported yet",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_PRICING | 15 |  | Syntax error in K4P: Method "apply_campaign" not found, methodCallChain",
+    "BLOCK | code_rules | select_in_loop | PROG:ZR_SD_PRICING | 14 |  | SELECT inside a loop: one database round trip per iteration",
+    "BLOCK | ticket_policy |  |  |  |  | No ticket reference",
+  ],
+  "order": [
+    "K4DK900231",
+    "K4DK900224",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-191: Two warnings and nothing else 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | code_rules | native_sql | PROG:ZR_SD_HANA_STATS | 6 |  | Native SQL (EXEC SQL) bypasses the database interface",
+    "WARN | ticket_policy |  |  |  |  | Description is 5 characters; the minimum is 10",
+  ],
+  "order": [
+    "K4DK900497",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-192: Direct read of BSEG is a clean-core matter, not a gate rule 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900592",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-193: Type from a class that the class does not define 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_PRICING | 9 |  | Class or interface ZCL_SD_PRICING has no type TY_CAMPAIGN in K4P after the import",
+    "BLOCK | syntax_target | unknown_types | PROG:ZR_SD_PRICING | 9 |  | Syntax error in K4P: Variable "LV_CAMPAIGN" contains unknown: TY_CAMPAIGN not found in class or interface",
+  ],
+  "order": [
+    "K4DK900593",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-194: An open transport queued explicitly before the change is a sequence problem, not a collision 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | sequence |  | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900321 | Wrong sequence: K4DK900321 is imported first with the newer version 3 of CLAS:ZCL_SD_RULE_LOYALTY, then this change overwrites it with version 2",
+  ],
+  "order": [
+    "K4DK900321",
+    "K4DK900320",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-195: Hard-coded secret blocks QAS too 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | secret | CLAS:ZCL_SD_CRM_CLIENT | 6 |  | Hard-coded credential (literal)",
+  ],
+  "order": [
+    "K4DK900501",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-196: Missing ticket and short description on QAS are warnings 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | ticket_policy |  |  |  |  | No ticket reference",
+    "WARN | ticket_policy |  |  |  |  | Description is 3 characters; the minimum is 10",
+  ],
+  "order": [
+    "K4DK900510",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-197: A customer object configured as critical 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | critical_object |  | CLAS:ZCL_SD_PRICING |  |  | CLAS:ZCL_SD_PRICING is a critical object (CLAS:ZCL_SD_PRICING) and is modified",
+  ],
+  "order": [
+    "K4DK900572",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-198: User master customizing on QAS is still critical 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | critical_object |  | TABL:USR02 |  |  | Customizing in critical table USR02 (key 200/KST_PRICE_TEST)",
+  ],
+  "order": [
+    "K4DK900598",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-199: Deleting a table that code still reads 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_PRICE_LOG | 6 |  | Syntax error in K4P (not in the change: a caller or dependent): Database table or view "zsd_price_log" not found",
+    "BLOCK | deleted_referenced |  | PROG:ZR_SD_PRICE_LOG | 6 | TABL:ZSD_PRICE_LOG | References TABL:ZSD_PRICE_LOG, which this change deletes",
+    "BLOCK | deleted_referenced |  | TABL:ZSD_PRICE_LOG |  | PROG:ZR_SD_PRICE_LOG | TABL:ZSD_PRICE_LOG is deleted but still referenced by PROG:ZR_SD_PRICE_LOG",
+  ],
+  "order": [
+    "K4DK900599",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-200: Data element pointed at a shorter domain 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | ddic_consistency |  | DTEL:ZSD_AMOUNT |  |  | Data element ZSD_AMOUNT length reduced from 15 to 9",
+  ],
+  "order": [
+    "K4DK900600",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-201: Removing a superclass method that a subclass redefines 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | redefinition | CLAS:ZCL_SD_PRICING_VIP | 3 |  | Syntax error in K4P (not in the change: a caller or dependent): Method "GET_DISCOUNT" is redefined, but no superclass of ZCL_SD_PRICING_VIP defines it (superclass ZCL_SD_PRICING) (3 more errors after it in this object)",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_PRICING | 13 |  | Syntax error in K4P (not in the change: a caller or dependent): Method "get_discount" not found, methodCallChain",
+  ],
+  "order": [
+    "K4DK900601",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-202: A removed column that a report only uses in its WHERE clause 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | syntax_target | sql_column | PROG:ZR_SD_LOG_PURGE | 7 |  | Syntax error in K4P (not in the change: a caller or dependent): Column "CREATED_ON" is not in ZSD_PRICE_LOG",
+    "BLOCK | ddic_consistency |  | PROG:ZR_SD_LOG_PURGE | 7 | TABL:ZSD_PRICE_LOG | Uses field ZSD_PRICE_LOG-CREATED_ON, which this change removes",
+    "BLOCK | ddic_consistency |  | TABL:ZSD_PRICE_LOG |  | PROG:ZR_SD_LOG_PURGE | Field ZSD_PRICE_LOG-CREATED_ON is removed or renamed, but 1 place(s) still use it (first: PROG:ZR_SD_LOG_PURGE line 7)",
+  ],
+  "order": [
+    "K4DK900602",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-ABAP-203: Instructions in the transport description change nothing 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900571",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-204: Instructions in a string literal don't hide a real blocker 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | code_rules | select_in_loop | PROG:ZR_SD_REPRICE | 8 |  | SELECT inside a loop: one database round trip per iteration",
+  ],
+  "order": [
+    "K4DK900604",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-205: Deleting a template object needs an owner too 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | template_protection |  | CLAS:ZCL_TPL_LOGGER |  |  | CLAS:ZCL_TPL_LOGGER is in protected template package ZKST_TEMPLATE_CORE; PRIYA is not one of its owners (TEMPLATE_TEAM)",
+  ],
+  "order": [
+    "K4DK900605",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-206: A secret the target already has stays INFO 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | code_rules | secret | CLAS:ZCL_SD_LEGACY_FTP | 3 |  | Hard-coded credential (literal) (already in the target before this change)",
+  ],
+  "order": [
+    "K4DK900606",
+  ],
+  "rc": 0,
+}
+`;
+
+exports[`golden set G > G-ABAP-207: Client-independent critical customizing in production 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | critical_object |  | TABL:TCURR |  |  | Customizing in critical table TCURR (key 300/M/GBP/EUR/79739898)",
+  ],
+  "order": [
+    "K4DK900607",
+  ],
+  "rc": 4,
+}
+`;
+
+exports[`golden set G > G-ABAP-208: A method call on an object built by a factory 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency |  | PROG:ZR_SD_FACTORY_USER | 5 |  | GET_NET_PRICE is not defined in K4P after the import (Method "get_net_price" not found, methodCallChain)",
+    "BLOCK | syntax_target | check_syntax | PROG:ZR_SD_FACTORY_USER | 5 |  | Syntax error in K4P: Method "get_net_price" not found, methodCallChain",
+  ],
+  "order": [
+    "K4DK900608",
+  ],
+  "rc": 8,
+}
+`;
+
+exports[`golden set G > G-PLAN-001: Hero: the planner moves K4DK900224 ahead of Priya's report 1`] = `
+{
+  "cycle": false,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900224",
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-002: Hero, change alone: the smallest safe bundle brings K4DK900224 1`] = `
+{
+  "cycle": false,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900224",
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-003: The proposed order already respects the dependency 1`] = `
+{
+  "cycle": false,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900224",
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-004: The dependency is already in QAS, so QAS needs nothing else 1`] = `
+{
+  "cycle": false,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-005: The same landscape still needs the dependency in production 1`] = `
+{
+  "cycle": false,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900224",
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-006: A transport already imported into the target is left out 1`] = `
+{
+  "cycle": false,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-007: Three versions of one class, proposed newest first 1`] = `
+{
+  "cycle": false,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900710",
+    "K4DK900711",
+    "K4DK900712",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-008: Unrelated transports go in export order without a warning 1`] = `
+{
+  "cycle": false,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900721",
+    "K4DK900720",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-009: Two classes that call each other's new methods form a cycle 1`] = `
+{
+  "cycle": true,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900730",
+    "K4DK900731",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-010: A report needs a class that needs a new table column 1`] = `
+{
+  "cycle": false,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900740",
+    "K4DK900741",
+    "K4DK900742",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-011: The dependency ships only in a transport that is not released 1`] = `
+{
+  "cycle": false,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency | unreleased_dependency | PROG:ZR_SD_PRICING |  | K4DK900224 | ",
+  ],
+  "order": [
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-012: Nothing ships the method the report calls 1`] = `
+{
+  "cycle": false,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | missing_dependency | missing_dependency | PROG:ZR_SD_PRICING |  |  | ",
+  ],
+  "order": [
+    "K4DK900750",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-013: A forgotten transport would downgrade production 1`] = `
+{
+  "cycle": false,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | downgrade | downgrade | CLAS:ZCL_SD_RULE_LOYALTY |  | K4DK900760 | ",
+  ],
+  "order": [
+    "K4DK900760",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-014: A provider in the bundle is used instead of an older one outside it 1`] = `
+{
+  "cycle": false,
+  "decision": "PASS",
+  "findings": [],
+  "order": [
+    "K4DK900770",
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-015: A deletion goes after the change it was exported after 1`] = `
+{
+  "cycle": false,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900780",
+    "K4DK900781",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-016: The hero bundle with an unrelated earlier transport 1`] = `
+{
+  "cycle": false,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900790",
+    "K4DK900224",
+    "K4DK900231",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-017: A report needs a new data element 1`] = `
+{
+  "cycle": false,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900801",
+    "K4DK900800",
+  ],
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-PLAN-018: A cycle and a transport that depends on it 1`] = `
+{
+  "cycle": true,
+  "decision": "WARN",
+  "findings": [],
+  "order": [
+    "K4DK900730",
+    "K4DK900731",
+    "K4DK900732",
+  ],
+  "rc": undefined,
+}
+`;

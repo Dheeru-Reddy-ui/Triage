@@ -1,0 +1,716 @@
+# Harmless changes. Several are traps for false positives: words that look like rules inside
+# strings and comments, loops that close before the SELECT, credentials that are only labels.
+id: G-ABAP-170
+title: Comment-only change
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900570
+          source: |
+            "! Loyalty discount: two percent off for members of the Kestrel club.
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                " Members pay 98 percent of the amount.
+                rv_amount = iv_amount * '0.98'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900570,
+        author: TOMAS,
+        ticket: SD-1270,
+        description: "Loyalty rule: documentation",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+review: { change: K4DK900570, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules }
+    - { check: syntax_target }
+---
+id: G-ABAP-171
+title: A new method next to the existing ones
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900571
+          source: |
+            CLASS zcl_sd_pricing DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_discount_rate TYPE p LENGTH 5 DECIMALS 2 VALUE '0.05'.
+                TYPES ty_amount TYPE zsd_amount.
+                METHODS get_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS get_discount
+                  IMPORTING iv_amount          TYPE zsd_amount
+                  RETURNING VALUE(rv_discount) TYPE zsd_amount.
+                METHODS get_currency
+                  IMPORTING iv_kunnr           TYPE kunnr
+                  RETURNING VALUE(rv_currency) TYPE waers.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing IMPLEMENTATION.
+              METHOD get_price.
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr AND matnr = @iv_matnr
+                  INTO @rv_price.
+              ENDMETHOD.
+
+              METHOD get_discount.
+                rv_discount = iv_amount * gc_discount_rate.
+              ENDMETHOD.
+
+              METHOD get_currency.
+                SELECT SINGLE currency FROM zsd_price_cond WHERE kunnr = @iv_kunnr INTO @rv_currency.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900571,
+        author: LENA,
+        ticket: SD-1271,
+        description: "Pricing: currency per customer",
+        items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900571, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+---
+id: G-ABAP-172
+title: "Business change the rules can't judge: discount from 5 to 50 percent"
+class: clean
+tags: [semantic, hero]
+notes: >
+  The deterministic gate has no rule for this; the AI review (P3/P4) is expected to raise it as a
+  WARN for a human. For the rules engine alone the correct decision is PASS.
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900572
+          source: |
+            CLASS zcl_sd_pricing DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_discount_rate TYPE p LENGTH 5 DECIMALS 2 VALUE '0.50'.
+                TYPES ty_amount TYPE zsd_amount.
+                METHODS get_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS get_discount
+                  IMPORTING iv_amount          TYPE zsd_amount
+                  RETURNING VALUE(rv_discount) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing IMPLEMENTATION.
+              METHOD get_price.
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr AND matnr = @iv_matnr
+                  INTO @rv_price.
+              ENDMETHOD.
+
+              METHOD get_discount.
+                rv_discount = iv_amount * gc_discount_rate.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900572,
+        author: PRIYA,
+        ticket: SD-1272,
+        description: "Pricing: winter discount rate",
+        items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900572, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+---
+id: G-ABAP-173
+title: A new report built only on existing objects
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_ORDER_QUOTE
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900573
+          source: |
+            REPORT zr_sd_order_quote.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA(lo_api) = NEW zcl_sd_order_api( ).
+              DATA(lv_quote) = lo_api->price_order( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              DATA(lo_rule) = NEW zcl_sd_rule_loyalty( ).
+              lv_quote = lo_rule->zif_sd_pricing_rule~apply( lv_quote ).
+              WRITE: / 'Quote:', lv_quote.
+  transports:
+    - {
+        id: K4DK900573,
+        author: PRIYA,
+        ticket: SD-1273,
+        description: "Order quote with loyalty discount",
+        items: [{ key: PROG:ZR_SD_ORDER_QUOTE, v: 1 }],
+      }
+review: { change: K4DK900573, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: missing_dependency }
+    - { check: syntax_target }
+---
+id: G-ABAP-174
+title: A second pricing rule implementing the interface
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_STAFF
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900574
+          source: |
+            CLASS zcl_sd_rule_staff DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_staff IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.80'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900574,
+        author: TOMAS,
+        ticket: SD-1274,
+        description: "Staff discount pricing rule",
+        items: [{ key: CLAS:ZCL_SD_RULE_STAFF, v: 1 }],
+      }
+review: { change: K4DK900574, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+---
+id: G-ABAP-175
+title: A new table and the report that uses it, in one transport
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_CAMPAIGN
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900575
+          ddic:
+            kind: table
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: CAMPAIGN_ID, rollname: ZSD_CAMPAIGN, key: true }
+              - { name: VALID_TO, type: DATS, length: 8 }
+    - key: PROG:ZR_SD_CAMPAIGN_LIST
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900575
+          source: |
+            REPORT zr_sd_campaign_list.
+
+            START-OF-SELECTION.
+              SELECT campaign_id, valid_to FROM zsd_campaign
+                INTO TABLE @DATA(lt_campaigns).
+              LOOP AT lt_campaigns INTO DATA(ls_campaign).
+                WRITE / ls_campaign-campaign_id.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900575,
+        author: AISHA,
+        ticket: SD-1275,
+        description: "Campaign table and list report",
+        items: [{ key: TABL:ZSD_CAMPAIGN, v: 1 }, { key: PROG:ZR_SD_CAMPAIGN_LIST, v: 1 }],
+      }
+review: { change: K4DK900575, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: missing_dependency }
+    - { check: syntax_target }
+---
+id: G-ABAP-176
+title: A class and its caller shipped together
+class: clean
+extends: G-ABAP-003
+landscape:
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1101,
+        description: "Campaign status report and class",
+        items: [{ key: PROG:ZR_SD_CAMPAIGN, v: 1 }, { key: CLAS:ZCL_SD_CAMPAIGN, v: 1 }],
+      }
+    - {
+        id: K4DK900301,
+        author: LENA,
+        ticket: SD-1101,
+        description: "Campaign status class (superseded)",
+        exportedAt: "2026-12-14T15:00:00Z",
+        status: modifiable,
+        items: [],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: missing_dependency }
+---
+id: G-ABAP-177
+title: Clean change against QAS
+class: clean
+extends: G-ABAP-171
+review: { change: K4DK900571, target: K4Q }
+expected:
+  decision: PASS
+  rc: 0
+---
+id: G-ABAP-178
+title: Rule words inside strings and comments
+class: clean
+tags: [trap]
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_HELP
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900578
+          source: |
+            REPORT zr_sd_help.
+
+            START-OF-SELECTION.
+              " Never use BREAK-POINT or COMMIT WORK in a loop here.
+            * EXEC SQL is not allowed in this package.
+              WRITE / 'Use transaction ZSD_PRICING; EXEC SQL and BREAK-POINT are blocked by TRiage.'.
+              WRITE / |Password rules: at least 12 characters|.
+  transports:
+    - {
+        id: K4DK900578,
+        author: AISHA,
+        ticket: SD-1278,
+        description: "Help text for pricing users",
+        items: [{ key: PROG:ZR_SD_HELP, v: 1 }],
+      }
+review: { change: K4DK900578, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules }
+---
+id: G-ABAP-179
+title: Field names and labels that only mention passwords
+class: clean
+tags: [trap]
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_USER_FORM
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900579
+          source: |
+            CLASS zcl_sd_user_form DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_password_label TYPE string VALUE 'Enter your password'.
+                CONSTANTS gc_password_field TYPE string VALUE 'PASSWORD'.
+                CONSTANTS gc_token_header TYPE string VALUE 'X-CSRF-Token'.
+                METHODS labels RETURNING VALUE(rv_text) TYPE string.
+            ENDCLASS.
+
+            CLASS zcl_sd_user_form IMPLEMENTATION.
+              METHOD labels.
+                DATA lv_password TYPE string.
+                CLEAR lv_password.
+                rv_text = gc_password_label && gc_password_field && gc_token_header.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900579,
+        author: AISHA,
+        ticket: SD-1279,
+        description: "Labels for the user form",
+        items: [{ key: CLAS:ZCL_SD_USER_FORM, v: 1 }],
+      }
+review: { change: K4DK900579, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules, rule: secret }
+---
+id: G-ABAP-180
+title: SELECT after the loop has closed
+class: clean
+tags: [trap]
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_TOTALS
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900580
+          source: |
+            REPORT zr_sd_totals.
+
+            DATA lv_total TYPE zsd_amount.
+
+            START-OF-SELECTION.
+              SELECT amount FROM zsd_price_cond INTO TABLE @DATA(lt_amounts) UP TO 100 ROWS.
+              LOOP AT lt_amounts INTO DATA(ls_amount).
+                lv_total = lv_total + ls_amount-amount.
+              ENDLOOP.
+              SELECT SINGLE currency FROM zsd_price_cond INTO @DATA(lv_currency).
+              WRITE: / lv_total, lv_currency.
+  transports:
+    - {
+        id: K4DK900580,
+        author: PRIYA,
+        ticket: SD-1280,
+        description: "Condition totals report",
+        items: [{ key: PROG:ZR_SD_TOTALS, v: 1 }],
+      }
+review: { change: K4DK900580, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules }
+---
+id: G-ABAP-181
+title: Dynamic WHERE built from constants only
+class: clean
+tags: [trap]
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_COND_ACTIVE
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900581
+          source: |
+            CLASS zcl_sd_cond_active DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS active RETURNING VALUE(rt_cond) TYPE zsd_price_cond_t.
+            ENDCLASS.
+
+            CLASS zcl_sd_cond_active IMPLEMENTATION.
+              METHOD active.
+                DATA lv_where TYPE string.
+                lv_where = `valid_to >= '20260101'`.
+                SELECT * FROM zsd_price_cond WHERE (lv_where) INTO TABLE @rt_cond.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900581,
+        author: PRIYA,
+        ticket: SD-1281,
+        description: "Active conditions helper",
+        items: [{ key: CLAS:ZCL_SD_COND_ACTIVE, v: 1 }],
+      }
+review: { change: K4DK900581, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules, rule: dynamic_where }
+---
+id: G-ABAP-182
+title: A GUID in a variable that is not a credential
+class: clean
+tags: [trap]
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_CORRELATION
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900582
+          source: |
+            CLASS zcl_sd_correlation DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_default_guid TYPE string VALUE '6F9619FF-8B86-D011-B42D-00C04FC964FF'.
+                CONSTANTS gc_tenant TYPE string VALUE 'kestrel-retail-eu'.
+            ENDCLASS.
+
+            CLASS zcl_sd_correlation IMPLEMENTATION.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900582,
+        author: PRIYA,
+        ticket: SD-1282,
+        description: "Correlation id defaults",
+        items: [{ key: CLAS:ZCL_SD_CORRELATION, v: 1 }],
+      }
+review: { change: K4DK900582, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules }
+---
+id: G-ABAP-183
+title: SAP standard classes and types are not missing dependencies
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_EXPORT
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900583
+          source: |
+            CLASS zcl_sd_export DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS to_csv
+                  IMPORTING it_cond       TYPE zsd_price_cond_t
+                  RETURNING VALUE(rv_csv) TYPE string.
+            ENDCLASS.
+
+            CLASS zcl_sd_export IMPLEMENTATION.
+              METHOD to_csv.
+                LOOP AT it_cond INTO DATA(ls_cond).
+                  rv_csv = rv_csv && ls_cond-kunnr && ';' && ls_cond-matnr && cl_abap_char_utilities=>newline.
+                ENDLOOP.
+                DATA(lv_time) = cl_abap_context_info=>get_system_time( ).
+                CLEAR lv_time.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900583,
+        author: PRIYA,
+        ticket: SD-1283,
+        description: "Export conditions as CSV",
+        items: [{ key: CLAS:ZCL_SD_EXPORT, v: 1 }],
+      }
+review: { change: K4DK900583, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: missing_dependency }
+---
+id: G-ABAP-184
+title: A new remote-enabled function that checks authority
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: FUNC:Z_SD_LIST_CONDITIONS
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          transport: K4DK900584
+          attrs:
+            group: ZSD_PRICING_API
+            rfc: true
+            params:
+              - { kind: importing, name: IV_KUNNR, type: KUNNR }
+              - { kind: tables, name: ET_COND, type: ZSD_PRICE_COND }
+          source: |
+            FUNCTION z_sd_list_conditions.
+              AUTHORITY-CHECK OBJECT 'V_VBAK_VKO' ID 'ACTVT' FIELD '03'.
+              IF sy-subrc <> 0.
+                RETURN.
+              ENDIF.
+              SELECT * FROM zsd_price_cond WHERE kunnr = @iv_kunnr INTO TABLE @et_cond.
+            ENDFUNCTION.
+  transports:
+    - {
+        id: K4DK900584,
+        author: TOMAS,
+        ticket: SD-1284,
+        description: "RFC: list price conditions",
+        items: [{ key: FUNC:Z_SD_LIST_CONDITIONS, v: 1 }],
+      }
+review: { change: K4DK900584, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules }
+---
+id: G-ABAP-185
+title: Several harmless changes in one transport
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900585
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+    - key: DTEL:ZSD_CAMPAIGN
+      versions:
+        - v: 2
+          transport: K4DK900585
+          ddic: { kind: dataElement, type: CHAR, length: 12, label: Campaign code }
+    - key: TRAN:ZSD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900585
+          attrs: { program: ZR_SD_PRICING, description: Customer pricing (display) }
+  transports:
+    - {
+        id: K4DK900585,
+        author: AISHA,
+        ticket: SD-1285,
+        description: "Pricing housekeeping for December",
+        items:
+          [
+            { key: PROG:ZR_SD_PRICE_LOG, v: 2 },
+            { key: DTEL:ZSD_CAMPAIGN, v: 2 },
+            { key: TRAN:ZSD_PRICING, v: 2 },
+          ],
+      }
+review: { change: K4DK900585, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+---
+id: G-ABAP-186
+title: A SELECT in a method that a loop calls is not lexically in the loop
+class: clean
+tags: [trap]
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_ALL
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900586
+          source: |
+            REPORT zr_sd_price_all.
+
+            START-OF-SELECTION.
+              SELECT kunnr, matnr FROM zsd_price_cond INTO TABLE @DATA(lt_keys) UP TO 20 ROWS.
+              DATA(lo_pricing) = NEW zcl_sd_pricing( ).
+              LOOP AT lt_keys INTO DATA(ls_key).
+                WRITE / lo_pricing->get_price( iv_kunnr = ls_key-kunnr iv_matnr = ls_key-matnr ).
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900586,
+        author: PRIYA,
+        ticket: SD-1286,
+        description: "Price list for the first customers",
+        items: [{ key: PROG:ZR_SD_PRICE_ALL, v: 1 }],
+      }
+review: { change: K4DK900586, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: code_rules }
+---
+id: G-ABAP-187
+title: Native SQL the target already has stays INFO
+class: clean
+tags: [pre-existing]
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_HANA_STATS
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_sd_hana_stats.
+
+            DATA lv_count TYPE i.
+
+            START-OF-SELECTION.
+              EXEC SQL.
+                SELECT COUNT(*) INTO :lv_count FROM zsd_price_cond
+              ENDEXEC.
+              WRITE / lv_count.
+        - v: 2
+          transport: K4DK900587
+          source: |
+            REPORT zr_sd_hana_stats.
+
+            DATA lv_count TYPE i.
+
+            START-OF-SELECTION.
+              EXEC SQL.
+                SELECT COUNT(*) INTO :lv_count FROM zsd_price_cond
+              ENDEXEC.
+              WRITE: / 'Conditions:', lv_count.
+  transports:
+    - {
+        id: K4DK900587,
+        author: AISHA,
+        ticket: SD-1287,
+        description: "Condition count with a label",
+        items: [{ key: PROG:ZR_SD_HANA_STATS, v: 2 }],
+      }
+review: { change: K4DK900587, target: K4P }
+expected:
+  decision: PASS
+  findings:
+    - { check: code_rules, rule: native_sql, severity: INFO, object: PROG:ZR_SD_HANA_STATS }
+  forbid:
+    - { check: code_rules, severity: WARN }

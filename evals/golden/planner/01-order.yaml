@@ -1,0 +1,763 @@
+# Planner cases (docs/planner-policy.md). Decision: BLOCK when a blocker exists; WARN when the plan
+# adds a transport, moves one ahead of where it was proposed, or finds a cycle; PASS otherwise.
+id: G-PLAN-001
+title: "Hero: the planner moves K4DK900224 ahead of Priya's report"
+module: planner
+class: dependency_order
+tags: [hero]
+extends: G-ABAP-001
+review: { change: K4DK900231, target: K4P, bundle: [K4DK900231, K4DK900224] }
+expected:
+  decision: WARN
+  order: [K4DK900224, K4DK900231]
+  cycle: false
+---
+id: G-PLAN-002
+title: "Hero, change alone: the smallest safe bundle brings K4DK900224"
+module: planner
+class: smallest_bundle
+tags: [hero]
+extends: G-ABAP-001
+review: { change: K4DK900231, target: K4P }
+expected:
+  decision: WARN
+  order: [K4DK900224, K4DK900231]
+  cycle: false
+---
+id: G-PLAN-003
+title: The proposed order already respects the dependency
+module: planner
+class: clean
+extends: G-ABAP-001
+review: { change: K4DK900231, target: K4P, bundle: [K4DK900224, K4DK900231] }
+expected:
+  decision: PASS
+  order: [K4DK900224, K4DK900231]
+  cycle: false
+---
+id: G-PLAN-004
+title: The dependency is already in QAS, so QAS needs nothing else
+module: planner
+class: clean
+extends: G-ABAP-001
+landscape:
+  transports:
+    - id: K4DK900224
+      author: LENA
+      ticket: SD-1042
+      description: "Pricing: campaign discount method"
+      exportedAt: "2026-12-12T16:00:00Z"
+      tasks: [{ id: K4DK900225, owner: LENA }]
+      items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }]
+      imported: { K4Q: { rc: 0, at: "2026-12-13T08:00:00Z" } }
+review: { change: K4DK900231, target: K4Q }
+expected:
+  decision: PASS
+  order: [K4DK900231]
+  cycle: false
+---
+id: G-PLAN-005
+title: The same landscape still needs the dependency in production
+module: planner
+class: smallest_bundle
+extends: G-PLAN-004
+review: { change: K4DK900231, target: K4P }
+expected:
+  decision: WARN
+  order: [K4DK900224, K4DK900231]
+  cycle: false
+---
+id: G-PLAN-006
+title: A transport already imported into the target is left out
+module: planner
+class: clean
+extends: G-ABAP-001
+landscape:
+  transports:
+    - id: K4DK900224
+      author: LENA
+      ticket: SD-1042
+      description: "Pricing: campaign discount method"
+      exportedAt: "2026-12-12T16:00:00Z"
+      tasks: [{ id: K4DK900225, owner: LENA }]
+      items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }]
+      imported: { K4Q: { rc: 0, at: "2026-12-13T08:00:00Z" }, K4P: { rc: 0, at: "2026-12-14T08:00:00Z" } }
+review: { change: K4DK900231, target: K4P, bundle: [K4DK900224, K4DK900231] }
+expected:
+  decision: PASS
+  order: [K4DK900231]
+  cycle: false
+---
+id: G-PLAN-007
+title: Three versions of one class, proposed newest first
+module: planner
+class: version_order
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900710
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+        - v: 3
+          transport: K4DK900711
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.96'.
+              ENDMETHOD.
+            ENDCLASS.
+        - v: 4
+          transport: K4DK900712
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.95'.
+                IF rv_amount < 0.
+                  rv_amount = 0.
+                ENDIF.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900710,
+        author: TOMAS,
+        ticket: SD-1310,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-10T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900711,
+        author: TOMAS,
+        ticket: SD-1311,
+        description: "Loyalty rule: 4 percent",
+        exportedAt: "2026-12-11T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+    - {
+        id: K4DK900712,
+        author: TOMAS,
+        ticket: SD-1312,
+        description: "Loyalty rule: 5 percent, never negative",
+        exportedAt: "2026-12-12T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 4 }],
+      }
+review: { change: K4DK900712, target: K4P, bundle: [K4DK900712, K4DK900711, K4DK900710] }
+expected:
+  decision: WARN
+  order: [K4DK900710, K4DK900711, K4DK900712]
+  cycle: false
+---
+id: G-PLAN-008
+title: Unrelated transports go in export order without a warning
+module: planner
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900720
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900721
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900720,
+        author: AISHA,
+        ticket: SD-1320,
+        description: "Price log shows the customer",
+        exportedAt: "2026-12-13T09:00:00Z",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+    - {
+        id: K4DK900721,
+        author: TOMAS,
+        ticket: SD-1321,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-12T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+review: { change: K4DK900720, target: K4P, bundle: [K4DK900720, K4DK900721] }
+expected:
+  decision: PASS
+  order: [K4DK900721, K4DK900720]
+  cycle: false
+---
+id: G-PLAN-009
+title: Two classes that call each other's new methods form a cycle
+module: planner
+class: cycle
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_CAMPAIGN_A
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900730
+          source: |
+            CLASS zcl_sd_campaign_a DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CLASS-METHODS a_rate RETURNING VALUE(rv_rate) TYPE i.
+                CLASS-METHODS a_total RETURNING VALUE(rv_total) TYPE i.
+            ENDCLASS.
+
+            CLASS zcl_sd_campaign_a IMPLEMENTATION.
+              METHOD a_rate.
+                rv_rate = 5.
+              ENDMETHOD.
+              METHOD a_total.
+                rv_total = zcl_sd_campaign_b=>b_base( ) + a_rate( ).
+              ENDMETHOD.
+            ENDCLASS.
+    - key: CLAS:ZCL_SD_CAMPAIGN_B
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900731
+          source: |
+            CLASS zcl_sd_campaign_b DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CLASS-METHODS b_base RETURNING VALUE(rv_base) TYPE i.
+                CLASS-METHODS b_check RETURNING VALUE(rv_ok) TYPE abap_bool.
+            ENDCLASS.
+
+            CLASS zcl_sd_campaign_b IMPLEMENTATION.
+              METHOD b_base.
+                rv_base = 100.
+              ENDMETHOD.
+              METHOD b_check.
+                rv_ok = xsdbool( zcl_sd_campaign_a=>a_rate( ) < 50 ).
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900730,
+        author: PRIYA,
+        ticket: SD-1330,
+        description: "Campaign totals",
+        exportedAt: "2026-12-13T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_CAMPAIGN_A, v: 1 }],
+      }
+    - {
+        id: K4DK900731,
+        author: LENA,
+        ticket: SD-1331,
+        description: "Campaign base and checks",
+        exportedAt: "2026-12-13T10:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_CAMPAIGN_B, v: 1 }],
+      }
+review: { change: K4DK900730, target: K4P, bundle: [K4DK900730, K4DK900731] }
+expected:
+  decision: WARN
+  order: [K4DK900730, K4DK900731]
+  cycle: true
+---
+id: G-PLAN-010
+title: A report needs a class that needs a new table column
+module: planner
+class: smallest_bundle
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_COND
+      versions:
+        - v: 2
+          transport: K4DK900740
+          ddic:
+            kind: table
+            rows: 184000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: KSCHL, type: CHAR, length: 4, key: true }
+              - { name: KUNNR, type: CHAR, length: 10, key: true }
+              - { name: MATNR, type: CHAR, length: 40, key: true }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CURRENCY, type: CUKY, length: 5 }
+              - { name: VALID_TO, type: DATS, length: 8 }
+              - { name: DISCOUNT_PCT, type: DEC, length: 5, decimals: 2 }
+              - { name: CAMPAIGN_ID, rollname: ZSD_CAMPAIGN }
+    - key: CLAS:ZCL_SD_CAMPAIGN_C
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900741
+          source: |
+            CLASS zcl_sd_campaign_c DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS campaign_of
+                  IMPORTING iv_kunnr           TYPE kunnr
+                  RETURNING VALUE(rv_campaign) TYPE zsd_campaign.
+            ENDCLASS.
+
+            CLASS zcl_sd_campaign_c IMPLEMENTATION.
+              METHOD campaign_of.
+                SELECT SINGLE campaign_id FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr
+                  INTO @rv_campaign.
+              ENDMETHOD.
+            ENDCLASS.
+    - key: PROG:ZR_SD_CAMPAIGN_REPORT
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900742
+          source: |
+            REPORT zr_sd_campaign_report.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              WRITE / NEW zcl_sd_campaign_c( )->campaign_of( p_kunnr ).
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900743
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900740,
+        author: LENA,
+        ticket: SD-1340,
+        description: "Conditions carry the campaign",
+        exportedAt: "2026-12-12T09:00:00Z",
+        items: [{ key: TABL:ZSD_PRICE_COND, v: 2 }],
+      }
+    - {
+        id: K4DK900741,
+        author: LENA,
+        ticket: SD-1341,
+        description: "Campaign lookup class",
+        exportedAt: "2026-12-12T11:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_CAMPAIGN_C, v: 1 }],
+      }
+    - {
+        id: K4DK900742,
+        author: PRIYA,
+        ticket: SD-1342,
+        description: "Campaign report for customers",
+        exportedAt: "2026-12-11T15:00:00Z",
+        items: [{ key: PROG:ZR_SD_CAMPAIGN_REPORT, v: 1 }],
+      }
+    - {
+        id: K4DK900743,
+        author: AISHA,
+        ticket: SD-1343,
+        description: "Price log shows the customer",
+        exportedAt: "2026-12-10T09:00:00Z",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900742, target: K4P }
+expected:
+  decision: WARN
+  order: [K4DK900740, K4DK900741, K4DK900742]
+  cycle: false
+---
+id: G-PLAN-011
+title: The dependency ships only in a transport that is not released
+module: planner
+class: blocked
+extends: G-ABAP-001
+landscape:
+  transports:
+    - id: K4DK900224
+      author: LENA
+      ticket: SD-1042
+      description: "Pricing: campaign discount method"
+      status: modifiable
+      tasks: [{ id: K4DK900225, owner: LENA, status: modifiable }]
+      items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }]
+review: { change: K4DK900231, target: K4P }
+expected:
+  decision: BLOCK
+  order: [K4DK900231]
+  findings:
+    - { check: missing_dependency, rule: unreleased_dependency, object: PROG:ZR_SD_PRICING, ref: K4DK900224 }
+---
+id: G-PLAN-012
+title: Nothing ships the method the report calls
+module: planner
+class: blocked
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900750
+          source: |
+            REPORT zr_sd_pricing.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA(lo_pricing) = NEW zcl_sd_pricing( ).
+              DATA(lv_price) = lo_pricing->get_price( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              lv_price = lo_pricing->apply_bonus( lv_price ).
+              WRITE / lv_price.
+  transports:
+    - {
+        id: K4DK900750,
+        author: PRIYA,
+        ticket: SD-1350,
+        description: "Pricing report: loyalty bonus",
+        items: [{ key: PROG:ZR_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900750, target: K4P }
+expected:
+  decision: BLOCK
+  order: [K4DK900750]
+  findings:
+    - { check: missing_dependency, rule: missing_dependency, object: PROG:ZR_SD_PRICING }
+---
+id: G-PLAN-013
+title: A forgotten transport would downgrade production
+module: planner
+class: blocked
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900760
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+        - v: 3
+          transport: K4DK900761
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.96'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900760,
+        author: TOMAS,
+        ticket: SD-1360,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-01T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900761,
+        author: TOMAS,
+        ticket: SD-1361,
+        description: "Loyalty rule: 4 percent",
+        exportedAt: "2026-12-05T09:00:00Z",
+        imported: { K4Q: { rc: 0 }, K4P: { rc: 0 } },
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 3 }],
+      }
+review: { change: K4DK900760, target: K4P }
+expected:
+  decision: BLOCK
+  order: [K4DK900760]
+  findings:
+    - { check: downgrade, rule: downgrade, object: CLAS:ZCL_SD_RULE_LOYALTY, ref: K4DK900760 }
+---
+id: G-PLAN-014
+title: A provider in the bundle is used instead of an older one outside it
+module: planner
+class: clean
+extends: G-ABAP-001
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_PRICING
+      versions:
+        - v: 3
+          transport: K4DK900770
+          source: |
+            CLASS zcl_sd_pricing DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_discount_rate TYPE p LENGTH 5 DECIMALS 2 VALUE '0.05'.
+                TYPES ty_amount TYPE zsd_amount.
+                METHODS get_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS get_discount
+                  IMPORTING iv_amount          TYPE zsd_amount
+                  RETURNING VALUE(rv_discount) TYPE zsd_amount.
+                METHODS apply_campaign
+                  IMPORTING iv_price        TYPE zsd_amount
+                            iv_campaign     TYPE zsd_campaign
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS campaign_label
+                  IMPORTING iv_campaign     TYPE zsd_campaign
+                  RETURNING VALUE(rv_label) TYPE string.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing IMPLEMENTATION.
+              METHOD get_price.
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr AND matnr = @iv_matnr
+                  INTO @rv_price.
+              ENDMETHOD.
+
+              METHOD get_discount.
+                rv_discount = iv_amount * gc_discount_rate.
+              ENDMETHOD.
+
+              METHOD apply_campaign.
+                rv_price = iv_price.
+                IF iv_campaign IS NOT INITIAL.
+                  rv_price = iv_price - get_discount( iv_price ).
+                ENDIF.
+              ENDMETHOD.
+
+              METHOD campaign_label.
+                rv_label = |Campaign { iv_campaign }|.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900770,
+        author: LENA,
+        ticket: SD-1370,
+        description: "Pricing: campaign labels",
+        exportedAt: "2026-12-13T16:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_PRICING, v: 3 }],
+      }
+review: { change: K4DK900231, target: K4P, bundle: [K4DK900770, K4DK900231] }
+expected:
+  decision: PASS
+  order: [K4DK900770, K4DK900231]
+  cycle: false
+---
+id: G-PLAN-015
+title: A deletion goes after the change it was exported after
+module: planner
+class: version_order
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900780
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900780,
+        author: TOMAS,
+        ticket: SD-1380,
+        description: "Loyalty rule: 3 percent",
+        exportedAt: "2026-12-13T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+    - {
+        id: K4DK900781,
+        author: TOMAS,
+        ticket: SD-1381,
+        description: "Retire the loyalty rule",
+        exportedAt: "2026-12-14T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, op: delete }],
+      }
+review: { change: K4DK900781, target: K4P, bundle: [K4DK900781, K4DK900780] }
+expected:
+  decision: WARN
+  order: [K4DK900780, K4DK900781]
+  cycle: false
+---
+id: G-PLAN-016
+title: The hero bundle with an unrelated earlier transport
+module: planner
+class: dependency_order
+extends: G-ABAP-001
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900790
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900790,
+        author: AISHA,
+        ticket: SD-1390,
+        description: "Price log shows the customer",
+        exportedAt: "2026-12-10T09:00:00Z",
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900231, target: K4P, bundle: [K4DK900231, K4DK900790, K4DK900224] }
+expected:
+  decision: WARN
+  order: [K4DK900790, K4DK900224, K4DK900231]
+  cycle: false
+---
+id: G-PLAN-017
+title: A report needs a new data element
+module: planner
+class: smallest_bundle
+extends: kestrel
+landscape:
+  objects:
+    - key: DTEL:ZSD_CAMPAIGN_CODE
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900801
+          ddic: { kind: dataElement, type: CHAR, length: 12, label: Campaign code }
+    - key: PROG:ZR_SD_CAMPAIGN_CODES
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900800
+          source: |
+            REPORT zr_sd_campaign_codes.
+
+            PARAMETERS p_code TYPE zsd_campaign_code.
+
+            START-OF-SELECTION.
+              WRITE / p_code.
+  transports:
+    - {
+        id: K4DK900800,
+        author: PRIYA,
+        ticket: SD-1400,
+        description: "Campaign code entry report",
+        exportedAt: "2026-12-12T09:00:00Z",
+        items: [{ key: PROG:ZR_SD_CAMPAIGN_CODES, v: 1 }],
+      }
+    - {
+        id: K4DK900801,
+        author: LENA,
+        ticket: SD-1401,
+        description: "Campaign code data element",
+        exportedAt: "2026-12-13T09:00:00Z",
+        items: [{ key: DTEL:ZSD_CAMPAIGN_CODE, v: 1 }],
+      }
+review: { change: K4DK900800, target: K4P }
+expected:
+  decision: WARN
+  order: [K4DK900801, K4DK900800]
+  cycle: false
+---
+id: G-PLAN-018
+title: A cycle and a transport that depends on it
+module: planner
+class: cycle
+extends: G-PLAN-009
+landscape:
+  objects:
+    - key: PROG:ZR_SD_CAMPAIGN_TOTAL
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900732
+          source: |
+            REPORT zr_sd_campaign_total.
+
+            START-OF-SELECTION.
+              WRITE / zcl_sd_campaign_a=>a_total( ).
+  transports:
+    - {
+        id: K4DK900732,
+        author: PRIYA,
+        ticket: SD-1332,
+        description: "Campaign total report",
+        exportedAt: "2026-12-12T09:00:00Z",
+        items: [{ key: PROG:ZR_SD_CAMPAIGN_TOTAL, v: 1 }],
+      }
+review: { change: K4DK900732, target: K4P }
+expected:
+  decision: WARN
+  order: [K4DK900730, K4DK900731, K4DK900732]
+  cycle: true

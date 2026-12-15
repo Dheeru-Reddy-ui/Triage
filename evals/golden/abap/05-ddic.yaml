@@ -1,0 +1,378 @@
+# Check 5, ddic_consistency: BLOCK when code still uses a removed field, when lengths or decimals
+# shrink, or when keys or types change on a table with data; WARN when an unused field is dropped
+# from a table with data; INFO for added fields and longer lengths.
+id: G-ABAP-055
+title: Field removed while a report still reads it
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900455
+          ddic:
+            kind: table
+            rows: 52000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: LOG_ID, type: NUMC, length: 10, key: true }
+              - { name: KUNNR, type: CHAR, length: 10 }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CREATED_ON, type: DATS, length: 8 }
+  transports:
+    - {
+        id: K4DK900455,
+        author: LENA,
+        ticket: SD-1155,
+        description: "Price log: drop the status column",
+        items: [{ key: TABL:ZSD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900455, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: ddic_consistency, severity: BLOCK, object: TABL:ZSD_PRICE_LOG }
+    # The first syntax error is the SELECT list naming the removed column (line 6); the later use on
+    # line 10 is just as valid a place to point at.
+    - { check: syntax_target, object: PROG:ZR_SD_PRICE_LOG, line: [6, 10] }
+---
+id: G-ABAP-056
+title: Unused field dropped from a table with data loses that data
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_COND
+      versions:
+        - v: 2
+          transport: K4DK900456
+          ddic:
+            kind: table
+            rows: 184000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: KSCHL, type: CHAR, length: 4, key: true }
+              - { name: KUNNR, type: CHAR, length: 10, key: true }
+              - { name: MATNR, type: CHAR, length: 40, key: true }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CURRENCY, type: CUKY, length: 5 }
+              - { name: DISCOUNT_PCT, type: DEC, length: 5, decimals: 2 }
+  transports:
+    - {
+        id: K4DK900456,
+        author: LENA,
+        ticket: SD-1156,
+        description: "Conditions: drop the validity date",
+        items: [{ key: TABL:ZSD_PRICE_COND, v: 2 }],
+      }
+review: { change: K4DK900456, target: K4P }
+expected:
+  decision: WARN
+  rc: 4
+  findings:
+    - { check: ddic_consistency, severity: WARN, object: TABL:ZSD_PRICE_COND }
+  forbid:
+    - { check: ddic_consistency, severity: BLOCK }
+---
+id: G-ABAP-057
+title: Field length shortened
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_COND
+      versions:
+        - v: 2
+          transport: K4DK900457
+          ddic:
+            kind: table
+            rows: 184000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: KSCHL, type: CHAR, length: 4, key: true }
+              - { name: KUNNR, type: CHAR, length: 10, key: true }
+              - { name: MATNR, type: CHAR, length: 18, key: true }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CURRENCY, type: CUKY, length: 5 }
+              - { name: VALID_TO, type: DATS, length: 8 }
+              - { name: DISCOUNT_PCT, type: DEC, length: 5, decimals: 2 }
+  transports:
+    - {
+        id: K4DK900457,
+        author: LENA,
+        ticket: SD-1157,
+        description: "Conditions: short material number",
+        items: [{ key: TABL:ZSD_PRICE_COND, v: 2 }],
+      }
+review: { change: K4DK900457, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: ddic_consistency, severity: BLOCK, object: TABL:ZSD_PRICE_COND }
+---
+id: G-ABAP-058
+title: Domain length shortened
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: DOMA:ZSD_AMOUNT
+      versions:
+        - v: 2
+          transport: K4DK900458
+          ddic: { kind: domain, type: DEC, length: 11, decimals: 2 }
+  transports:
+    - {
+        id: K4DK900458,
+        author: LENA,
+        ticket: SD-1158,
+        description: "Amounts: eleven digits are enough",
+        items: [{ key: DOMA:ZSD_AMOUNT, v: 2 }],
+      }
+review: { change: K4DK900458, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: ddic_consistency, object: DOMA:ZSD_AMOUNT }
+---
+id: G-ABAP-059
+title: Domain decimals removed
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: DOMA:ZSD_AMOUNT
+      versions:
+        - v: 2
+          transport: K4DK900459
+          ddic: { kind: domain, type: DEC, length: 15, decimals: 0 }
+  transports:
+    - {
+        id: K4DK900459,
+        author: LENA,
+        ticket: SD-1159,
+        description: "Amounts: whole units only",
+        items: [{ key: DOMA:ZSD_AMOUNT, v: 2 }],
+      }
+review: { change: K4DK900459, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: ddic_consistency, object: DOMA:ZSD_AMOUNT }
+---
+id: G-ABAP-060
+title: Added fields and a longer column are safe
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900460
+          ddic:
+            kind: table
+            rows: 52000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: LOG_ID, type: NUMC, length: 10, key: true }
+              - { name: KUNNR, type: CHAR, length: 10 }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CREATED_ON, type: DATS, length: 8 }
+              - { name: STATUS, type: CHAR, length: 2 }
+              - { name: CHANNEL, type: CHAR, length: 2 }
+  transports:
+    - {
+        id: K4DK900460,
+        author: LENA,
+        ticket: SD-1160,
+        description: "Price log: channel and longer status",
+        items: [{ key: TABL:ZSD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900460, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  findings:
+    - { check: ddic_consistency, severity: INFO, object: TABL:ZSD_PRICE_LOG }
+  forbid:
+    - { check: ddic_consistency, severity: BLOCK }
+    - { check: ddic_consistency, severity: WARN }
+---
+id: G-ABAP-061
+title: Key change on a table with data
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_COND
+      versions:
+        - v: 2
+          transport: K4DK900461
+          ddic:
+            kind: table
+            rows: 184000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: KSCHL, type: CHAR, length: 4, key: true }
+              - { name: KUNNR, type: CHAR, length: 10, key: true }
+              - { name: MATNR, type: CHAR, length: 40, key: true }
+              - { name: VALID_TO, type: DATS, length: 8, key: true }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CURRENCY, type: CUKY, length: 5 }
+              - { name: DISCOUNT_PCT, type: DEC, length: 5, decimals: 2 }
+  transports:
+    - {
+        id: K4DK900461,
+        author: LENA,
+        ticket: SD-1161,
+        description: "Conditions: validity becomes part of the key",
+        items: [{ key: TABL:ZSD_PRICE_COND, v: 2 }],
+      }
+review: { change: K4DK900461, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: ddic_consistency, severity: BLOCK, object: TABL:ZSD_PRICE_COND }
+---
+id: G-ABAP-062
+title: Key change on an empty table is fine
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_CAMPAIGN_CFG
+      package: ZKST_SD
+      versions:
+        - v: 1
+          ddic:
+            kind: table
+            rows: 0
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: CAMPAIGN, rollname: ZSD_CAMPAIGN, key: true }
+              - { name: ACTIVE, type: CHAR, length: 1 }
+        - v: 2
+          transport: K4DK900462
+          ddic:
+            kind: table
+            rows: 0
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: CAMPAIGN, rollname: ZSD_CAMPAIGN, key: true }
+              - { name: CHANNEL, type: CHAR, length: 2, key: true }
+              - { name: ACTIVE, type: CHAR, length: 1 }
+  transports:
+    - {
+        id: K4DK900462,
+        author: LENA,
+        ticket: SD-1162,
+        description: "Campaign settings per channel",
+        items: [{ key: TABL:ZSD_CAMPAIGN_CFG, v: 2 }],
+      }
+review: { change: K4DK900462, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: ddic_consistency, severity: BLOCK }
+---
+id: G-ABAP-063
+title: Incompatible type change on a table with data
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900463
+          ddic:
+            kind: table
+            rows: 52000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: LOG_ID, type: NUMC, length: 10, key: true }
+              - { name: KUNNR, type: CHAR, length: 10 }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CREATED_ON, type: DATS, length: 8 }
+              - { name: STATUS, type: INT1, length: 3 }
+  transports:
+    - {
+        id: K4DK900463,
+        author: LENA,
+        ticket: SD-1163,
+        description: "Price log: numeric status",
+        items: [{ key: TABL:ZSD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900463, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: ddic_consistency, severity: BLOCK, object: TABL:ZSD_PRICE_LOG }
+---
+id: G-ABAP-064
+title: Data element shortened
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: DTEL:ZSD_CAMPAIGN
+      versions:
+        - v: 2
+          transport: K4DK900464
+          ddic: { kind: dataElement, type: CHAR, length: 8, label: Campaign }
+  transports:
+    - {
+        id: K4DK900464,
+        author: LENA,
+        ticket: SD-1164,
+        description: "Campaign codes: eight characters",
+        items: [{ key: DTEL:ZSD_CAMPAIGN, v: 2 }],
+      }
+review: { change: K4DK900464, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: ddic_consistency, object: DTEL:ZSD_CAMPAIGN }
+---
+id: G-ABAP-065
+title: Renamed field still selected by the pricing class
+class: ddic_consistency
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_COND
+      versions:
+        - v: 2
+          transport: K4DK900465
+          ddic:
+            kind: table
+            rows: 184000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: KSCHL, type: CHAR, length: 4, key: true }
+              - { name: KUNNR, type: CHAR, length: 10, key: true }
+              - { name: MATNR, type: CHAR, length: 40, key: true }
+              - { name: NET_AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CURRENCY, type: CUKY, length: 5 }
+              - { name: VALID_TO, type: DATS, length: 8 }
+              - { name: DISCOUNT_PCT, type: DEC, length: 5, decimals: 2 }
+  transports:
+    - {
+        id: K4DK900465,
+        author: LENA,
+        ticket: SD-1165,
+        description: "Conditions: amount is the net amount",
+        items: [{ key: TABL:ZSD_PRICE_COND, v: 2 }],
+      }
+review: { change: K4DK900465, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: ddic_consistency, severity: BLOCK, object: TABL:ZSD_PRICE_COND }
+    - { check: syntax_target, object: CLAS:ZCL_SD_PRICING, lineContains: "SELECT SINGLE amount" }

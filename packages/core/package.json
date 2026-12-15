@@ -1,0 +1,31 @@
+{
+  "name": "@triage/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The pure TRiage engine: the 14 gate checks, planner, simulator and blast radius. No I/O.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:props": "vitest run test/planner.props.test.ts",
+    "mutation": "stryker run"
+  },
+  "dependencies": {
+    "@abaplint/core": "2.120.146",
+    "graphology": "0.26.0",
+    "graphology-components": "1.5.4",
+    "graphology-dag": "0.4.1"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@types/node": "^22.15.0",
+    "fast-check": "4.11.0",
+    "graphology-types": "0.24.8",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,91 @@
+# Check 12, incomplete_tasks (BLOCK): the transport or one of its tasks is not released.
+id: G-ABAP-140
+title: Transport not released
+class: incomplete_tasks
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900540
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900540,
+        author: AISHA,
+        ticket: SD-1240,
+        description: "Price log shows the customer",
+        status: modifiable,
+        tasks: [{ id: K4DK900541, owner: AISHA, status: modifiable }],
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900540, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 12
+  findings:
+    - { check: incomplete_tasks, severity: BLOCK }
+---
+id: G-ABAP-141
+title: One task still open
+class: incomplete_tasks
+extends: G-ABAP-140
+landscape:
+  transports:
+    - {
+        id: K4DK900540,
+        author: AISHA,
+        ticket: SD-1240,
+        description: "Price log shows the customer",
+        tasks: [{ id: K4DK900541, owner: AISHA }, { id: K4DK900542, owner: TOMAS, status: modifiable }],
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900540, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: incomplete_tasks, severity: BLOCK, ref: K4DK900542 }
+---
+id: G-ABAP-142
+title: Transport and tasks released
+class: clean
+extends: G-ABAP-140
+landscape:
+  transports:
+    - {
+        id: K4DK900540,
+        author: AISHA,
+        ticket: SD-1240,
+        description: "Price log shows the customer",
+        tasks: [{ id: K4DK900541, owner: AISHA }, { id: K4DK900542, owner: TOMAS }],
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900540, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: incomplete_tasks }
+---
+id: G-ABAP-143
+title: Unreleased transports block QAS too
+class: incomplete_tasks
+extends: G-ABAP-140
+review: { change: K4DK900540, target: K4Q }
+expected:
+  decision: BLOCK
+  rc: 12
+  findings:
+    - { check: incomplete_tasks, severity: BLOCK }

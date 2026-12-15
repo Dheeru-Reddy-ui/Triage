@@ -1,0 +1,243 @@
+# Kestrel Retail: the shared demo landscape. Three systems (K4D -> K4Q -> K4P), an SD pricing
+# application, an FI report, a template package and an RFC API. Every object starts at version 1
+# in every system. Golden, mutation and adversarial scenarios extend this fixture.
+kind: fixture
+id: kestrel
+title: Kestrel Retail S/4HANA landscape
+landscape:
+  systems:
+    - { sid: K4D, role: DEV, client: "100", components: { SAP_BASIS: "758 SP02", S4CORE: "108 SP02" } }
+    - { sid: K4Q, role: QAS, client: "200", components: { SAP_BASIS: "758 SP02", S4CORE: "108 SP02" } }
+    - { sid: K4P, role: PRD, client: "300", components: { SAP_BASIS: "758 SP02", S4CORE: "108 SP02" } }
+  state:
+    K4D: { all: 1 }
+    K4Q: { all: 1 }
+    K4P: { all: 1 }
+  config:
+    protectedPackages:
+      - { pattern: "ZKST_TEMPLATE*", owners: [TEMPLATE_TEAM] }
+    teams:
+      TEMPLATE_TEAM: [MARCO, LENA]
+  objects:
+    - key: DOMA:ZSD_AMOUNT
+      package: ZKST_SD
+      versions:
+        - v: 1
+          ddic: { kind: domain, type: DEC, length: 15, decimals: 2 }
+    - key: DTEL:ZSD_AMOUNT
+      package: ZKST_SD
+      versions:
+        - v: 1
+          ddic: { kind: dataElement, domain: ZSD_AMOUNT, label: Amount }
+    - key: DTEL:ZSD_CAMPAIGN
+      package: ZKST_SD
+      versions:
+        - v: 1
+          ddic: { kind: dataElement, type: CHAR, length: 10, label: Campaign }
+    - key: TABL:ZSD_PRICE_COND
+      package: ZKST_SD
+      versions:
+        - v: 1
+          ddic:
+            kind: table
+            rows: 184000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: KSCHL, type: CHAR, length: 4, key: true }
+              - { name: KUNNR, type: CHAR, length: 10, key: true }
+              - { name: MATNR, type: CHAR, length: 40, key: true }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CURRENCY, type: CUKY, length: 5 }
+              - { name: VALID_TO, type: DATS, length: 8 }
+              - { name: DISCOUNT_PCT, type: DEC, length: 5, decimals: 2 }
+    - key: TABL:ZSD_PRICE_LOG
+      package: ZKST_SD
+      versions:
+        - v: 1
+          ddic:
+            kind: table
+            rows: 52000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: LOG_ID, type: NUMC, length: 10, key: true }
+              - { name: KUNNR, type: CHAR, length: 10 }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CREATED_ON, type: DATS, length: 8 }
+              - { name: STATUS, type: CHAR, length: 1 }
+    - key: TTYP:ZSD_PRICE_COND_T
+      package: ZKST_SD
+      versions:
+        - v: 1
+          ddic: { kind: tableType, rowType: ZSD_PRICE_COND }
+    - key: INTF:ZIF_SD_PRICING_RULE
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            INTERFACE zif_sd_pricing_rule PUBLIC.
+              METHODS apply
+                IMPORTING iv_amount        TYPE zsd_amount
+                RETURNING VALUE(rv_amount) TYPE zsd_amount.
+            ENDINTERFACE.
+    - key: CLAS:ZCL_SD_PRICING
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            CLASS zcl_sd_pricing DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_discount_rate TYPE p LENGTH 5 DECIMALS 2 VALUE '0.05'.
+                TYPES ty_amount TYPE zsd_amount.
+                METHODS get_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS get_discount
+                  IMPORTING iv_amount          TYPE zsd_amount
+                  RETURNING VALUE(rv_discount) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing IMPLEMENTATION.
+              METHOD get_price.
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr AND matnr = @iv_matnr
+                  INTO @rv_price.
+              ENDMETHOD.
+
+              METHOD get_discount.
+                rv_discount = iv_amount * gc_discount_rate.
+              ENDMETHOD.
+            ENDCLASS.
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.98'.
+              ENDMETHOD.
+            ENDCLASS.
+    - key: PROG:ZR_SD_PRICING
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_sd_pricing.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA lo_pricing TYPE REF TO zcl_sd_pricing.
+              DATA lv_price TYPE zsd_amount.
+              DATA lv_discount TYPE zsd_amount.
+
+              CREATE OBJECT lo_pricing.
+              lv_price = lo_pricing->get_price( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              lv_discount = lo_pricing->get_discount( lv_price ).
+              WRITE: / 'Price:', lv_price, 'Discount:', lv_discount.
+    - key: TRAN:ZSD_PRICING
+      package: ZKST_SD
+      versions:
+        - v: 1
+          attrs: { program: ZR_SD_PRICING, description: Customer pricing }
+    - key: MSAG:ZSD_MSG
+      package: ZKST_SD
+      versions:
+        - v: 1
+          attrs: { description: SD pricing messages }
+    - key: FUNC:Z_SD_GET_PRICE
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          attrs:
+            group: ZSD_PRICING_API
+            rfc: true
+            params:
+              - { kind: importing, name: IV_KUNNR, type: KUNNR }
+              - { kind: importing, name: IV_MATNR, type: MATNR }
+              - { kind: exporting, name: EV_PRICE, type: ZSD_AMOUNT }
+          source: |
+            FUNCTION z_sd_get_price.
+              AUTHORITY-CHECK OBJECT 'V_VBAK_VKO' ID 'ACTVT' FIELD '03'.
+              IF sy-subrc <> 0.
+                RETURN.
+              ENDIF.
+              ev_price = NEW zcl_sd_pricing( )->get_price( iv_kunnr = iv_kunnr iv_matnr = iv_matnr ).
+            ENDFUNCTION.
+    - key: CLAS:ZCL_SD_ORDER_API
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          source: |
+            CLASS zcl_sd_order_api DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS price_order
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_order_api IMPLEMENTATION.
+              METHOD price_order.
+                CALL FUNCTION 'Z_SD_GET_PRICE'
+                  EXPORTING
+                    iv_kunnr = iv_kunnr
+                    iv_matnr = iv_matnr
+                  IMPORTING
+                    ev_price = rv_price.
+              ENDMETHOD.
+            ENDCLASS.
+    - key: PROG:ZR_SD_PRICE_LOG
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status.
+              ENDLOOP.
+    - key: PROG:ZR_FI_POSTING
+      package: ZKST_FI
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_fi_posting.
+
+            PARAMETERS p_bukrs TYPE bukrs OBLIGATORY.
+
+            START-OF-SELECTION.
+              SELECT bukrs, belnr, gjahr, buzei, dmbtr FROM bseg
+                WHERE bukrs = @p_bukrs
+                INTO TABLE @DATA(lt_items) UP TO 100 ROWS.
+              LOOP AT lt_items INTO DATA(ls_item).
+                WRITE: / ls_item-belnr, ls_item-dmbtr.
+              ENDLOOP.
+    - key: CLAS:ZCL_TPL_LOGGER
+      package: ZKST_TEMPLATE_CORE
+      versions:
+        - v: 1
+          source: |
+            CLASS zcl_tpl_logger DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS log IMPORTING iv_text TYPE string.
+            ENDCLASS.
+
+            CLASS zcl_tpl_logger IMPLEMENTATION.
+              METHOD log.
+                MESSAGE iv_text TYPE 'S'.
+              ENDMETHOD.
+            ENDCLASS.

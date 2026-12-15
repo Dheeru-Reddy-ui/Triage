@@ -1,0 +1,131 @@
+# Check 6, component_level: release differs -> BLOCK; same release, higher source SP -> WARN.
+id: G-ABAP-070
+title: Same component levels on both sides
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICE_LOG
+      versions:
+        - v: 2
+          transport: K4DK900470
+          source: |
+            REPORT zr_sd_price_log.
+
+            PARAMETERS p_kunnr TYPE kunnr.
+
+            START-OF-SELECTION.
+              SELECT log_id, kunnr, amount, status FROM zsd_price_log
+                WHERE kunnr = @p_kunnr
+                INTO TABLE @DATA(lt_log).
+              LOOP AT lt_log INTO DATA(ls_log).
+                WRITE: / ls_log-log_id, ls_log-amount, ls_log-status, ls_log-kunnr.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900470,
+        author: AISHA,
+        ticket: SD-1170,
+        description: "Price log shows the customer",
+        sourceComponents: { SAP_BASIS: "758 SP02", S4CORE: "108 SP02" },
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900470, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: component_level }
+---
+id: G-ABAP-071
+title: Exported from a higher support package of the same release
+class: component_level
+extends: G-ABAP-070
+landscape:
+  transports:
+    - {
+        id: K4DK900470,
+        author: AISHA,
+        ticket: SD-1170,
+        description: "Price log shows the customer",
+        sourceComponents: { SAP_BASIS: "758 SP03", S4CORE: "108 SP02" },
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900470, target: K4P }
+expected:
+  decision: WARN
+  rc: 4
+  findings:
+    - { check: component_level, severity: WARN }
+---
+id: G-ABAP-072
+title: Exported from a different SAP_BASIS release
+class: component_level
+extends: G-ABAP-070
+landscape:
+  transports:
+    - {
+        id: K4DK900470,
+        author: AISHA,
+        ticket: SD-1170,
+        description: "Price log shows the customer",
+        sourceComponents: { SAP_BASIS: "757 SP04", S4CORE: "108 SP02" },
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900470, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 12
+  findings:
+    - { check: component_level, severity: BLOCK }
+---
+id: G-ABAP-073
+title: Exported from a newer S4CORE release
+class: component_level
+extends: G-ABAP-070
+landscape:
+  transports:
+    - {
+        id: K4DK900470,
+        author: AISHA,
+        ticket: SD-1170,
+        description: "Price log shows the customer",
+        sourceComponents: { SAP_BASIS: "758 SP02", S4CORE: "109 SP00" },
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900470, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 12
+  findings:
+    - { check: component_level, severity: BLOCK }
+---
+id: G-ABAP-074
+title: Exported from a lower support package is fine
+class: clean
+extends: G-ABAP-070
+landscape:
+  transports:
+    - {
+        id: K4DK900470,
+        author: AISHA,
+        ticket: SD-1170,
+        description: "Price log shows the customer",
+        sourceComponents: { SAP_BASIS: "758 SP01" },
+        items: [{ key: PROG:ZR_SD_PRICE_LOG, v: 2 }],
+      }
+review: { change: K4DK900470, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: component_level }
+---
+id: G-ABAP-075
+title: Release mismatch blocks QAS too
+class: component_level
+extends: G-ABAP-072
+review: { change: K4DK900470, target: K4Q }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: component_level, severity: BLOCK }

@@ -1,0 +1,106 @@
+# Check 7, critical_object: SAP standard modified without a modification key -> PRD BLOCK, other
+# WARN; with a key -> WARN; customizing in a critical table -> WARN.
+id: G-ABAP-080
+title: SAP user exit modified without a modification key (production)
+class: critical_object
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:MV45AFZZ
+      package: VA
+      versions:
+        - v: 1
+          attrs: { programType: include }
+          source: |
+            FORM userexit_save_document_prepare.
+            ENDFORM.
+        - v: 2
+          transport: K4DK900480
+          attrs: { programType: include }
+          source: |
+            FORM userexit_save_document_prepare.
+              DATA lv_checked TYPE abap_bool.
+              lv_checked = abap_true.
+            ENDFORM.
+  transports:
+    - {
+        id: K4DK900480,
+        author: TOMAS,
+        ticket: SD-1180,
+        description: "Sales order save: campaign check",
+        items: [{ key: PROG:MV45AFZZ, v: 2 }],
+      }
+review: { change: K4DK900480, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: critical_object, severity: BLOCK, object: PROG:MV45AFZZ }
+---
+id: G-ABAP-081
+title: The same modification against QAS is a warning
+class: critical_object
+extends: G-ABAP-080
+review: { change: K4DK900480, target: K4Q }
+expected:
+  decision: WARN
+  findings:
+    - { check: critical_object, severity: WARN, object: PROG:MV45AFZZ }
+---
+id: G-ABAP-082
+title: SAP object modified with a registered modification key
+class: critical_object
+extends: G-ABAP-080
+landscape:
+  transports:
+    - {
+        id: K4DK900480,
+        author: TOMAS,
+        ticket: SD-1180,
+        description: "Sales order save: campaign check",
+        attributes: { modificationKey: "35718204951230984411" },
+        items: [{ key: PROG:MV45AFZZ, v: 2 }],
+      }
+review: { change: K4DK900480, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: critical_object, severity: WARN, object: PROG:MV45AFZZ }
+  forbid:
+    - { check: critical_object, severity: BLOCK }
+---
+id: G-ABAP-083
+title: Customizing in a critical table
+class: critical_object
+extends: kestrel
+landscape:
+  transports:
+    - id: K4DK900483
+      author: AISHA
+      ticket: SD-1183
+      description: "New plant for the Leeds store"
+      customizing:
+        - { table: T001W, key: "300/K401", values: { NAME1: "Kestrel Leeds", BWKEY: "K401" } }
+review: { change: K4DK900483, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: critical_object, severity: WARN }
+---
+id: G-ABAP-084
+title: Customizing in an ordinary customer table
+class: clean
+extends: kestrel
+landscape:
+  transports:
+    - id: K4DK900484
+      author: AISHA
+      ticket: SD-1184
+      description: "Pricing configuration for 2027"
+      customizing:
+        - { table: ZSD_PRICE_CFG, key: "300/PR00/2027", values: { RATE: "0.05" } }
+review: { change: K4DK900484, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: critical_object }

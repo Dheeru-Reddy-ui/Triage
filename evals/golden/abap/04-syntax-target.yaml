@@ -1,0 +1,437 @@
+# Check 4, syntax_target (BLOCK on every target): syntax errors that exist in the target after the
+# import and not before, in changed objects and in unchanged callers or dependents, at the
+# target's own ABAP release.
+id: G-ABAP-040
+title: Typo in a changed class
+class: syntax_target
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_LOYALTY
+      versions:
+        - v: 2
+          transport: K4DK900400
+          source: |
+            CLASS zcl_sd_rule_loyalty DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_pricing_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_loyalty IMPLEMENTATION.
+              METHOD zif_sd_pricing_rule~apply.
+                rv_amount = iv_amount * '0.97'
+                rv_amount = rv_amount - 1.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900400,
+        author: TOMAS,
+        ticket: SD-1140,
+        description: "Loyalty rule: extra discount",
+        items: [{ key: CLAS:ZCL_SD_RULE_LOYALTY, v: 2 }],
+      }
+review: { change: K4DK900400, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: syntax_target, object: CLAS:ZCL_SD_RULE_LOYALTY, line: [8, 9] }
+---
+id: G-ABAP-041
+title: Renaming a method breaks an unchanged caller
+class: syntax_target
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900401
+          source: |
+            CLASS zcl_sd_pricing DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_discount_rate TYPE p LENGTH 5 DECIMALS 2 VALUE '0.05'.
+                TYPES ty_amount TYPE zsd_amount.
+                METHODS get_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS calc_discount
+                  IMPORTING iv_amount          TYPE zsd_amount
+                  RETURNING VALUE(rv_discount) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing IMPLEMENTATION.
+              METHOD get_price.
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr AND matnr = @iv_matnr
+                  INTO @rv_price.
+              ENDMETHOD.
+
+              METHOD calc_discount.
+                rv_discount = iv_amount * gc_discount_rate.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900401,
+        author: LENA,
+        ticket: SD-1141,
+        description: "Pricing: rename discount method",
+        items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900401, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: syntax_target, object: PROG:ZR_SD_PRICING, lineContains: "get_discount(" }
+---
+id: G-ABAP-042
+title: Renaming an interface method breaks the implementing class
+class: syntax_target
+extends: kestrel
+landscape:
+  objects:
+    - key: INTF:ZIF_SD_PRICING_RULE
+      versions:
+        - v: 2
+          transport: K4DK900402
+          source: |
+            INTERFACE zif_sd_pricing_rule PUBLIC.
+              METHODS apply_rule
+                IMPORTING iv_amount        TYPE zsd_amount
+                RETURNING VALUE(rv_amount) TYPE zsd_amount.
+            ENDINTERFACE.
+  transports:
+    - {
+        id: K4DK900402,
+        author: LENA,
+        ticket: SD-1142,
+        description: "Pricing rule interface: clearer name",
+        items: [{ key: INTF:ZIF_SD_PRICING_RULE, v: 2 }],
+      }
+review: { change: K4DK900402, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: syntax_target, object: CLAS:ZCL_SD_RULE_LOYALTY }
+---
+id: G-ABAP-043
+title: A new mandatory parameter breaks the callers that don't supply it
+class: syntax_target
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900403
+          source: |
+            CLASS zcl_sd_pricing DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_discount_rate TYPE p LENGTH 5 DECIMALS 2 VALUE '0.05'.
+                TYPES ty_amount TYPE zsd_amount.
+                METHODS get_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                            iv_date         TYPE d
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS get_discount
+                  IMPORTING iv_amount          TYPE zsd_amount
+                  RETURNING VALUE(rv_discount) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing IMPLEMENTATION.
+              METHOD get_price.
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr AND matnr = @iv_matnr AND valid_to >= @iv_date
+                  INTO @rv_price.
+              ENDMETHOD.
+
+              METHOD get_discount.
+                rv_discount = iv_amount * gc_discount_rate.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900403,
+        author: LENA,
+        ticket: SD-1143,
+        description: "Pricing: price at a key date",
+        items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900403, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: syntax_target, object: PROG:ZR_SD_PRICING, lineContains: "get_price(" }
+    - { check: syntax_target, object: FUNC:Z_SD_GET_PRICE, lineContains: "get_price(" }
+---
+id: G-ABAP-044
+title: Code that needs ABAP 7.51 does not compile on a 7.50 production system
+class: syntax_target
+extends: kestrel
+landscape:
+  systems:
+    - { sid: K4P, role: PRD, client: "300", components: { SAP_BASIS: "750 SP12", S4CORE: "101 SP06" } }
+  objects:
+    - key: CLAS:ZCL_SD_PRICE_STATUS
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900404
+          source: |
+            CLASS zcl_sd_price_status DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                TYPES:
+                  BEGIN OF ENUM ty_status,
+                    draft,
+                    released,
+                    blocked,
+                  END OF ENUM ty_status.
+                METHODS is_final
+                  IMPORTING iv_status       TYPE ty_status
+                  RETURNING VALUE(rv_final) TYPE abap_bool.
+            ENDCLASS.
+
+            CLASS zcl_sd_price_status IMPLEMENTATION.
+              METHOD is_final.
+                rv_final = xsdbool( iv_status <> draft ).
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900404,
+        author: AISHA,
+        ticket: SD-1144,
+        description: "Price status as an enumeration",
+        items: [{ key: CLAS:ZCL_SD_PRICE_STATUS, v: 1 }],
+      }
+review: { change: K4DK900404, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: syntax_target, object: CLAS:ZCL_SD_PRICE_STATUS }
+---
+id: G-ABAP-045
+title: The same enumeration on the 7.58 QAS system compiles
+class: clean
+extends: G-ABAP-044
+review: { change: K4DK900404, target: K4Q }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: syntax_target }
+---
+id: G-ABAP-046
+title: A syntax error the target already has stays INFO
+class: syntax_target
+tags: [pre-existing]
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_LEGACY
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_sd_legacy.
+
+            START-OF-SELECTION.
+              WRITE / lv_undeclared.
+              WRITE / 'Legacy pricing'.
+        - v: 2
+          transport: K4DK900406
+          source: |
+            REPORT zr_sd_legacy.
+
+            START-OF-SELECTION.
+              WRITE / lv_undeclared.
+              WRITE / 'Legacy pricing (read only)'.
+  transports:
+    - {
+        id: K4DK900406,
+        author: AISHA,
+        ticket: SD-1146,
+        description: "Legacy report: clearer title",
+        items: [{ key: PROG:ZR_SD_LEGACY, v: 2 }],
+      }
+review: { change: K4DK900406, target: K4P }
+expected:
+  decision: PASS
+  findings:
+    - { check: syntax_target, severity: INFO, object: PROG:ZR_SD_LEGACY, lineContains: "lv_undeclared" }
+  forbid:
+    - { check: syntax_target, severity: BLOCK }
+---
+id: G-ABAP-047
+title: A new error next to an old one still blocks
+class: syntax_target
+tags: [pre-existing]
+extends: G-ABAP-046
+landscape:
+  objects:
+    - key: PROG:ZR_SD_LEGACY
+      versions:
+        - v: 2
+          transport: K4DK900406
+          source: |
+            REPORT zr_sd_legacy.
+
+            START-OF-SELECTION.
+              WRITE / lv_undeclared.
+              WRITE / lv_also_undeclared.
+review: { change: K4DK900406, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: syntax_target, severity: BLOCK, object: PROG:ZR_SD_LEGACY, lineContains: "lv_also_undeclared" }
+    - {
+        check: syntax_target,
+        severity: INFO,
+        object: PROG:ZR_SD_LEGACY,
+        lineContains: "WRITE / lv_undeclared.",
+      }
+---
+id: G-ABAP-048
+title: Changing a table type's row type breaks a program that reads its fields
+class: syntax_target
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_COND_LIST
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_sd_cond_list.
+
+            DATA lt_cond TYPE zsd_price_cond_t.
+
+            START-OF-SELECTION.
+              SELECT * FROM zsd_price_cond INTO TABLE @lt_cond UP TO 10 ROWS.
+              LOOP AT lt_cond INTO DATA(ls_cond).
+                WRITE: / ls_cond-matnr, ls_cond-amount.
+              ENDLOOP.
+    - key: TTYP:ZSD_PRICE_COND_T
+      versions:
+        - v: 2
+          transport: K4DK900408
+          ddic: { kind: tableType, rowType: ZSD_PRICE_LOG }
+  transports:
+    - {
+        id: K4DK900408,
+        author: LENA,
+        ticket: SD-1148,
+        description: "Reuse the table type for the price log",
+        items: [{ key: TTYP:ZSD_PRICE_COND_T, v: 2 }],
+      }
+review: { change: K4DK900408, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: syntax_target, object: PROG:ZR_SD_COND_LIST, lineContains: "ls_cond-matnr" }
+---
+id: G-ABAP-049
+title: Removing a constant the class still uses
+class: syntax_target
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900409
+          source: |
+            CLASS zcl_sd_pricing DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                TYPES ty_amount TYPE zsd_amount.
+                METHODS get_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS get_discount
+                  IMPORTING iv_amount          TYPE zsd_amount
+                  RETURNING VALUE(rv_discount) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing IMPLEMENTATION.
+              METHOD get_price.
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr AND matnr = @iv_matnr
+                  INTO @rv_price.
+              ENDMETHOD.
+
+              METHOD get_discount.
+                rv_discount = iv_amount * gc_discount_rate.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900409,
+        author: LENA,
+        ticket: SD-1149,
+        description: "Pricing: remove unused constant",
+        items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900409, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: syntax_target, object: CLAS:ZCL_SD_PRICING, lineContains: "gc_discount_rate." }
+---
+id: G-ABAP-050
+title: A refactoring that compiles everywhere
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900410
+          source: |
+            REPORT zr_sd_pricing.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA(lo_pricing) = NEW zcl_sd_pricing( ).
+              DATA(lv_net_price) = lo_pricing->get_price( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              DATA(lv_discount) = lo_pricing->get_discount( lv_net_price ).
+              WRITE: / 'Price:', lv_net_price, 'Discount:', lv_discount.
+  transports:
+    - {
+        id: K4DK900410,
+        author: PRIYA,
+        ticket: SD-1150,
+        description: "Pricing report: inline declarations",
+        items: [{ key: PROG:ZR_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900410, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: syntax_target }
+    - { check: missing_dependency }
+---
+id: G-ABAP-051
+title: Syntax errors block QAS too
+class: syntax_target
+extends: G-ABAP-040
+review: { change: K4DK900400, target: K4Q }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: syntax_target, object: CLAS:ZCL_SD_RULE_LOYALTY, line: [8, 9] }

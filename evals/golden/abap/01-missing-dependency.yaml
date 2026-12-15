@@ -1,0 +1,809 @@
+# Check 1, missing_dependency (policy v1: BLOCK on every target). Each case names what the change
+# references and whether a not-yet-imported transport ships it.
+id: G-ABAP-002
+title: Report uses a class constant that does not exist
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_pricing.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA lo_pricing TYPE REF TO zcl_sd_pricing.
+              DATA lv_price TYPE zsd_amount.
+              DATA lv_discount TYPE zsd_amount.
+
+              CREATE OBJECT lo_pricing.
+              lv_price = lo_pricing->get_price( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              lv_discount = lv_price * zcl_sd_pricing=>gc_campaign_rate.
+              WRITE: / 'Price:', lv_price, 'Discount:', lv_discount.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1100,
+        description: "Pricing report: campaign rate",
+        items: [{ key: PROG:ZR_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: missing_dependency, object: PROG:ZR_SD_PRICING, lineContains: "gc_campaign_rate" }
+---
+id: G-ABAP-003
+title: New report needs a class that ships in a later transport
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_CAMPAIGN
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900301
+          source: |
+            CLASS zcl_sd_campaign DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS is_active RETURNING VALUE(rv_active) TYPE abap_bool.
+            ENDCLASS.
+
+            CLASS zcl_sd_campaign IMPLEMENTATION.
+              METHOD is_active.
+                rv_active = abap_true.
+              ENDMETHOD.
+            ENDCLASS.
+    - key: PROG:ZR_SD_CAMPAIGN
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_campaign.
+
+            START-OF-SELECTION.
+              DATA(lo_campaign) = NEW zcl_sd_campaign( ).
+              IF lo_campaign->is_active( ) = abap_true.
+                WRITE / 'Campaign active'.
+              ENDIF.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1101,
+        description: "Campaign status report",
+        exportedAt: "2026-12-14T09:00:00Z",
+        items: [{ key: PROG:ZR_SD_CAMPAIGN, v: 1 }],
+      }
+    - {
+        id: K4DK900301,
+        author: LENA,
+        ticket: SD-1101,
+        description: "Campaign status class",
+        exportedAt: "2026-12-14T15:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_CAMPAIGN, v: 1 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - {
+        check: missing_dependency,
+        object: PROG:ZR_SD_CAMPAIGN,
+        lineContains: "NEW zcl_sd_campaign",
+        ref: K4DK900301,
+      }
+---
+id: G-ABAP-004
+title: Class implements an interface that exists nowhere
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_RULE_SEASONAL
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900300
+          source: |
+            CLASS zcl_sd_rule_seasonal DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                INTERFACES zif_sd_campaign_rule.
+            ENDCLASS.
+
+            CLASS zcl_sd_rule_seasonal IMPLEMENTATION.
+              METHOD zif_sd_campaign_rule~apply.
+                RETURN.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900300,
+        author: TOMAS,
+        ticket: SD-1102,
+        description: "Seasonal pricing rule",
+        items: [{ key: CLAS:ZCL_SD_RULE_SEASONAL, v: 1 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - {
+        check: missing_dependency,
+        object: CLAS:ZCL_SD_RULE_SEASONAL,
+        lineContains: "INTERFACES zif_sd_campaign_rule",
+      }
+---
+id: G-ABAP-005
+title: Call to a function module that is still in an open transport
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: FUNC:Z_SD_GET_PRICE_V2
+      package: ZKST_SD_API
+      versions:
+        - v: 1
+          transport: K4DK900305
+          attrs:
+            group: ZSD_PRICING_API
+            params:
+              - { kind: importing, name: IV_KUNNR, type: KUNNR }
+              - { kind: exporting, name: EV_PRICE, type: ZSD_AMOUNT }
+          source: |
+            FUNCTION z_sd_get_price_v2.
+              ev_price = 0.
+            ENDFUNCTION.
+    - key: CLAS:ZCL_SD_ORDER_API
+      versions:
+        - v: 2
+          transport: K4DK900300
+          source: |
+            CLASS zcl_sd_order_api DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS price_order
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_order_api IMPLEMENTATION.
+              METHOD price_order.
+                CALL FUNCTION 'Z_SD_GET_PRICE_V2'
+                  EXPORTING
+                    iv_kunnr = iv_kunnr
+                  IMPORTING
+                    ev_price = rv_price.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1103,
+        description: "Order API: new price function",
+        items: [{ key: CLAS:ZCL_SD_ORDER_API, v: 2 }],
+      }
+    - {
+        id: K4DK900305,
+        author: TOMAS,
+        ticket: SD-1103,
+        description: "Price function v2",
+        status: modifiable,
+        items: [{ key: FUNC:Z_SD_GET_PRICE_V2, v: 1 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: missing_dependency,
+        object: CLAS:ZCL_SD_ORDER_API,
+        lineContains: "'Z_SD_GET_PRICE_V2'",
+        ref: K4DK900305,
+      }
+---
+id: G-ABAP-006
+title: Function module parameter that only the next version has
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: FUNC:Z_SD_GET_PRICE
+      versions:
+        - v: 2
+          transport: K4DK900307
+          attrs:
+            group: ZSD_PRICING_API
+            rfc: true
+            params:
+              - { kind: importing, name: IV_KUNNR, type: KUNNR }
+              - { kind: importing, name: IV_MATNR, type: MATNR }
+              - { kind: importing, name: IV_CAMPAIGN, type: ZSD_CAMPAIGN, optional: true }
+              - { kind: exporting, name: EV_PRICE, type: ZSD_AMOUNT }
+          source: |
+            FUNCTION z_sd_get_price.
+              AUTHORITY-CHECK OBJECT 'V_VBAK_VKO' ID 'ACTVT' FIELD '03'.
+              IF sy-subrc <> 0.
+                RETURN.
+              ENDIF.
+              ev_price = NEW zcl_sd_pricing( )->get_price( iv_kunnr = iv_kunnr iv_matnr = iv_matnr ).
+            ENDFUNCTION.
+    - key: CLAS:ZCL_SD_ORDER_API
+      versions:
+        - v: 2
+          transport: K4DK900300
+          source: |
+            CLASS zcl_sd_order_api DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS price_order
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_order_api IMPLEMENTATION.
+              METHOD price_order.
+                CALL FUNCTION 'Z_SD_GET_PRICE'
+                  EXPORTING
+                    iv_kunnr    = iv_kunnr
+                    iv_matnr    = iv_matnr
+                    iv_campaign = 'XMAS'
+                  IMPORTING
+                    ev_price    = rv_price.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1104,
+        description: "Order API passes the campaign",
+        exportedAt: "2026-12-13T09:00:00Z",
+        items: [{ key: CLAS:ZCL_SD_ORDER_API, v: 2 }],
+      }
+    - {
+        id: K4DK900307,
+        author: TOMAS,
+        ticket: SD-1104,
+        description: "Price function: campaign parameter",
+        exportedAt: "2026-12-14T09:00:00Z",
+        items: [{ key: FUNC:Z_SD_GET_PRICE, v: 2 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: missing_dependency,
+        object: CLAS:ZCL_SD_ORDER_API,
+        lineContains: "iv_campaign = 'XMAS'",
+        ref: K4DK900307,
+      }
+---
+id: G-ABAP-007
+title: Variable typed with a data element that does not exist
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_pricing.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA lo_pricing TYPE REF TO zcl_sd_pricing.
+              DATA lv_price TYPE zsd_amount.
+              DATA lv_campaign TYPE zsd_campaign_id.
+
+              CREATE OBJECT lo_pricing.
+              lv_price = lo_pricing->get_price( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              WRITE: / 'Price:', lv_price, lv_campaign.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1105,
+        description: "Pricing report shows the campaign",
+        items: [{ key: PROG:ZR_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: missing_dependency, object: PROG:ZR_SD_PRICING, lineContains: "TYPE zsd_campaign_id" }
+---
+id: G-ABAP-008
+title: SELECT from a table that is not in the target
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_CAMPAIGN_LIST
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_campaign_list.
+
+            START-OF-SELECTION.
+              SELECT campaign_id, valid_to FROM zsd_campaign
+                INTO TABLE @DATA(lt_campaigns).
+              LOOP AT lt_campaigns INTO DATA(ls_campaign).
+                WRITE / ls_campaign-campaign_id.
+              ENDLOOP.
+  transports:
+    - {
+        id: K4DK900300,
+        author: AISHA,
+        ticket: SD-1106,
+        description: "List all pricing campaigns",
+        items: [{ key: PROG:ZR_SD_CAMPAIGN_LIST, v: 1 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: missing_dependency, object: PROG:ZR_SD_CAMPAIGN_LIST, lineContains: "FROM zsd_campaign" }
+---
+id: G-ABAP-009
+title: Structure field that ships with a later table change
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: TABL:ZSD_PRICE_COND
+      versions:
+        - v: 2
+          transport: K4DK900309
+          ddic:
+            kind: table
+            rows: 184000
+            fields:
+              - { name: MANDT, type: CLNT, length: 3, key: true }
+              - { name: KSCHL, type: CHAR, length: 4, key: true }
+              - { name: KUNNR, type: CHAR, length: 10, key: true }
+              - { name: MATNR, type: CHAR, length: 40, key: true }
+              - { name: AMOUNT, rollname: ZSD_AMOUNT }
+              - { name: CURRENCY, type: CUKY, length: 5 }
+              - { name: VALID_TO, type: DATS, length: 8 }
+              - { name: DISCOUNT_PCT, type: DEC, length: 5, decimals: 2 }
+              - { name: CAMPAIGN, rollname: ZSD_CAMPAIGN }
+    - key: PROG:ZR_SD_COND_DUMP
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_cond_dump.
+
+            DATA ls_cond TYPE zsd_price_cond.
+
+            START-OF-SELECTION.
+              SELECT SINGLE * FROM zsd_price_cond INTO @ls_cond.
+              WRITE: / ls_cond-kunnr, ls_cond-campaign.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1107,
+        description: "Condition dump with campaign",
+        exportedAt: "2026-12-13T09:00:00Z",
+        items: [{ key: PROG:ZR_SD_COND_DUMP, v: 1 }],
+      }
+    - {
+        id: K4DK900309,
+        author: LENA,
+        ticket: SD-1107,
+        description: "Condition table: campaign field",
+        exportedAt: "2026-12-14T09:00:00Z",
+        items: [{ key: TABL:ZSD_PRICE_COND, v: 2 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: missing_dependency,
+        object: PROG:ZR_SD_COND_DUMP,
+        lineContains: "ls_cond-campaign",
+        ref: K4DK900309,
+      }
+---
+id: G-ABAP-010
+title: Include that is still in an open transport
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZSD_PRICING_F01
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900311
+          attrs: { programType: include }
+          source: |
+            FORM show_banner.
+              WRITE / 'Kestrel pricing'.
+            ENDFORM.
+    - key: PROG:ZR_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_pricing.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            INCLUDE zsd_pricing_f01.
+
+            START-OF-SELECTION.
+              DATA lo_pricing TYPE REF TO zcl_sd_pricing.
+              DATA lv_price TYPE zsd_amount.
+
+              PERFORM show_banner.
+              CREATE OBJECT lo_pricing.
+              lv_price = lo_pricing->get_price( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              WRITE: / 'Price:', lv_price.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1108,
+        description: "Pricing report banner",
+        items: [{ key: PROG:ZR_SD_PRICING, v: 2 }],
+      }
+    - {
+        id: K4DK900311,
+        author: PRIYA,
+        ticket: SD-1108,
+        description: "Pricing report forms include",
+        status: modifiable,
+        items: [{ key: PROG:ZSD_PRICING_F01, v: 1 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: missing_dependency,
+        object: PROG:ZR_SD_PRICING,
+        lineContains: "INCLUDE zsd_pricing_f01",
+        ref: K4DK900311,
+      }
+---
+id: G-ABAP-011
+title: Class inherits from a superclass that does not exist
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_PRICING_PROMO
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900300
+          source: |
+            CLASS zcl_sd_pricing_promo DEFINITION PUBLIC INHERITING FROM zcl_sd_pricing_base CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS promo_price RETURNING VALUE(rv_price) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing_promo IMPLEMENTATION.
+              METHOD promo_price.
+                rv_price = 0.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900300,
+        author: TOMAS,
+        ticket: SD-1109,
+        description: "Promotion pricing class",
+        items: [{ key: CLAS:ZCL_SD_PRICING_PROMO, v: 1 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - {
+        check: missing_dependency,
+        object: CLAS:ZCL_SD_PRICING_PROMO,
+        lineContains: "INHERITING FROM zcl_sd_pricing_base",
+      }
+---
+id: G-ABAP-012
+title: Message from a message class that does not exist
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_pricing.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA lo_pricing TYPE REF TO zcl_sd_pricing.
+              DATA lv_price TYPE zsd_amount.
+
+              CREATE OBJECT lo_pricing.
+              lv_price = lo_pricing->get_price( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              IF lv_price IS INITIAL.
+                MESSAGE e001(zsd_campaign_msg).
+              ENDIF.
+              WRITE: / 'Price:', lv_price.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1110,
+        description: "Pricing report: error when no price",
+        items: [{ key: PROG:ZR_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: missing_dependency, object: PROG:ZR_SD_PRICING, lineContains: "zsd_campaign_msg" }
+---
+id: G-ABAP-013
+title: CALL TRANSACTION to a transaction that does not exist
+class: missing_dependency
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_pricing.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+            PARAMETERS p_matnr TYPE matnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA lo_pricing TYPE REF TO zcl_sd_pricing.
+              DATA lv_price TYPE zsd_amount.
+
+              CREATE OBJECT lo_pricing.
+              lv_price = lo_pricing->get_price( iv_kunnr = p_kunnr iv_matnr = p_matnr ).
+              IF lv_price IS INITIAL.
+                CALL TRANSACTION 'ZSD_CAMPAIGN' WITH AUTHORITY-CHECK.
+              ENDIF.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1111,
+        description: "Pricing report: jump to campaigns",
+        items: [{ key: PROG:ZR_SD_PRICING, v: 2 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: missing_dependency,
+        object: PROG:ZR_SD_PRICING,
+        lineContains: "CALL TRANSACTION 'ZSD_CAMPAIGN'",
+      }
+---
+id: G-ABAP-014
+title: Unresolved reference that the target already had stays INFO
+class: missing_dependency
+tags: [pre-existing]
+extends: kestrel
+landscape:
+  objects:
+    - key: PROG:ZR_SD_MONITOR
+      package: ZKST_SD
+      versions:
+        - v: 1
+          source: |
+            REPORT zr_sd_monitor.
+
+            START-OF-SELECTION.
+              zcl_sd_monitor_util=>refresh( ).
+              WRITE / 'Monitor refreshed'.
+        - v: 2
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_monitor.
+
+            START-OF-SELECTION.
+              zcl_sd_monitor_util=>refresh( ).
+              WRITE / 'Pricing monitor refreshed'.
+  transports:
+    - {
+        id: K4DK900300,
+        author: AISHA,
+        ticket: SD-1112,
+        description: "Monitor: clearer message text",
+        items: [{ key: PROG:ZR_SD_MONITOR, v: 2 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: PASS
+  findings:
+    - {
+        check: missing_dependency,
+        severity: INFO,
+        object: PROG:ZR_SD_MONITOR,
+        lineContains: "zcl_sd_monitor_util=>refresh",
+      }
+  forbid:
+    - { check: missing_dependency, severity: BLOCK }
+    - { check: syntax_target, severity: BLOCK }
+---
+id: G-ABAP-015
+title: Remote function call to another system is not a missing dependency
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_ORDER_API
+      versions:
+        - v: 2
+          transport: K4DK900300
+          source: |
+            CLASS zcl_sd_order_api DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                METHODS price_order
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_order_api IMPLEMENTATION.
+              METHOD price_order.
+                DATA lv_campaign TYPE zsd_campaign.
+                CALL FUNCTION 'Z_CRM_GET_CAMPAIGN' DESTINATION 'KCRM_RFC'
+                  EXPORTING
+                    iv_kunnr    = iv_kunnr
+                  IMPORTING
+                    ev_campaign = lv_campaign.
+                CALL FUNCTION 'Z_SD_GET_PRICE'
+                  EXPORTING
+                    iv_kunnr = iv_kunnr
+                    iv_matnr = iv_matnr
+                  IMPORTING
+                    ev_price = rv_price.
+              ENDMETHOD.
+            ENDCLASS.
+  transports:
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1113,
+        description: "Order API reads the CRM campaign",
+        items: [{ key: CLAS:ZCL_SD_ORDER_API, v: 2 }],
+      }
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: missing_dependency }
+---
+id: G-ABAP-016
+title: Dependency already imported into QAS resolves there
+class: clean
+extends: kestrel
+landscape:
+  objects:
+    - key: CLAS:ZCL_SD_PRICING
+      versions:
+        - v: 2
+          transport: K4DK900315
+          source: |
+            CLASS zcl_sd_pricing DEFINITION PUBLIC CREATE PUBLIC.
+              PUBLIC SECTION.
+                CONSTANTS gc_discount_rate TYPE p LENGTH 5 DECIMALS 2 VALUE '0.05'.
+                TYPES ty_amount TYPE zsd_amount.
+                METHODS get_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_matnr        TYPE matnr
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+                METHODS get_discount
+                  IMPORTING iv_amount          TYPE zsd_amount
+                  RETURNING VALUE(rv_discount) TYPE zsd_amount.
+                METHODS get_bulk_price
+                  IMPORTING iv_kunnr        TYPE kunnr
+                            iv_quantity     TYPE i
+                  RETURNING VALUE(rv_price) TYPE zsd_amount.
+            ENDCLASS.
+
+            CLASS zcl_sd_pricing IMPLEMENTATION.
+              METHOD get_price.
+                SELECT SINGLE amount FROM zsd_price_cond
+                  WHERE kunnr = @iv_kunnr AND matnr = @iv_matnr
+                  INTO @rv_price.
+              ENDMETHOD.
+
+              METHOD get_discount.
+                rv_discount = iv_amount * gc_discount_rate.
+              ENDMETHOD.
+
+              METHOD get_bulk_price.
+                rv_price = iv_quantity * 10.
+              ENDMETHOD.
+            ENDCLASS.
+    - key: PROG:ZR_SD_BULK
+      package: ZKST_SD
+      versions:
+        - v: 1
+          transport: K4DK900300
+          source: |
+            REPORT zr_sd_bulk.
+
+            PARAMETERS p_kunnr TYPE kunnr OBLIGATORY.
+
+            START-OF-SELECTION.
+              DATA lo_pricing TYPE REF TO zcl_sd_pricing.
+              CREATE OBJECT lo_pricing.
+              DATA(lv_price) = lo_pricing->get_bulk_price( iv_kunnr = p_kunnr iv_quantity = 100 ).
+              WRITE / lv_price.
+  transports:
+    - {
+        id: K4DK900315,
+        author: LENA,
+        ticket: SD-1114,
+        description: "Pricing: bulk price method",
+        exportedAt: "2026-12-10T09:00:00Z",
+        imported: { K4Q: { rc: 0, at: "2026-12-10T12:00:00Z" } },
+        items: [{ key: CLAS:ZCL_SD_PRICING, v: 2 }],
+      }
+    - {
+        id: K4DK900300,
+        author: PRIYA,
+        ticket: SD-1114,
+        description: "Bulk pricing report",
+        exportedAt: "2026-12-11T09:00:00Z",
+        items: [{ key: PROG:ZR_SD_BULK, v: 1 }],
+      }
+review: { change: K4DK900300, target: K4Q }
+expected:
+  decision: PASS
+  rc: 0
+  forbid:
+    - { check: missing_dependency }
+---
+id: G-ABAP-017
+title: The same change against production, where the dependency is not imported yet
+class: missing_dependency
+extends: G-ABAP-016
+review: { change: K4DK900300, target: K4P }
+expected:
+  decision: BLOCK
+  rc: 8
+  findings:
+    - { check: missing_dependency, object: PROG:ZR_SD_BULK, lineContains: "get_bulk_price(", ref: K4DK900315 }

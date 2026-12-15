@@ -1,0 +1,42 @@
+name: deploy
+
+# Rolls the Helm release on the k3s VM forward to the images CI just pushed.
+# Needs the KUBECONFIG_B64 secret (a kubeconfig for the VM, base64). Without it the job is skipped.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Skip when no cluster is configured
+        if: env.KUBECONFIG_B64 == ''
+        run: echo "No KUBECONFIG_B64 secret; nothing to deploy." && exit 0
+      - uses: azure/setup-helm@v5
+        if: env.KUBECONFIG_B64 != ''
+      - name: helm upgrade
+        if: env.KUBECONFIG_B64 != ''
+        run: |
+          echo "$KUBECONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          helm upgrade --install triage infra/helm/triage \
+            --namespace triage --create-namespace \
+            --set image.owner=${{ github.repository_owner }} \
+            --set image.tag=${{ github.event.workflow_run.head_sha || github.sha }} \
+            --wait --timeout 8m

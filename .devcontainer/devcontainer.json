@@ -1,0 +1,25 @@
+{
+  "name": "TRiage",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" },
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+  },
+  "postCreateCommand": "corepack enable && corepack prepare pnpm@10.34.5 --activate && pnpm install && pnpm setup:env",
+  "forwardPorts": [3040, 8040, 8041, 8042, 8240, 6040],
+  "portsAttributes": {
+    "3040": { "label": "web" },
+    "8040": { "label": "api" },
+    "8240": { "label": "temporal ui" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "biomejs.biome",
+        "bradlc.vscode-tailwindcss",
+        "ms-python.python",
+        "larshp.vscode-abaplint"
+      ]
+    }
+  }
+}

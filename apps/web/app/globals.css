@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+/* Placeholder look for the P0 walking skeleton. The real tokens come from the P0.5 design sprint
+   (packages/ui/tokens.css). */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
+}
+
+:root {
+  color-scheme: light dark;
+}

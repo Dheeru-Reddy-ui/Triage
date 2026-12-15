@@ -11,8 +11,10 @@
   },
   "scripts": {
     "preinstall": "node scripts/only-allow-pnpm.mjs",
-    "dev": "turbo run dev --parallel --filter=!@triage/ml",
-    "dev:all": "turbo run dev --parallel",
+    "setup:env": "node scripts/setup-env.mjs",
+    "predev": "node scripts/setup-env.mjs",
+    "dev": "turbo run dev",
+    "dev:all": "turbo run dev --concurrency=20",
     "db:dev": "pnpm --filter @triage/db run pglite:serve",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",

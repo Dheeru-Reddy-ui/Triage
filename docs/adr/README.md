@@ -1,0 +1,15 @@
+# Architecture decision records
+
+| ADR                              | Decision                                                           |
+| -------------------------------- | ------------------------------------------------------------------ |
+| [001](001-monorepo.md)           | One monorepo with pnpm workspaces and Turborepo                    |
+| [002](002-temporal.md)           | Temporal for release orchestration                                 |
+| [003](003-llm-gateway.md)        | LiteLLM gateway, with roles and budgets owned by packages/ai       |
+| [004](004-model-roles.md)        | Code names model roles, never models                               |
+| [005](005-rls.md)                | Tenant isolation with Postgres row-level security                  |
+| [006](006-opa.md)                | Release policy as code with OPA, compiled to WASM                  |
+| [007](007-audit-integrity.md)    | Tamper-evident audit log, with optional anchoring in Rekor         |
+| [008](008-k3s.md)                | k3s on one free ARM VM                                             |
+| [009](009-bridge.md)             | TRiage Bridge connects out from the customer's network             |
+| [010](010-eval-policy.md)        | Evaluation policy: pre-registration, sealed held-out set, CI gates |
+| [011](011-toolchain-versions.md) | Toolchain versions differ from the plan                            |

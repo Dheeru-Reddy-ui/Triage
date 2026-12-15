@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+.secrets
+evals/heldout/plain
+evals/heldout/opened
+data
+apps/ml/.venv

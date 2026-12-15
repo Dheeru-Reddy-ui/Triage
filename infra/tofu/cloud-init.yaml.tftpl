@@ -1,0 +1,24 @@
+#cloud-config
+# Runs once on first boot. Installs k3s, Helm and cert-manager, and keeps the DuckDNS record current.
+package_update: true
+packages: [curl, jq, iptables-persistent]
+
+write_files:
+  - path: /usr/local/bin/duckdns-update
+    permissions: "0700"
+    content: |
+      #!/bin/sh
+      curl -fsS "https://www.duckdns.org/update?domains=${duckdns_subdomain}&token=${duckdns_token}&ip=" > /var/log/duckdns.log
+
+runcmd:
+  # Oracle's Ubuntu images ship an iptables policy that drops everything but SSH; open HTTP and HTTPS.
+  - iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+  - iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+  - iptables -I INPUT 6 -m state --state NEW -p tcp --dport 6443 -j ACCEPT
+  - netfilter-persistent save
+  - /usr/local/bin/duckdns-update
+  - echo "*/5 * * * * root /usr/local/bin/duckdns-update" > /etc/cron.d/duckdns
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - --write-kubeconfig-mode 600
+  - curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+  - KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm repo add jetstack https://charts.jetstack.io
+  - KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --version ${cert_manager_version} --set crds.enabled=true

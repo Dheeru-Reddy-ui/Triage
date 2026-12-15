@@ -1,0 +1,6 @@
+apiVersion: v2
+name: triage
+description: TRiage, the agentic release gate for SAP
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

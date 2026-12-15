@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: triage-web
+  labels:
+    {{- include "triage.labels" . | nindent 4 }}
+    app.kubernetes.io/name: triage-web
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: triage-web
+  template:
+    metadata:
+      labels:
+        {{- include "triage.labels" . | nindent 8 }}
+        app.kubernetes.io/name: triage-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: web
+          image: {{ include "triage.image" (dict "root" . "app" "web") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.web.port }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.envSecret }}
+                optional: true
+          env:
+            - name: HOST
+              value: "0.0.0.0"
+            - name: TRIAGE_API_URL
+              value: "http://triage-api:{{ .Values.api.port }}"
+          readinessProbe:
+            httpGet: { path: /healthz, port: {{ .Values.web.port }} }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: {{ .Values.web.port }} }
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: triage-web
+  labels:
+    {{- include "triage.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: triage-web
+  ports:
+    - port: {{ .Values.web.port }}
+      targetPort: {{ .Values.web.port }}

@@ -1,0 +1,31 @@
+# Memory limits follow the 12 GB budget in plan C.4.
+image:
+  registry: ghcr.io
+  owner: OWNER
+  tag: main
+  pullPolicy: IfNotPresent
+
+host: triage.example.duckdns.org
+
+tls:
+  enabled: true
+  clusterIssuer: letsencrypt
+  email: ""
+
+# Name of a Secret with the app's environment (DATABASE_URL, TRIAGE_MASTER_KEY, provider keys, ...).
+# Create it with kubectl; it never lives in this chart or in git.
+envSecret: triage-env
+
+web:
+  replicas: 1
+  port: 3040
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+api:
+  replicas: 1
+  port: 8040
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 300Mi }

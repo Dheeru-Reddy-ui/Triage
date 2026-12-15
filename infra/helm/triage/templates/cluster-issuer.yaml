@@ -1,0 +1,16 @@
+{{- if and .Values.tls.enabled .Values.tls.email }}
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.tls.clusterIssuer }}
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: {{ .Values.tls.email }}
+    privateKeySecretRef:
+      name: {{ .Values.tls.clusterIssuer }}-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik
+{{- end }}

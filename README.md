@@ -13,9 +13,9 @@ The held-out evaluation set was written, labeled with the frozen [gate policy v1
 and sealed before any engine code existed. The [metric definitions](docs/metrics.md) were fixed at the
 same time.
 
-| | SHA-256 |
-|---|---|
-| Held-out set H, plaintext (120 cases) | `5ce44e860956eb9476b4ee8a61d5c89193a7f070e84d59c466ffb2a70dfea31f` |
+|                                                               | SHA-256                                                            |
+| ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Held-out set H, plaintext (120 cases)                         | `5ce44e860956eb9476b4ee8a61d5c89193a7f070e84d59c466ffb2a70dfea31f` |
 | Held-out set H, ciphertext (`evals/heldout/heldout.yaml.age`) | `7696355eb0140cfee49f58f111af49cd335c6cabcaf47991a1f96e37f73376dd` |
 
 H opens once, at launch, against a committed engine. See [evals/heldout](evals/heldout/README.md) for
@@ -39,15 +39,15 @@ pnpm heldout:verify
 
 ## Repository layout
 
-| Path | What it holds |
-|---|---|
-| `apps/` | web (Next.js), api (Hono), worker (Temporal), mcp, cli, bridge, ml (FastAPI) |
-| `packages/core` | the pure engine: checks, planner, simulator, merge rule |
-| `packages/evals` | scenario schema v2, loader, held-out tooling, eval harness |
-| `packages/config` | env schemas and the local port map |
-| `infra/` | docker compose, Helm chart, OpenTofu, LiteLLM gateway config |
-| `evals/` | the sealed held-out set and eval run history |
-| `docs/` | ADRs, gate policy, metrics, runbooks |
+| Path              | What it holds                                                                |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `apps/`           | web (Next.js), api (Hono), worker (Temporal), mcp, cli, bridge, ml (FastAPI) |
+| `packages/core`   | the pure engine: checks, planner, simulator, merge rule                      |
+| `packages/evals`  | scenario schema v2, loader, held-out tooling, eval harness                   |
+| `packages/config` | env schemas and the local port map                                           |
+| `infra/`          | docker compose, Helm chart, OpenTofu, LiteLLM gateway config                 |
+| `evals/`          | the sealed held-out set and eval run history                                 |
+| `docs/`           | ADRs, gate policy, metrics, runbooks                                         |
 
 ## License
 

@@ -1,0 +1,88 @@
+# Local stack for TRiage. Start: docker compose -f infra/compose/compose.yaml up -d
+# Optional profiles: --profile ai-local (Ollama), --profile obs (Grafana LGTM).
+# Every port binds to 127.0.0.1 and uses the TRiage port map (packages/config/src/ports.ts),
+# which avoids the ports other projects on the dev machine hold.
+#
+# Without Docker, `pnpm dev` runs the same services in-process: PGlite over the Postgres wire
+# protocol, an in-process cache instead of Valkey, and the Temporal dev server from the SDK.
+
+name: triage
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 5s
+  retries: 30
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg17
+    environment:
+      POSTGRES_USER: triage
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-triage-dev-only}
+      POSTGRES_DB: triage
+    ports: ["127.0.0.1:5440:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "pg_isready -U triage -d triage"]
+
+  valkey:
+    image: valkey/valkey:8.1.13-alpine
+    command:
+      [
+        "valkey-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "200mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+      ]
+    ports: ["127.0.0.1:6391:6379"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "valkey-cli", "ping"]
+
+  # Temporal dev server (single binary, SQLite file, includes the web UI on 8233 → 8240).
+  # Production uses the Temporal Helm chart with Postgres persistence (infra/helm).
+  temporal:
+    image: temporalio/temporal:1.10.2
+    command:
+      ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.db", "--log-level", "warn"]
+    ports: ["127.0.0.1:7240:7233", "127.0.0.1:8240:8233"]
+    volumes: [temporal:/data]
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    env_file:
+      - path: ../../.env
+        required: false
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_KEY:-sk-triage-dev-only}
+    volumes: ["../gateway/litellm.yaml:/app/config.yaml:ro"]
+    ports: ["127.0.0.1:4041:4000"]
+    depends_on:
+      valkey: { condition: service_healthy }
+
+  ollama:
+    profiles: [ai-local]
+    image: ollama/ollama:0.40.22
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: [ollama:/root/.ollama]
+
+  lgtm:
+    profiles: [obs]
+    image: grafana/otel-lgtm:0.43.0
+    ports: ["127.0.0.1:3042:3000", "127.0.0.1:4327:4317", "127.0.0.1:4328:4318"]
+    volumes: [lgtm:/data]
+
+volumes:
+  pgdata: {}
+  temporal: {}
+  ollama: {}
+  lgtm: {}

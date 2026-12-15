@@ -16,6 +16,8 @@ const optionalSecret = z
 const base = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "silent"]).default("info"),
+  // Interface to bind. Loopback by default so a laptop never exposes dev servers; containers set 0.0.0.0.
+  HOST: z.string().default("127.0.0.1"),
   TRIAGE_PUBLIC_URL: z.url().default("http://localhost:3040"),
   TRIAGE_API_URL: z.url().default("http://localhost:8040"),
 });

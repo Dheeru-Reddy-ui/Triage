@@ -1,0 +1,73 @@
+# Model roles (plan D.3). Code names a role, never a model, so swapping a model is an edit here.
+#
+# - Limits are the published free-tier numbers (Dec 2026). The quota tracker also reads each
+#   provider's rate-limit headers at runtime and uses whichever is stricter.
+# - `lab` drives the cross-lab rule: the verifier and the judge must come from a lab other than
+#   the reviewer's, so their mistakes don't overlap.
+# - `confirmed: false` marks IDs not yet checked against the provider's model list.
+# - `trains` says whether the free tier may train on requests; "trusted providers" mode skips
+#   any entry where it isn't false.
+
+version: 1
+
+providers:
+  nvidia:
+    baseUrl: https://integrate.api.nvidia.com/v1
+    keyEnv: NVIDIA_API_KEY
+    accountRpm: 40
+    trains: false
+    jsonSchema: true
+  groq:
+    baseUrl: https://api.groq.com/openai/v1
+    keyEnv: GROQ_API_KEY
+    trains: false
+    jsonSchema: true
+  openrouter:
+    baseUrl: https://openrouter.ai/api/v1
+    keyEnv: OPENROUTER_API_KEY
+    accountRpm: 20
+    accountRpd: 50
+    failedAttemptsCount: true
+    trains: unknown
+    jsonSchema: false
+  zai:
+    baseUrl: https://api.z.ai/api/paas/v4
+    keyEnv: ZAI_API_KEY
+    trains: unknown
+    jsonSchema: false
+  ollama:
+    baseUrlEnv: OLLAMA_BASE
+    baseUrl: http://localhost:11434/v1
+    local: true
+    trains: false
+    jsonSchema: true
+
+roles:
+  reviewer:
+    - { provider: nvidia, model: z-ai/glm-5.3, lab: zai, rpm: 18, confirmed: true }
+    - { provider: nvidia, model: deepseek-ai/deepseek-v4.1-flash, lab: deepseek, rpm: 8, confirmed: true }
+    - { provider: groq, model: openai/gpt-oss-120b, lab: openai, rpm: 10, rpd: 100, confirmed: true }
+    - { provider: groq, model: qwen/qwen3.8-27b, lab: qwen, rpm: 10, rpd: 100, confirmed: false }
+    - { provider: ollama, model: "qwen4:35b-a3b", lab: qwen, confirmed: false }
+  verifier:
+    - { provider: nvidia, model: moonshotai/kimi-k3.1-pro, lab: moonshot, rpm: 6, confirmed: false }
+    - { provider: groq, model: openai/gpt-oss-120b, lab: openai, rpm: 10, rpd: 100, confirmed: true }
+  reasoner:
+    - { provider: nvidia, model: moonshotai/kimi-k3.1-pro, lab: moonshot, rpm: 4, confirmed: false }
+    - { provider: nvidia, model: z-ai/glm-5.3, lab: zai, rpm: 4, confirmed: true }
+  judge:
+    - { provider: nvidia, model: deepseek-ai/deepseek-v4.1-flash, lab: deepseek, rpm: 3, confirmed: true }
+    - {
+        provider: openrouter,
+        model: "nvidia/nemotron-3-ultra:free",
+        lab: nvidia,
+        rpm: 20,
+        rpd: 50,
+        confirmed: false,
+      }
+  cheap:
+    - { provider: zai, model: glm-4.7-flash, lab: zai, confirmed: true }
+    - { provider: groq, model: openai/gpt-oss-20b, lab: openai, rpm: 10, rpd: 100, confirmed: true }
+  local:
+    - { provider: ollama, model: "qwen4:35b-a3b", lab: qwen, confirmed: false }
+    - { provider: ollama, model: "gpt-oss:20b", lab: openai, confirmed: true }

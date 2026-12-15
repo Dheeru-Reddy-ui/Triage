@@ -1,0 +1,55 @@
+# LiteLLM proxy config (plan D.5). Used when the gateway runs (compose, k3s).
+# packages/ai can also call providers directly from roles.yaml when no gateway is configured.
+#
+# Confirmed IDs: z-ai/glm-5.3 and deepseek-ai/deepseek-v4.1-flash (NVIDIA), openai/gpt-oss-120b (Groq),
+# glm-4.7-flash (Z.ai). The Kimi K3.1 Pro and Qwen4 IDs are best guesses: check them against each
+# provider's model list. The health watcher (P3) demotes any model that 404s.
+# NVIDIA allows about 40 requests a minute per account across all models; packages/ai enforces
+# that shared budget, so the per-model rpm below only spreads it.
+
+model_list:
+  - model_name: reviewer
+    litellm_params: { model: nvidia_nim/z-ai/glm-5.3, api_key: os.environ/NVIDIA_API_KEY, rpm: 18 }
+  - model_name: reviewer-fallback
+    litellm_params:
+      { model: nvidia_nim/deepseek-ai/deepseek-v4.1-flash, api_key: os.environ/NVIDIA_API_KEY, rpm: 8 }
+  - model_name: reviewer-fallback
+    litellm_params: { model: groq/openai/gpt-oss-120b, api_key: os.environ/GROQ_API_KEY, rpm: 10 }
+  - model_name: verifier
+    litellm_params: { model: nvidia_nim/moonshotai/kimi-k3.1-pro, api_key: os.environ/NVIDIA_API_KEY, rpm: 6 }
+  - model_name: verifier-fallback
+    litellm_params: { model: groq/openai/gpt-oss-120b, api_key: os.environ/GROQ_API_KEY, rpm: 10 }
+  - model_name: reasoner
+    litellm_params: { model: nvidia_nim/moonshotai/kimi-k3.1-pro, api_key: os.environ/NVIDIA_API_KEY, rpm: 4 }
+  - model_name: judge
+    litellm_params:
+      { model: nvidia_nim/deepseek-ai/deepseek-v4.1-flash, api_key: os.environ/NVIDIA_API_KEY, rpm: 3 }
+  - model_name: judge-fallback
+    litellm_params:
+      { model: openrouter/nvidia/nemotron-3-ultra:free, api_key: os.environ/OPENROUTER_API_KEY, rpm: 20 }
+  - model_name: cheap
+    litellm_params:
+      {
+        model: openai/glm-4.7-flash,
+        api_base: "https://api.z.ai/api/paas/v4",
+        api_key: os.environ/ZAI_API_KEY,
+      }
+  - model_name: cheap-fallback
+    litellm_params: { model: groq/openai/gpt-oss-20b, api_key: os.environ/GROQ_API_KEY, rpm: 10 }
+  - model_name: local
+    litellm_params: { model: ollama_chat/qwen4:35b-a3b, api_base: os.environ/OLLAMA_BASE }
+
+router_settings:
+  fallbacks:
+    - { reviewer: [reviewer-fallback, local] }
+    - { verifier: [verifier-fallback] }
+    - { reasoner: [reviewer] }
+    - { judge: [judge-fallback] }
+    - { cheap: [cheap-fallback] }
+  num_retries: 2
+  timeout: 120
+
+litellm_settings:
+  cache: true
+  cache_params: { type: redis, host: valkey, port: 6379, ttl: 604800 }
+  drop_params: true

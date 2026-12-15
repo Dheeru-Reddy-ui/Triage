@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: triage
+  labels:
+    {{- include "triage.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.tls.enabled }}
+    cert-manager.io/cluster-issuer: {{ .Values.tls.clusterIssuer }}
+    {{- end }}
+spec:
+  ingressClassName: traefik
+  {{- if .Values.tls.enabled }}
+  tls:
+    - hosts: [{{ .Values.host | quote }}]
+      secretName: triage-tls
+  {{- end }}
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          - path: /v1
+            pathType: Prefix
+            backend: { service: { name: triage-api, port: { number: {{ .Values.api.port }} } } }
+          - path: /openapi.json
+            pathType: Exact
+            backend: { service: { name: triage-api, port: { number: {{ .Values.api.port }} } } }
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: triage-web, port: { number: {{ .Values.web.port }} } } }

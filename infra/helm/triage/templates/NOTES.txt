@@ -1,0 +1,3 @@
+TRiage is deploying to https://{{ .Values.host }}
+  web: triage-web:{{ .Values.web.port }}   api: triage-api:{{ .Values.api.port }}
+Check: kubectl -n {{ .Release.Namespace }} get pods

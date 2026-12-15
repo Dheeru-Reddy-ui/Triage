@@ -1,3 +1,4 @@
+import { Card, CardContent, CardHeader, CardTitle, Logo, StatusPill } from "@triage/ui";
 import { connection } from "next/server";
 
 type ApiStatus = { ok: true; version: string; aiMode: string } | { ok: false };
@@ -35,35 +36,43 @@ export default async function Home() {
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-12 px-6 py-16">
       <header className="flex flex-col gap-4">
-        <p className="font-mono text-sm text-zinc-500">TRiage</p>
-        <h1 className="text-4xl font-semibold tracking-tight">The agentic release gate for SAP</h1>
-        <p className="max-w-2xl text-lg text-zinc-600 dark:text-zinc-400">
+        <Logo />
+        <h1 className="text-2xl font-semibold tracking-tight">The agentic release gate for SAP</h1>
+        <p className="max-w-2xl text-lg text-ink-muted">
           Every transport, iFlow and MTA gets checked against the system it is about to land in, before it
           moves.
         </p>
+        <div className="flex flex-wrap gap-2">
+          <StatusPill decision="PASS" />
+          <StatusPill decision="WARN" needsHuman />
+          <StatusPill decision="BLOCK" />
+        </div>
       </header>
 
       <section className="grid gap-4 sm:grid-cols-3">
         {principles.map((p) => (
-          <article key={p.title} className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-800">
-            <h2 className="font-medium">{p.title}</h2>
-            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{p.body}</p>
-          </article>
+          <Card key={p.title}>
+            <CardHeader>
+              <CardTitle>{p.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-ink-muted">{p.body}</CardContent>
+          </Card>
         ))}
       </section>
 
-      <section
-        className="rounded-lg border border-zinc-200 p-5 text-sm dark:border-zinc-800"
-        aria-label="Service status"
-      >
-        <h2 className="font-medium">Status</h2>
-        <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
-          <dt className="text-zinc-500">API</dt>
-          <dd>{api.ok ? `up, version ${api.version}, AI mode ${api.aiMode}` : "not reachable"}</dd>
-          <dt className="text-zinc-500">Build</dt>
-          <dd>walking skeleton (phase P0)</dd>
-        </dl>
-      </section>
+      <Card aria-label="Service status">
+        <CardHeader>
+          <CardTitle>Status</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+            <dt className="text-ink-subtle">API</dt>
+            <dd>{api.ok ? `up, version ${api.version}, AI mode ${api.aiMode}` : "not reachable"}</dd>
+            <dt className="text-ink-subtle">Build</dt>
+            <dd>walking skeleton (phase P0.5)</dd>
+          </dl>
+        </CardContent>
+      </Card>
     </main>
   );
 }

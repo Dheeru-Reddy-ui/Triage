@@ -32,3 +32,17 @@ Done-when check:
 
 Deviations: toolchain versions (ADR-011). No v1 codebase was available, so every "port v1" step is
 written fresh.
+
+## P0.5: Design system
+
+| Item                                                                                       | State    | Evidence                                                                                        |
+| ------------------------------------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------- |
+| Tokens in `packages/ui/tokens.css` (light and dark in one `light-dark()` declaration each) | Verified | `test/contrast.test.ts`: 36 pairs per theme meet WCAG 2.2 AA; lowest text pair 5.0:1            |
+| Logo mark (gate with a check), hand-written SVG                                            | Done     | `packages/ui/assets/logo.svg`                                                                   |
+| Primitives: Button, Badge, Card, Table, plus StatusPill and Logo                           | Verified | 11 unit tests: StatusPill shows a word and an icon for every decision, and says "needs a human" |
+| Storybook 11 with a light/dark toolbar, the a11y addon and seeded demo data                | Verified | `storybook build` succeeds; Table, Card and StatusPill stories checked by eye in both themes    |
+| Web app uses the shared tokens and components                                              | Verified | `next build` succeeds; the page renders with the tokens and follows the OS theme                |
+| Canva moodboard, Brand Kit, 11 mockups, Canva Code prototype                               | Not done | needs your go-ahead to create designs in your Canva account (uses its AI allowance)             |
+| 3-person comprehension test                                                                | Not done | needs three people                                                                              |
+
+Done-when check: tokens in code are done and tested; the Canva half and the 3-person test are open.

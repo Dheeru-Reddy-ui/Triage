@@ -13,3 +13,4 @@
 | [009](009-bridge.md)             | TRiage Bridge connects out from the customer's network             |
 | [010](010-eval-policy.md)        | Evaluation policy: pre-registration, sealed held-out set, CI gates |
 | [011](011-toolchain-versions.md) | Toolchain versions differ from the plan                            |
+| [012](012-visual-design.md)      | Visual design system                                               |

@@ -9,6 +9,7 @@ const config: NextConfig = {
   // Monorepo: trace files from the workspace root so the standalone build includes workspace packages.
   outputFileTracingRoot: root,
   turbopack: { root },
+  transpilePackages: ["@triage/ui"],
   poweredByHeader: false,
   reactStrictMode: true,
 };

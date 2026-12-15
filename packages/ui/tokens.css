@@ -1,0 +1,163 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: the reduced-motion override has to beat every component transition */
+/*
+ * TRiage design tokens (P0.5). This file is the source of truth for colour, type, spacing, radius and
+ * motion; the Canva token sheet mirrors it. Every colour is light-dark(light, dark): the page follows
+ * the OS setting unless an ancestor sets data-theme="light" or data-theme="dark".
+ * test/contrast.test.ts checks every text and background pair against WCAG 2.2 AA in both themes.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Neutrals */
+  --tr-canvas: light-dark(#f6f6f8, #0d0d11);
+  --tr-surface: light-dark(#ffffff, #15151b);
+  --tr-surface-muted: light-dark(#efeff3, #1c1c24);
+  --tr-border: light-dark(#e1e1e7, #2a2a34);
+  --tr-control-border: light-dark(#85858f, #6e6e7a);
+  --tr-ink: light-dark(#16161d, #ececf1);
+  --tr-ink-muted: light-dark(#4a4a55, #b3b3be);
+  --tr-ink-subtle: light-dark(#63636e, #93939f);
+
+  /* Accent: actions, links, selection, focus */
+  --tr-accent: light-dark(#4338ca, #a5b4fc);
+  --tr-accent-contrast: light-dark(#ffffff, #15133b);
+  --tr-accent-text: light-dark(#4338ca, #a5b4fc);
+  --tr-accent-soft: light-dark(#eceafd, #23224a);
+  --tr-focus: light-dark(#4f46e5, #a5b4fc);
+
+  /* Status. Colour is never the only signal: StatusPill always shows an icon and a word too. */
+  --tr-pass: light-dark(#13703a, #4ade80);
+  --tr-pass-soft: light-dark(#e6f5ec, #0e2a1a);
+  --tr-pass-solid: light-dark(#15803d, #4ade80);
+  --tr-pass-contrast: light-dark(#ffffff, #052e16);
+
+  --tr-warn: light-dark(#8a4a03, #fbbf24);
+  --tr-warn-soft: light-dark(#fdf3dc, #2e2108);
+  --tr-warn-solid: light-dark(#b45309, #fbbf24);
+  --tr-warn-contrast: light-dark(#ffffff, #2b1700);
+
+  --tr-block: light-dark(#b3261e, #fb8f86);
+  --tr-block-soft: light-dark(#fdecea, #351314);
+  --tr-block-solid: light-dark(#c62828, #f87171);
+  --tr-block-contrast: light-dark(#ffffff, #2a0606);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-canvas: var(--tr-canvas);
+  --color-surface: var(--tr-surface);
+  --color-surface-muted: var(--tr-surface-muted);
+  --color-border: var(--tr-border);
+  --color-control-border: var(--tr-control-border);
+  --color-ink: var(--tr-ink);
+  --color-ink-muted: var(--tr-ink-muted);
+  --color-ink-subtle: var(--tr-ink-subtle);
+  --color-accent: var(--tr-accent);
+  --color-accent-contrast: var(--tr-accent-contrast);
+  --color-accent-text: var(--tr-accent-text);
+  --color-accent-soft: var(--tr-accent-soft);
+  --color-focus: var(--tr-focus);
+  --color-pass: var(--tr-pass);
+  --color-pass-soft: var(--tr-pass-soft);
+  --color-pass-solid: var(--tr-pass-solid);
+  --color-pass-contrast: var(--tr-pass-contrast);
+  --color-warn: var(--tr-warn);
+  --color-warn-soft: var(--tr-warn-soft);
+  --color-warn-solid: var(--tr-warn-solid);
+  --color-warn-contrast: var(--tr-warn-contrast);
+  --color-block: var(--tr-block);
+  --color-block-soft: var(--tr-block-soft);
+  --color-block-solid: var(--tr-block-solid);
+  --color-block-contrast: var(--tr-block-contrast);
+}
+
+@theme {
+  /* Type: Inter for the interface, Roboto Mono for code. Both are in Canva's library and Google Fonts. */
+  --font-*: initial;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Roboto Mono Variable", "Roboto Mono", ui-monospace, "Cascadia Code", monospace;
+
+  /* Type scale 12 / 14 / 16 / 20 / 24 / 32 */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 2rem;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 2.5rem;
+
+  /* 4-point spacing grid: p-1 = 4px, p-2 = 8px, ... */
+  --spacing: 0.25rem;
+
+  /* 8px is the default corner */
+  --radius-*: initial;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-*: initial;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.06);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-reveal: reveal 240ms var(--ease-out);
+
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--tr-canvas);
+    color: var(--tr-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--tr-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--tr-accent-soft);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

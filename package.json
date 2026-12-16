@@ -22,11 +22,14 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "test": "turbo run test",
+    "test:ml": "cd apps/ml && python -m unittest discover -s tests -t .",
     "evals": "pnpm --filter @triage/evals run evals",
     "evals:gate": "pnpm --filter @triage/evals run gate",
     "heldout:seal": "pnpm --filter @triage/evals run heldout:seal",
     "heldout:verify": "pnpm --filter @triage/evals run heldout:verify",
     "ingest": "pnpm --filter @triage/ingest run ingest",
+    "ai:health": "pnpm --filter @triage/ai run health",
+    "ai:litellm": "pnpm --filter @triage/ai run litellm",
     "evals:real": "pnpm --filter @triage/evals run real"
   },
   "devDependencies": {

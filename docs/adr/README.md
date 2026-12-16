@@ -18,3 +18,4 @@
 | [014](014-structural-syntax.md)   | Syntax checks beyond abaplint, and one syntax finding per object     |
 | [015](015-mutation-testing.md)    | Mutation testing of the gate checks runs in place                    |
 | [016](016-real-code-ingestion.md) | Real code ingestion: git as the content store, commits as transports |
+| [017](017-ai-router.md)           | One router chooses the model; budgets are reserved before every call |

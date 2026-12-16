@@ -29,8 +29,25 @@ jobs:
       # Checks the sealed held-out set against SEAL.json. CI has no key, so it never decrypts.
       - run: pnpm heldout:verify
 
+  ml:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/ml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install . ruff httpx
+      - run: ruff check . && ruff format --check .
+      # A stand-in classifier: no model is downloaded in CI.
+      - run: python -m unittest discover -s tests -t .
+        env:
+          HF_HUB_OFFLINE: "1"
+
   images:
-    needs: check
+    needs: [check, ml]
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
@@ -38,7 +55,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        app: [web, api]
+        app: [web, api, ml]
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4

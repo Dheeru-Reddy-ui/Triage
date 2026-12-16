@@ -108,3 +108,58 @@ Done-when check:
 Deviations: object types W3MI, XSLT, WDYA and WDYN are added (55, 3, 1 and 1 objects in the real
 code); no check reads them yet. A function group the target holds with its own files keeps its real
 frame and signatures instead of a synthesized one.
+
+## P3: Free-model AI layer
+
+| Item                                                                                                                                                                                        | State                               | Evidence                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Role registry from `roles.yaml`; the loader rejects roles that break the cross-lab rule (ADR-004)                                                                                           | Verified                            | unit tests in `packages/ai/test`                                                                                                            |
+| LiteLLM config generated from `roles.yaml` (`pnpm ai:litellm`): role chains as ordered groups, fallbacks, retries, rpm per model, Valkey cache                                              | Verified                            | drift test: the checked-in `infra/gateway/litellm.yaml` must equal the generated file                                                       |
+| Prompt registry: `review`, `verify` and `canary` in `packages/ai/prompts`, with content hashes in the cache key and on every answer                                                         | Verified                            | unit tests; editing a prompt misses the cache (router test)                                                                                 |
+| zod output schemas, JSON schema in `response_format` where supported, one repair turn, then the next model                                                                                  | Verified                            | router tests: repair, second invalid answer, `response_format` rejected with a 400                                                          |
+| Quota tracker: NVIDIA's account budget shared across models and roles, per-model rpm and rpd, provider headers (Groq durations, OpenRouter epochs, `Retry-After`), OpenRouter `/api/v1/key` | Verified                            | unit tests and the 100-review burst below                                                                                                   |
+| Circuit breakers: a rejected key opens the provider, repeated errors open the model, half-open trial with doubling cooldown                                                                 | Verified                            | unit and router tests                                                                                                                       |
+| Data modes (D.7) checked before every call; the trace records which provider saw the request                                                                                                | Verified                            | router tests: local-only sends nothing to a cloud provider; trusted mode skips Z.ai and OpenRouter (`trains: unknown`)                      |
+| BYOK: AES-256-GCM under a per-workspace data key sealed by `TRIAGE_MASTER_KEY`, 1-token validation, per-workspace routing, usage data                                                       | Verified                            | tests: seal and open, tamper and cross-workspace copies fail, no key in storage or logs, workspace key goes direct                          |
+| Usage page                                                                                                                                                                                  | Data only                           | `usagePage()` is tested; the screen comes with the web settings UI                                                                          |
+| Health watcher: lists each provider's models, 3-case canary per role model, demotes vanished, slow or worse models; `pnpm ai:health` writes `data/ai/health.json`                           | Verified against the stand-in       | test: Kimi missing from the list, a 1/3 model, a timing-out model and a regression from 3/3 are all demoted, and the router tries them last |
+| Daily Temporal schedule for the watcher                                                                                                                                                     | Defined, not registered             | `HEALTH_SCHEDULE` (05:10 UTC); `apps/worker` arrives with Temporal in P8                                                                    |
+| LiteLLM as transport (ADR-017): shared-key calls go through the gateway with its fallbacks off; BYOK goes direct                                                                            | Verified against the stand-in       | `setup-gateway.test.ts`; not run against a real LiteLLM (Docker isn't running)                                                              |
+| Offline floor: templated explanation and the "AI explanation unavailable, decision unaffected" banner                                                                                       | Verified                            | unit tests; `aiFromEnv` returns no router when offline or when no provider is configured                                                    |
+| Prompt Guard 2 in `apps/ml` (FastAPI): overlapping 512-token windows, the highest score counts; 503 without a model, so the pattern screen takes over                                       | Verified with a stand-in classifier | 14 Python tests (`pnpm test:ml`), ruff clean; the model isn't downloaded (gated license, see below)                                         |
+| Calls to the real providers                                                                                                                                                                 | Not run                             | no provider keys on the build machine; they go in your `.env`                                                                               |
+
+Measured against a local stand-in for all five providers that enforces their published limits (NVIDIA 40
+a minute per account, Groq 10 a minute per model), with 113 TypeScript tests in `packages/ai`:
+
+- Revoked NVIDIA key, mid-run: reviews 3 to 6 of a 6-review run finish on Groq's gpt-oss-120b. The
+  review that met the revoked key shows `attempt nvidia/z-ai/glm-5.3 auth 401` →
+  `skip deepseek: nvidia circuit open` → `switch nvidia/z-ai/glm-5.3 -> groq/openai/gpt-oss-120b`.
+  Only one request carried the dead key. The same holds when the key dies between an answer and its
+  repair turn.
+- Burst of 100 concurrent reviews:
+  - with budgets: 100 requests, **0** responses with HTTP 429;
+  - the same burst with the budget check removed: 310 requests, 210 of them 429s.
+
+  With budgets, the models get 18 / 8 / 10 / 10 calls (NVIDIA's two stay inside its shared 40) and
+  Ollama takes the rest.
+- Cache: 200 hits on a 20 kB input took p50 0.12 ms, p95 0.27 ms and max 2.0 ms. A miss against the
+  stand-in's 300 ms model took 319 ms on average. This is the in-process cache; the Valkey path wasn't
+  measured because Docker isn't running.
+
+Done-when check:
+
+- "If you revoke the NVIDIA key mid-run, reviews finish through the fallback and the trace shows the
+  switch": met against the stand-in. Not yet shown against NVIDIA itself, because there is no key here.
+- "Budgets are checked before each call, so a storm of 429 errors can't happen": met. The burst above
+  got no 429s. A 429 the budget didn't foresee pauses the whole NVIDIA account until `Retry-After`, so
+  it costs one request, not one per model.
+- "A cache hit returns in under 50 ms": met for the in-process cache (p95 0.27 ms).
+
+Deviations:
+
+- The usage page is data only.
+- The watcher's schedule waits for the Temporal worker (P8).
+- `apps/ml` runs on Python 3.12 and FastAPI 0.116 (ADR-011), not 3.13 and 0.168.
+- Prompt Guard 2 needs Meta's license accepted on Hugging Face before it can be downloaded. Until then
+  the pattern screen and the merge rule are the injection defense.

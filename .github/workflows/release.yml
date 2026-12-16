@@ -20,6 +20,7 @@ jobs:
           - { app: web, dockerfile: apps/web/Dockerfile }
           - { app: api, dockerfile: apps/api/Dockerfile }
           - { app: ingest, dockerfile: packages/ingest/Dockerfile }
+          - { app: ml, dockerfile: apps/ml/Dockerfile }
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4

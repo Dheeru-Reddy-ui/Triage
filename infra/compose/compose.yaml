@@ -69,6 +69,17 @@ services:
     depends_on:
       valkey: { condition: service_healthy }
 
+  ml:
+    # Injection screen (P3) and, later, the risk model and retrieval. Without PROMPT_GUARD_MODEL it
+    # answers 503 and packages/ai keeps its pattern screen.
+    profiles: [ml]
+    build: { context: ../.., dockerfile: apps/ml/Dockerfile }
+    environment:
+      PROMPT_GUARD_MODEL: ${PROMPT_GUARD_MODEL:-}
+      PROMPT_GUARD_THRESHOLD: ${PROMPT_GUARD_THRESHOLD:-0.5}
+    volumes: [models:/models]
+    ports: ["127.0.0.1:8042:8042"]
+
   ollama:
     profiles: [ai-local]
     image: ollama/ollama:0.40.22
@@ -86,3 +97,4 @@ volumes:
   temporal: {}
   ollama: {}
   lgtm: {}
+  models: {}

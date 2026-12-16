@@ -1,55 +1,170 @@
-# LiteLLM proxy config (plan D.5). Used when the gateway runs (compose, k3s).
-# packages/ai can also call providers directly from roles.yaml when no gateway is configured.
+# Generated from infra/gateway/roles.yaml by `pnpm --filter @triage/ai litellm`. Do not edit:
+# change roles.yaml and regenerate. A test fails when this file and roles.yaml disagree.
 #
-# Confirmed IDs: z-ai/glm-5.3 and deepseek-ai/deepseek-v4.1-flash (NVIDIA), openai/gpt-oss-120b (Groq),
-# glm-4.7-flash (Z.ai). The Kimi K3.1 Pro and Qwen4 IDs are best guesses: check them against each
-# provider's model list. The health watcher (P3) demotes any model that 404s.
-# NVIDIA allows about 40 requests a minute per account across all models; packages/ai enforces
-# that shared budget, so the per-model rpm below only spreads it.
+# Model groups follow roles.yaml order: <role>, <role>-2, <role>-3 ... and router_settings.fallbacks
+# tries them in that order. LiteLLM enforces rpm per deployment; day limits and NVIDIA's shared
+# account budget (accountRpm) are in model_info and enforced by packages/ai (quota tracker).
 
 model_list:
   - model_name: reviewer
-    litellm_params: { model: nvidia_nim/z-ai/glm-5.3, api_key: os.environ/NVIDIA_API_KEY, rpm: 18 }
-  - model_name: reviewer-fallback
     litellm_params:
-      { model: nvidia_nim/deepseek-ai/deepseek-v4.1-flash, api_key: os.environ/NVIDIA_API_KEY, rpm: 8 }
-  - model_name: reviewer-fallback
-    litellm_params: { model: groq/openai/gpt-oss-120b, api_key: os.environ/GROQ_API_KEY, rpm: 10 }
+      model: nvidia_nim/z-ai/glm-5.3
+      api_key: os.environ/NVIDIA_API_KEY
+      rpm: 18
+    model_info:
+      lab: zai
+      confirmed: true
+      account_rpm: 40
+  - model_name: reviewer-2
+    litellm_params:
+      model: nvidia_nim/deepseek-ai/deepseek-v4.1-flash
+      api_key: os.environ/NVIDIA_API_KEY
+      rpm: 8
+    model_info:
+      lab: deepseek
+      confirmed: true
+      account_rpm: 40
+  - model_name: reviewer-3
+    litellm_params:
+      model: groq/openai/gpt-oss-120b
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 10
+    model_info:
+      lab: openai
+      confirmed: true
+      rpd: 100
+  - model_name: reviewer-4
+    litellm_params:
+      model: groq/qwen/qwen3.8-27b
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 10
+    model_info:
+      lab: qwen
+      confirmed: false
+      rpd: 100
+  - model_name: reviewer-5
+    litellm_params:
+      model: ollama_chat/qwen4:35b-a3b
+      api_base: os.environ/OLLAMA_BASE
+    model_info:
+      lab: qwen
+      confirmed: false
   - model_name: verifier
-    litellm_params: { model: nvidia_nim/moonshotai/kimi-k3.1-pro, api_key: os.environ/NVIDIA_API_KEY, rpm: 6 }
-  - model_name: verifier-fallback
-    litellm_params: { model: groq/openai/gpt-oss-120b, api_key: os.environ/GROQ_API_KEY, rpm: 10 }
+    litellm_params:
+      model: nvidia_nim/moonshotai/kimi-k3.1-pro
+      api_key: os.environ/NVIDIA_API_KEY
+      rpm: 6
+    model_info:
+      lab: moonshot
+      confirmed: false
+      account_rpm: 40
+  - model_name: verifier-2
+    litellm_params:
+      model: groq/openai/gpt-oss-120b
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 10
+    model_info:
+      lab: openai
+      confirmed: true
+      rpd: 100
   - model_name: reasoner
-    litellm_params: { model: nvidia_nim/moonshotai/kimi-k3.1-pro, api_key: os.environ/NVIDIA_API_KEY, rpm: 4 }
+    litellm_params:
+      model: nvidia_nim/moonshotai/kimi-k3.1-pro
+      api_key: os.environ/NVIDIA_API_KEY
+      rpm: 4
+    model_info:
+      lab: moonshot
+      confirmed: false
+      account_rpm: 40
+  - model_name: reasoner-2
+    litellm_params:
+      model: nvidia_nim/z-ai/glm-5.3
+      api_key: os.environ/NVIDIA_API_KEY
+      rpm: 4
+    model_info:
+      lab: zai
+      confirmed: true
+      account_rpm: 40
   - model_name: judge
     litellm_params:
-      { model: nvidia_nim/deepseek-ai/deepseek-v4.1-flash, api_key: os.environ/NVIDIA_API_KEY, rpm: 3 }
-  - model_name: judge-fallback
+      model: nvidia_nim/deepseek-ai/deepseek-v4.1-flash
+      api_key: os.environ/NVIDIA_API_KEY
+      rpm: 3
+    model_info:
+      lab: deepseek
+      confirmed: true
+      account_rpm: 40
+  - model_name: judge-2
     litellm_params:
-      { model: openrouter/nvidia/nemotron-3-ultra:free, api_key: os.environ/OPENROUTER_API_KEY, rpm: 20 }
+      model: openrouter/nvidia/nemotron-3-ultra:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      rpm: 20
+    model_info:
+      lab: nvidia
+      confirmed: false
+      rpd: 50
+      account_rpm: 20
+      account_rpd: 50
   - model_name: cheap
     litellm_params:
-      {
-        model: openai/glm-4.7-flash,
-        api_base: "https://api.z.ai/api/paas/v4",
-        api_key: os.environ/ZAI_API_KEY,
-      }
-  - model_name: cheap-fallback
-    litellm_params: { model: groq/openai/gpt-oss-20b, api_key: os.environ/GROQ_API_KEY, rpm: 10 }
+      model: openai/glm-4.7-flash
+      api_base: https://api.z.ai/api/paas/v4
+      api_key: os.environ/ZAI_API_KEY
+    model_info:
+      lab: zai
+      confirmed: true
+  - model_name: cheap-2
+    litellm_params:
+      model: groq/openai/gpt-oss-20b
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 10
+    model_info:
+      lab: openai
+      confirmed: true
+      rpd: 100
   - model_name: local
-    litellm_params: { model: ollama_chat/qwen4:35b-a3b, api_base: os.environ/OLLAMA_BASE }
-
+    litellm_params:
+      model: ollama_chat/qwen4:35b-a3b
+      api_base: os.environ/OLLAMA_BASE
+    model_info:
+      lab: qwen
+      confirmed: false
+  - model_name: local-2
+    litellm_params:
+      model: ollama_chat/gpt-oss:20b
+      api_base: os.environ/OLLAMA_BASE
+    model_info:
+      lab: openai
+      confirmed: true
 router_settings:
   fallbacks:
-    - { reviewer: [reviewer-fallback, local] }
-    - { verifier: [verifier-fallback] }
-    - { reasoner: [reviewer] }
-    - { judge: [judge-fallback] }
-    - { cheap: [cheap-fallback] }
+    - reviewer:
+        - reviewer-2
+        - reviewer-3
+        - reviewer-4
+        - reviewer-5
+    - verifier:
+        - verifier-2
+    - reasoner:
+        - reasoner-2
+    - judge:
+        - judge-2
+    - cheap:
+        - cheap-2
+    - local:
+        - local-2
   num_retries: 2
   timeout: 120
-
+  allowed_fails: 3
+  cooldown_time: 60
+  routing_strategy: usage-based-routing-v2
+  redis_host: valkey
+  redis_port: 6379
 litellm_settings:
   cache: true
-  cache_params: { type: redis, host: valkey, port: 6379, ttl: 604800 }
+  cache_params:
+    type: redis
+    host: valkey
+    port: 6379
+    ttl: 604800
   drop_params: true

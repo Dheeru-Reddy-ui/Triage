@@ -27,6 +27,7 @@ evals/heldout/*.yaml
 data/repos/
 data/cache/
 data/catalog/
+data/ai/
 data/pglite/
 
 # python

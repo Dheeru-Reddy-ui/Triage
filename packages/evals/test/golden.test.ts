@@ -18,7 +18,8 @@ function snapshotOf(p: Prediction) {
     order: p.order,
     cycle: p.cycle,
     findings: p.findings.map((f) => {
-      const message = (f as { message?: string }).message;
+      // The rules engine returns core findings; the prediction type keeps only what scoring reads.
+      const full = f as { message?: string; fingerprint?: string; preExisting?: boolean };
       return [
         f.severity,
         f.check,
@@ -26,9 +27,9 @@ function snapshotOf(p: Prediction) {
         f.object ?? "",
         f.line ?? "",
         f.ref ?? "",
-        message ?? "",
-        f.fingerprint,
-        f.preExisting ? "pre-existing" : "",
+        full.message ?? "",
+        full.fingerprint ?? "",
+        full.preExisting ? "pre-existing" : "",
       ].join(" | ");
     }),
   };

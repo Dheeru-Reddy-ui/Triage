@@ -4,9 +4,9 @@ import { loadSet } from "../src/run/sets";
 
 /**
  * The golden set G as a regression suite: every case must pass exactly as `pnpm evals run --set G`
- * scores it, and the full engine output (messages included) is pinned by a snapshot, so a change in
- * wording, line or reference shows up in review. This suite is also what StrykerJS mutates the gate
- * checks against (packages/core/stryker.config.json).
+ * scores it, and the full engine output (messages and fingerprints included) is pinned by a snapshot,
+ * so a change in wording, line or reference shows up in review. This suite is also what StrykerJS
+ * mutates the gate checks against (packages/core/stryker.config.json).
  */
 
 const { scenarios } = loadSet("G");
@@ -27,6 +27,8 @@ function snapshotOf(p: Prediction) {
         f.line ?? "",
         f.ref ?? "",
         message ?? "",
+        f.fingerprint,
+        f.preExisting ? "pre-existing" : "",
       ].join(" | ");
     }),
   };

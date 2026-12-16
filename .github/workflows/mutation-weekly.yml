@@ -1,0 +1,31 @@
+name: mutation-weekly
+
+# Mutation testing of the gate checks (ADR-015): StrykerJS over packages/core/src/checks with the
+# core tests and the golden snapshot test as the oracle. Fails below a score of 85%.
+on:
+  schedule:
+    - cron: "23 2 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stryker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.15.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @triage/core run mutation
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutation-report
+          path: packages/core/reports/mutation/
+          if-no-files-found: ignore

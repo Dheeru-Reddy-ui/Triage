@@ -54,3 +54,4 @@ Thumbs.db
 
 # eval run records (CI uploads them as artifacts)
 evals/runs/
+packages/core/reports/

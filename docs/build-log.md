@@ -60,7 +60,7 @@ Done-when check: tokens in code are done and tested; the Canva half and the 3-pe
 | Simulator v2: RC 0/4/8/12 per system and import run, restore points, rollback, what-if (skip, order, component levels) | Verified    | 14 unit tests; property: every unblocked plan imports with RC 0, step by step (300 landscapes)                                                                                                                                                           |
 | Blast radius: programs, transactions, Fiori apps, iFlows; synthetic 30-day usage per transaction                       | Verified    | 6 unit tests; usage is seeded and marked `usageSynthetic`                                                                                                                                                                                                |
 | Golden set grown to 170 (152 gate, 18 planner), pinned as a regression suite                                           | Verified    | `packages/evals/test/golden.test.ts`: every case passes as `pnpm evals run --set G` scores it, and the full output, messages included, is snapshotted                                                                                                    |
-| StrykerJS on `packages/core/src/checks` (target ≥85%)                                                                  | Not yet run | runs in place against the committed tree, next commit                                                                                                                                                                                                    |
+| StrykerJS on `packages/core/src/checks` (target ≥85%)                                                                  | Verified    | 89.58%: 1,285 of 1,439 mutants killed and 4 timed out; 140 survive, 10 have no coverage. Lowest file `syntax.ts` 79.3%. 89 unit tests in `test/checks.test.ts`; weekly CI run (ADR-015)                                                                  |
 
 Hero check: `K4DK900231` into K4P is BLOCK, `missing_dependency` at `PROG:ZR_SD_PRICING` line 14 with
 ref `K4DK900224`; the planner moves `K4DK900224` ahead (WARN) and the simulated order imports with RC 0
@@ -70,7 +70,7 @@ Done-when check:
 
 - "Deterministic parts of all 150 golden cases pass": met, 170 of 170.
 - "10,000 property-test runs pass": met.
-- "StrykerJS ≥85% on packages/core/checks": measured in the next commit.
+- "StrykerJS ≥85% on packages/core/checks": met, 89.58% (the first full run, before the check tests, scored 65.55%).
 
 Deviations: v1's `src/core` wasn't available, so the engine is written fresh (as noted in P0). The
 golden cases were written by the same builder as the engine; ADR-010's limitation applies to them more

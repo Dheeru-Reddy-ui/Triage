@@ -1,0 +1,41 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ticket_policy > a blank ticket 1`] = `
+[
+  "BLOCK | ticket_policy | - | - | - | No ticket reference | ticket_policy|ticket",
+]
+`;
+
+exports[`ticket_policy > a description of exactly the minimum 1`] = `[]`;
+
+exports[`ticket_policy > a malformed ticket in production 1`] = `
+[
+  "BLOCK | ticket_policy | - | - | - | Ticket "sd-1" does not match the required pattern ^[A-Z][A-Z0-9]+-\\d+$ | ticket_policy|ticket",
+]
+`;
+
+exports[`ticket_policy > a malformed ticket outside production 1`] = `
+[
+  "WARN | ticket_policy | - | - | - | Ticket "sd-1" does not match the required pattern ^[A-Z][A-Z0-9]+-\\d+$ | ticket_policy|ticket",
+]
+`;
+
+exports[`ticket_policy > a padded ticket 1`] = `[]`;
+
+exports[`ticket_policy > a short description 1`] = `
+[
+  "WARN | ticket_policy | - | - | - | Description is 5 characters; the minimum is 10 | ticket_policy|description",
+]
+`;
+
+exports[`ticket_policy > no ticket in production 1`] = `
+[
+  "BLOCK | ticket_policy | - | - | - | No ticket reference | ticket_policy|ticket",
+]
+`;
+
+exports[`ticket_policy > no ticket outside production 1`] = `
+[
+  "WARN | ticket_policy | - | - | - | No ticket reference | ticket_policy|ticket",
+]
+`;

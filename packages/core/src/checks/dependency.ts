@@ -90,6 +90,15 @@ const ABAPLINT_REF_PATTERNS: Array<{ re: RegExp; member: boolean }> = [
   { re: /^Superclass "?([\w/]+)"? not found/i, member: false },
 ];
 
+/** The name an abaplint message says is missing, and whether it names a member (method, field, ...). */
+export function abaplintMissingName(message: string): { name: string; member: boolean } | undefined {
+  for (const { re, member } of ABAPLINT_REF_PATTERNS) {
+    const name = re.exec(message)?.[1]?.toUpperCase();
+    if (name) return { name, member };
+  }
+  return undefined;
+}
+
 export function missingDependency(ctx: GateContext): Finding[] {
   const out: Finding[] = [];
   const after = ctx.members("after");
@@ -154,27 +163,26 @@ export function missingDependency(ctx: GateContext): Finding[] {
     const beforeFps = new Set(ctx.abapIssues("before").map((i) => i.fingerprint));
     for (const issue of ctx.abapIssues("after")) {
       if (issue.key !== key || beforeFps.has(issue.fingerprint)) continue;
-      for (const { re, member } of ABAPLINT_REF_PATTERNS) {
-        const m = re.exec(issue.message);
-        const name = m?.[1]?.toUpperCase();
-        if (!name) continue;
-        if (covered.some((c) => c.name === name && (c.line === undefined || c.line === issue.row))) break;
-        if (!member && !ctx.isCustomer(name)) break;
-        covered.push({ line: issue.row, name });
-        const shipper = shipperByName(ctx, key, name, member);
-        out.push(
-          ctx.finding({
-            check: "missing_dependency",
-            severity: "BLOCK",
-            object: key,
-            line: issue.row,
-            ref: shipper,
-            message: `${name} is not defined in ${ctx.target.sid} after the import (${issue.message})${shipper ? `; it ships with ${shipper}, which is not imported yet` : ""}`,
-            fingerprint: `missing_dependency|${key}|abaplint|${name}`,
-          }),
-        );
-        break;
-      }
+      const hit = abaplintMissingName(issue.message);
+      if (!hit) continue;
+      const { name, member } = hit;
+      // An object the check above already reported missing: its other uses add nothing.
+      if (!member && missingObjects.has(name)) continue;
+      if (covered.some((c) => c.name === name && (c.line === undefined || c.line === issue.row))) continue;
+      if (!member && !ctx.isCustomer(name)) continue;
+      covered.push({ line: issue.row, name });
+      const shipper = shipperByName(ctx, key, name, member);
+      out.push(
+        ctx.finding({
+          check: "missing_dependency",
+          severity: "BLOCK",
+          object: key,
+          line: issue.row,
+          ref: shipper,
+          message: `${name} is not defined in ${ctx.target.sid} after the import (${issue.message})${shipper ? `; it ships with ${shipper}, which is not imported yet` : ""}`,
+          fingerprint: `missing_dependency|${key}|abaplint|${name}`,
+        }),
+      );
     }
   }
   return out;

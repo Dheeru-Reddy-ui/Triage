@@ -1,0 +1,26 @@
+{
+  "name": "@triage/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real code ingestion: abapGit repos and their git history, CPI iFlows, MTA and CAP projects, SAP's Cloudification Repository.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "ingest": "tsx src/cli/ingest.ts"
+  },
+  "dependencies": {
+    "@triage/core": "workspace:*",
+    "fast-xml-parser": "5.12.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

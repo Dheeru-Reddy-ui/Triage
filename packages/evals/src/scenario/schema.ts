@@ -83,6 +83,10 @@ export const OBJECT_TYPES = [
   "VALM",
   "MTAR",
   "EDMX",
+  "W3MI",
+  "XSLT",
+  "WDYA",
+  "WDYN",
 ] as const;
 
 export const ObjectKey = z

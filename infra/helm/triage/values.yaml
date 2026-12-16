@@ -29,3 +29,12 @@ api:
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { memory: 300Mi }
+
+# Daily Cloudification Repository sync (plan P2).
+ingest:
+  enabled: true
+  schedule: "40 4 * * *"
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 768Mi }

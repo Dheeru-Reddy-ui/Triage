@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "sources": [
+    {
+      "id": "abapgit",
+      "kind": "abapgit",
+      "url": "https://github.com/abapGit/abapGit",
+      "commit": "707465298e595ca94314a2130a3e27b45b9362a0",
+      "rootPackage": "ZABAPGIT",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2014 abapGit Contributors"
+    },
+    {
+      "id": "abap2xlsx",
+      "kind": "abapgit",
+      "url": "https://github.com/abap2xlsx/abap2xlsx",
+      "commit": "ec592a416f3876d96f9d815f6478cce267297d16",
+      "rootPackage": "ZABAP2XLSX",
+      "license": "Apache-2.0",
+      "copyright": "abap2xlsx contributors"
+    },
+    {
+      "id": "ajson",
+      "kind": "abapgit",
+      "url": "https://github.com/sbcgua/ajson",
+      "commit": "6ea44320c87359f81705d1e15f2005f8936f6a87",
+      "rootPackage": "ZAJSON",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2020 Alexander Tsybulsky"
+    },
+    {
+      "id": "abap-logger",
+      "kind": "abapgit",
+      "url": "https://github.com/ABAP-Logger/ABAP-Logger",
+      "commit": "1c644a68444a786d8404edd34dd569426d4c8920",
+      "rootPackage": "ZABAP_LOGGER",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2017 Eric Peterson"
+    },
+    {
+      "id": "abap-openapi",
+      "kind": "abapgit",
+      "url": "https://github.com/abap-openapi/abap-openapi",
+      "commit": "e63a4c51487313f85ff5f62127d222dcf5de0bd8",
+      "rootPackage": "ZOPENAPI",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2021 abap-openapi"
+    },
+    {
+      "id": "cpi-recipes",
+      "kind": "cpi",
+      "url": "https://github.com/SAP/apibusinesshub-integration-recipes",
+      "commit": "4f0817edfeb9af8b67106ddf77d6d3264ab428d3",
+      "prefix": "Recipes/",
+      "maxZipBytes": 1000000,
+      "license": "Apache-2.0",
+      "copyright": "SAP SE or an SAP affiliate company and apibusinesshub-integration-recipes contributors"
+    },
+    {
+      "id": "cap-sflight",
+      "kind": "cap",
+      "url": "https://github.com/SAP-samples/cap-sflight",
+      "commit": "91ebcaec1532f55a3a11fbe2515fc188165a30e2",
+      "license": "Apache-2.0",
+      "copyright": "SAP SE or an SAP affiliate company and cap-sflight contributors"
+    },
+    {
+      "id": "cap-risk-management",
+      "kind": "cap",
+      "url": "https://github.com/SAP-archive/cloud-cap-risk-management",
+      "commit": "c32ad0554712bd2183abd68712edeb024e0806f3",
+      "prefix": "templates/",
+      "license": "Apache-2.0",
+      "copyright": "SAP SE or an SAP affiliate company and cloud-cap-risk-management contributors"
+    },
+    {
+      "id": "cloudification",
+      "kind": "cloudification",
+      "url": "https://github.com/SAP/abap-atc-cr-cv-s4hc",
+      "commit": "b59b7b986098db4d7fb385f90ad4a0fca18dfe7d",
+      "releaseInfo": "src/objectReleaseInfo_PCELatest.json",
+      "classifications": "src/objectClassifications_SAP.json",
+      "license": "Apache-2.0",
+      "copyright": "2020-2023 SAP SE or an SAP affiliate company and project abap-atc-cr-cv-s4hc contributors"
+    }
+  ]
+}

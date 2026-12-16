@@ -2,7 +2,7 @@ import { MemberResolver, type MemberResolver as MR } from "../abap/members";
 import { normLine } from "../abap/parse";
 import { type AbapRef, extractFacts, type SourceFacts } from "../abap/refs";
 import { isCodeKey, sourceOf } from "../abap/source";
-import { type AbapIssue, abapVersion, checkFiles, errorNamespaceFor, stateFiles } from "../abap/workspace";
+import { type AbapIssue, abapVersion, errorNamespaceFor, stateFiles, workspaceFor } from "../abap/workspace";
 import { buildWhereUsed, objectRefs, type UseSite } from "../graph/where-used";
 import { type ResolvedConfig, resolveConfig } from "../model/config";
 import { applyChange, LandscapeIndex } from "../model/landscape";
@@ -37,8 +37,7 @@ export class GateContext {
   /** Findings of checks that already ran (parallel_collision reads sequence and downgrade). */
   readonly prior: Finding[] = [];
 
-  private issuesBefore?: AbapIssue[];
-  private issuesAfter?: AbapIssue[];
+  private abapComparison?: { before: AbapIssue[]; after: AbapIssue[] };
   private membersBeforeR?: MR;
   private membersAfterR?: MR;
   private usesAfter?: Map<string, UseSite[]>;
@@ -90,13 +89,17 @@ export class GateContext {
     };
   }
 
+  /**
+   * abaplint errors in the target before and after the import, for every object whose analysis the
+   * change can alter (the changed objects and what depends on them). Other objects have the same
+   * errors in both states, so `after` minus `before` is what the change introduces. The target's
+   * parsed state is shared between reviews (`workspaceFor`), so a review costs what its change touches.
+   */
   abapIssues(state: "before" | "after"): AbapIssue[] {
-    if (state === "before") {
-      this.issuesBefore ??= checkFiles(stateFiles(this.idx, this.before), this.abapOptions);
-      return this.issuesBefore;
-    }
-    this.issuesAfter ??= checkFiles(stateFiles(this.idx, this.after), this.abapOptions);
-    return this.issuesAfter;
+    this.abapComparison ??= workspaceFor(stateFiles(this.idx, this.before), this.abapOptions).compare(
+      stateFiles(this.idx, this.after),
+    );
+    return this.abapComparison[state];
   }
 
   members(state: "before" | "after"): MR {

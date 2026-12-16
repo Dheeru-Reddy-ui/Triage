@@ -15,12 +15,14 @@
     "heldout:seal": "tsx src/cli/heldout.ts seal",
     "heldout:verify": "tsx src/cli/heldout.ts verify",
     "heldout:open": "tsx src/cli/heldout.ts open",
-    "evals": "tsx src/cli/evals.ts"
+    "evals": "tsx src/cli/evals.ts",
+    "real": "tsx src/cli/real.ts"
   },
   "dependencies": {
     "@abaplint/core": "2.120.146",
     "@triage/config": "workspace:*",
     "@triage/core": "workspace:*",
+    "@triage/ingest": "workspace:*",
     "age-encryption": "0.3.1",
     "yaml": "2.9.1",
     "zod": "4.6.7"

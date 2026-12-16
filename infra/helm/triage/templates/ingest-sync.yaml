@@ -1,0 +1,60 @@
+{{- if .Values.ingest.enabled }}
+# Daily sync of SAP's Cloudification Repository (plan P2). Clones and the catalog live on a volume,
+# so a run fetches only what changed.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: triage-ingest-data
+  labels:
+    {{- include "triage.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.ingest.storage }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: triage-cloudification-sync
+  labels:
+    {{- include "triage.labels" . | nindent 4 }}
+    app.kubernetes.io/name: triage-ingest
+spec:
+  schedule: {{ .Values.ingest.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            {{- include "triage.labels" . | nindent 12 }}
+            app.kubernetes.io/name: triage-ingest
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            fsGroup: 1000
+          containers:
+            - name: ingest
+              image: {{ include "triage.image" (dict "root" . "app" "ingest") }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args: ["sync-cr"]
+              resources:
+                {{- toYaml .Values.ingest.resources | nindent 16 }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: data, mountPath: /repo/data/repos, subPath: repos }
+                - { name: data, mountPath: /repo/data/catalog, subPath: catalog }
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: triage-ingest-data
+{{- end }}

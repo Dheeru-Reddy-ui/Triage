@@ -65,7 +65,13 @@ export type ObjectType =
   | "IFLW"
   | "VALM"
   | "MTAR"
-  | "EDMX";
+  | "EDMX"
+  // Objects real repositories hold that no check reads yet: MIME objects, XSLT transformations,
+  // Web Dynpro applications and components.
+  | "W3MI"
+  | "XSLT"
+  | "WDYA"
+  | "WDYN";
 
 export interface DdicField {
   name: string;

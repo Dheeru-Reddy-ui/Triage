@@ -25,7 +25,9 @@
     "evals": "pnpm --filter @triage/evals run evals",
     "evals:gate": "pnpm --filter @triage/evals run gate",
     "heldout:seal": "pnpm --filter @triage/evals run heldout:seal",
-    "heldout:verify": "pnpm --filter @triage/evals run heldout:verify"
+    "heldout:verify": "pnpm --filter @triage/evals run heldout:verify",
+    "ingest": "pnpm --filter @triage/ingest run ingest",
+    "evals:real": "pnpm --filter @triage/evals run real"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

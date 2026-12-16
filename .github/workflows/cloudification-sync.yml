@@ -1,0 +1,33 @@
+name: cloudification-sync
+
+# Daily sync of SAP's Cloudification Repository (plan P2): fetch the latest commit, rebuild the
+# released / classic / internal / deprecated catalog and record what changed since the pinned one.
+# The pin in data/sources.json moves only by a reviewed commit (pnpm ingest sync-cr --pin).
+on:
+  schedule:
+    - cron: "40 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.15.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "@triage/ingest..."
+      - run: pnpm ingest fetch --only cloudification
+      - run: pnpm ingest build --only cloudification
+      - run: pnpm ingest sync-cr
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cloudification-changes
+          path: data/catalog/cloudification-changes/
+          if-no-files-found: ignore

@@ -234,8 +234,13 @@ Deviations:
 - `actions/cache@v5` in the weekly job couldn't be checked against GitHub from here.
 - PyDriller 2.12 and GitPython 3.1 come from PyPI; the plan names PyDriller.
 - Provenance: the first P5 reports said commit 66b4c8f, but the code that produced them was
-  uncommitted. Each run now records whether the tree was dirty, publish warns about mixed sources,
-  and every set was rerun on the P5 commit before the committed report was published.
+  uncommitted. Each run now records whether the tree was dirty, and publish warns about mixed sources.
+  After the P5 commit, every set (G, M, A, R and both AI runners) was rerun on 3cc1bff in a clean
+  worktree, and that run is the published report. Its counts match run 4 exactly, and R's labels match
+  to the commit; only timings differ (M: p50 334 ms, p95 1.8 s).
+- M's published maximum latency, 53 minutes on M-H2-043, is the laptop sleeping during the run (the
+  Windows system log shows sleep from 13:09 to 14:01 IST), not the gate. The case takes 0.8–1.4 s in
+  every other run, and a rerun of its operator (75 cases) peaked at 11 s.
 
 ## Checkpoint A
 

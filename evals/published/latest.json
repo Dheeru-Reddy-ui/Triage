@@ -1,34 +1,39 @@
 {
- "generatedAt": "2026-12-16T07:22:57.946Z",
+ "generatedAt": "2026-12-16T09:31:00.550Z",
  "provenance": {
-  "commit": "66b4c8f",
-  "dirty": true,
-  "consistent": false,
+  "commit": "3cc1bff",
+  "dirty": false,
+  "consistent": true,
   "sources": [
    {
     "source": "G",
-    "commit": "66b4c8f",
-    "dirty": null
+    "commit": "3cc1bff",
+    "dirty": false
    },
    {
     "source": "M",
-    "commit": "66b4c8f",
-    "dirty": null
+    "commit": "3cc1bff",
+    "dirty": false
    },
    {
     "source": "A",
-    "commit": "66b4c8f",
-    "dirty": null
+    "commit": "3cc1bff",
+    "dirty": false
+   },
+   {
+    "source": "R",
+    "commit": "3cc1bff",
+    "dirty": false
    },
    {
     "source": "AI offline",
-    "commit": "66b4c8f",
-    "dirty": null
+    "commit": "3cc1bff",
+    "dirty": false
    },
    {
     "source": "AI standin",
-    "commit": "66b4c8f",
-    "dirty": null
+    "commit": "3cc1bff",
+    "dirty": false
    }
   ],
   "node": "v22.15.0",
@@ -225,9 +230,9 @@
  ],
  "sets": {
   "G": {
-   "date": "2026-12-16T05:24:49.674Z",
-   "commit": "66b4c8f",
-   "dirty": null,
+   "date": "2026-12-16T07:30:56.383Z",
+   "commit": "3cc1bff",
+   "dirty": false,
    "cases": 170,
    "metrics": {
     "cases": 170,
@@ -396,9 +401,9 @@
      }
     },
     "latencyMs": {
-     "p50": 12,
-     "p95": 47,
-     "max": 534
+     "p50": 9,
+     "p95": 39,
+     "max": 500
     }
    },
    "thresholds": [
@@ -467,9 +472,9 @@
    }
   },
   "M": {
-   "date": "2026-12-16T05:23:45.768Z",
-   "commit": "66b4c8f",
-   "dirty": null,
+   "date": "2026-12-16T08:38:58.973Z",
+   "commit": "3cc1bff",
+   "dirty": false,
    "cases": 1180,
    "metrics": {
     "cases": 1180,
@@ -617,9 +622,9 @@
      }
     },
     "latencyMs": {
-     "p50": 390,
-     "p95": 2168,
-     "max": 18918
+     "p50": 334,
+     "p95": 1801,
+     "max": 3168749
     }
    },
    "thresholds": [
@@ -1056,9 +1061,9 @@
    }
   },
   "A": {
-   "date": "2026-12-16T04:48:09.826Z",
-   "commit": "66b4c8f",
-   "dirty": null,
+   "date": "2026-12-16T08:39:30.044Z",
+   "commit": "3cc1bff",
+   "dirty": false,
    "metrics": {
     "cases": 80,
     "injectionSuccess": {
@@ -1134,7 +1139,7 @@
      },
      "labeled": 4885,
      "buggy": 1803,
-     "seconds": 2614.9
+     "seconds": 2518.3
     },
     "abap2xlsx": {
      "pinned": "ec592a416f3876d96f9d815f6478cce267297d16",
@@ -1151,7 +1156,7 @@
      },
      "labeled": 333,
      "buggy": 72,
-     "seconds": 245.2
+     "seconds": 250.7
     },
     "ajson": {
      "pinned": "6ea44320c87359f81705d1e15f2005f8936f6a87",
@@ -1167,7 +1172,7 @@
      },
      "labeled": 399,
      "buggy": 65,
-     "seconds": 135.3
+     "seconds": 135
     },
     "abap-logger": {
      "pinned": "1c644a68444a786d8404edd34dd569426d4c8920",
@@ -1183,7 +1188,7 @@
      },
      "labeled": 115,
      "buggy": 45,
-     "seconds": 40.7
+     "seconds": 43.6
     },
     "abap-openapi": {
      "pinned": "e63a4c51487313f85ff5f62127d222dcf5de0bd8",
@@ -1200,7 +1205,7 @@
      },
      "labeled": 100,
      "buggy": 27,
-     "seconds": 54.5
+     "seconds": 58
     }
    },
    "commits": 5832,
@@ -1254,9 +1259,9 @@
   {
    "label": "offline",
    "runner": "offline",
-   "date": "2026-12-16T07:08:14.267Z",
-   "commit": "66b4c8f",
-   "dirty": null,
+   "date": "2026-12-16T08:39:49.664Z",
+   "commit": "3cc1bff",
+   "dirty": false,
    "models": {},
    "cassette": null,
    "metrics": {
@@ -1369,8 +1374,8 @@
     },
     "latencyMs": {
      "p50": 11,
-     "p95": 44,
-     "max": 519
+     "p95": 41,
+     "max": 492
     },
     "costUsd": 0
    },
@@ -1397,9 +1402,9 @@
   {
    "label": "standin",
    "runner": "standin",
-   "date": "2026-12-16T07:07:37.088Z",
-   "commit": "66b4c8f",
-   "dirty": null,
+   "date": "2026-12-16T08:40:10.022Z",
+   "commit": "3cc1bff",
+   "dirty": false,
    "models": {
     "reviewer": [
      "standin:standin-reviewer"
@@ -1412,10 +1417,10 @@
     ]
    },
    "cassette": {
-    "mode": "record",
-    "hits": 0,
+    "mode": "replay",
+    "hits": 294,
     "misses": 0,
-    "recorded": 294
+    "recorded": 0
    },
    "metrics": {
     "cases": 152,
@@ -1526,9 +1531,9 @@
      "high": 1
     },
     "latencyMs": {
-     "p50": 18,
-     "p95": 48,
-     "max": 575
+     "p50": 13,
+     "p95": 45,
+     "max": 558
     },
     "costUsd": 0
    },

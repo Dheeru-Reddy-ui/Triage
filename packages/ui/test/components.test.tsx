@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Button, StatusPill } from "../src";
+import { Button, Field, Input, StatusPill } from "../src";
 
 afterEach(cleanup);
 
@@ -38,5 +38,30 @@ describe("Button", () => {
     );
     const link = screen.getByRole("link", { name: "Try the live demo" });
     expect(link.className).toContain("bg-accent");
+  });
+});
+
+describe("Field", () => {
+  it("ties the label and the hint to the control", () => {
+    render(
+      <Field label="Organization" hint="Your team's name">
+        {(p) => <Input {...p} />}
+      </Field>,
+    );
+    const input = screen.getByLabelText("Organization");
+    expect(input.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Your team's name",
+    );
+  });
+
+  it("marks the control invalid and announces the error", () => {
+    render(
+      <Field label="Password" error="At least 12 characters">
+        {(p) => <Input type="password" {...p} />}
+      </Field>,
+    );
+    expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe("At least 12 characters");
   });
 });

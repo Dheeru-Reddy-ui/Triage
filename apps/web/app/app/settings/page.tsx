@@ -1,0 +1,44 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { can } from "@/lib/me";
+import { apiJson, getMe } from "@/lib/server-api";
+import { KeysSection } from "./keys";
+import { MembersSection } from "./members";
+import { SecuritySection } from "./security";
+import { type TokenRow, TokensSection } from "./tokens";
+import { type Usage, WorkspaceSection } from "./workspace";
+
+export const metadata: Metadata = { title: "Settings · TRiage" };
+
+export default async function SettingsPage() {
+  await connection();
+  const me = await getMe();
+  if (!me?.workspace) redirect("/app/changes");
+  const ws = me.workspace;
+  const [tokens, keys, usage] = await Promise.all([
+    can(me, "tokens:manage") ? apiJson<{ tokens: TokenRow[]; scopes: string[] }>("/v1/tokens") : undefined,
+    can(me, "keys:manage") && !ws.demo
+      ? apiJson<{ keys: Array<{ provider: string; last4: string; addedAt: string }>; providers: string[] }>(
+          "/v1/provider-keys",
+        )
+      : undefined,
+    can(me, "reviews:read") ? apiJson<Usage>("/v1/usage") : undefined,
+  ]);
+  const person = me.user && !me.user.anonymous;
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-10">
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <WorkspaceSection
+        ws={ws}
+        usage={usage}
+        admin={can(me, "workspaces:manage")}
+        role={me.persona ? `${me.persona.name} (${me.role})` : me.role}
+      />
+      {tokens ? <TokensSection tokens={tokens.tokens} scopes={tokens.scopes} /> : null}
+      {keys ? <KeysSection keys={keys.keys} providers={keys.providers} /> : null}
+      {person ? <MembersSection admin={me.role === "admin"} selfId={me.user?.id} /> : null}
+      {person ? <SecuritySection /> : null}
+    </main>
+  );
+}

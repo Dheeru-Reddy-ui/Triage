@@ -1,0 +1,31 @@
+{
+  "name": "@triage/services",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Application services shared by api, worker, mcp and web (plan G.1): auth, workspaces, API tokens, quotas, BYOK keys, audit, demo workspaces.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.30",
+    "@simplewebauthn/server": "14.2.1",
+    "@triage/ai": "workspace:*",
+    "@triage/config": "workspace:*",
+    "@triage/core": "workspace:*",
+    "@triage/db": "workspace:*",
+    "better-auth": "1.7.30",
+    "drizzle-orm": "0.45.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

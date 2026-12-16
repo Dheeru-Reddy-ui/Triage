@@ -1,8 +1,9 @@
 import { isAbsolute, join } from "node:path";
 import { demotedSet, loadHealth } from "./health";
 import { PromptRegistry } from "./prompts";
+import type { RoleRegistry } from "./roles";
 import { loadRoles, repoRoot } from "./roles";
-import { AiRouter, envKeys, type RouterDeps } from "./router";
+import { AiRouter, envKeys, type KeyResolver, type RouterDeps } from "./router";
 
 /**
  * Builds the AI layer from the environment (packages/config's provider settings). Without a router
@@ -46,4 +47,31 @@ export function aiFromEnv(
     ...extra,
   });
   return { mode, router, providers };
+}
+
+export interface WorkspaceRouterFactory {
+  registry: RoleRegistry;
+  /** A router on the given keys only, with its own budgets and breaker: a workspace's own capacity. */
+  create(keys: KeyResolver): AiRouter;
+}
+
+/**
+ * Routers for workspaces that bring their own keys (plan D.9): the shared router's roles, prompts and
+ * demotions, on the workspace's keys alone. Available even when the server has no shared key; not in
+ * offline, replay or record mode. Calls go direct, never through the shared gateway.
+ */
+export function workspaceRouters(
+  env: Record<string, string | undefined> = process.env,
+  extra: Partial<RouterDeps> = {},
+): WorkspaceRouterFactory | undefined {
+  const mode = (env.TRIAGE_AI_MODE || "auto") as AiMode;
+  if (mode !== "auto") return undefined;
+  const file = env.TRIAGE_MODELS_FILE || "infra/gateway/roles.yaml";
+  const registry = loadRoles(isAbsolute(file) ? file : join(repoRoot(), file));
+  const prompts = PromptRegistry.load();
+  const demoted = demotedSet(loadHealth());
+  return {
+    registry,
+    create: (keys) => new AiRouter({ registry, prompts, keys, env, demoted, ...extra, gateway: undefined }),
+  };
 }

@@ -1,0 +1,10 @@
+import { defineConfig } from "drizzle-kit";
+
+// partitioned.ts is left out on purpose: migration 0001 creates those tables by hand.
+export default defineConfig({
+  dialect: "postgresql",
+  schema: ["./src/schema/auth.ts", "./src/schema/tenancy.ts", "./src/schema/reviews.ts"],
+  out: "./drizzle",
+  strict: true,
+  verbose: false,
+});

@@ -21,6 +21,7 @@
       "!data",
       "!apps/ml",
       "!packages/sdk/src/gen",
+      "!packages/db/drizzle/meta",
       "!packages/policies/wasm",
       "!infra/helm/**/templates",
       "!infra/tofu/*.tftpl"

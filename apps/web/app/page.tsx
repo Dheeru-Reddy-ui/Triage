@@ -65,10 +65,13 @@ export default async function Home() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button asChild>
-            <a href="/app/changes/K4DK900231?target=K4P">Run the live demo</a>
+            <a href="/demo">Try the live demo</a>
           </Button>
           <Button asChild variant="secondary">
-            <a href="/app/changes">Browse changes</a>
+            <a href="/sign-up">Create a free account</a>
+          </Button>
+          <Button asChild variant="ghost">
+            <a href="/sign-in">Sign in</a>
           </Button>
         </div>
       </header>
@@ -126,7 +129,7 @@ export default async function Home() {
             <dt className="text-ink-subtle">API</dt>
             <dd>{api.ok ? `up, version ${api.version}, AI mode ${api.aiMode}` : "not reachable"}</dd>
             <dt className="text-ink-subtle">Build</dt>
-            <dd>review agent and hero screen (phase P4)</dd>
+            <dd>accounts, workspaces, roles, API tokens and model keys (phase P6)</dd>
           </dl>
         </CardContent>
       </Card>

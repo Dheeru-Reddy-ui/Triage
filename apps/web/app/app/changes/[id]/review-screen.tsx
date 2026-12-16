@@ -58,10 +58,25 @@ export interface ChangeInfo {
 
 type Selected = { kind: "gate"; index: number } | { kind: "ai"; index: number };
 
-export function ReviewScreen({ change, target, info }: { change: string; target: string; info: ChangeInfo }) {
+/**
+ * `reviewId`: open that stored review (from the history) instead of starting one; "Run again" still
+ * starts a fresh review for people who may.
+ */
+export function ReviewScreen({
+  change,
+  target,
+  info,
+  reviewId,
+}: {
+  change: string;
+  target: string;
+  info: ChangeInfo;
+  reviewId?: string | undefined;
+}) {
   const [trace, setTrace] = useState<TraceItem[]>([]);
   const [outcome, setOutcome] = useState<ReviewOutcome>();
   const [status, setStatus] = useState<"running" | "done" | "error">("running");
+  const [failure, setFailure] = useState<string>();
   const [selected, setSelected] = useState<Selected>();
   const [runs, setRuns] = useState(0);
 
@@ -71,6 +86,31 @@ export function ReviewScreen({ change, target, info }: { change: string; target:
     setOutcome(undefined);
     setSelected(undefined);
     setStatus("running");
+    setFailure(undefined);
+    if (reviewId && runs === 0) {
+      const ctl = new AbortController();
+      fetch(`/v1/reviews/${encodeURIComponent(reviewId)}`, { signal: ctl.signal })
+        .then(async (res) => {
+          const body = (await res.json()) as ReviewOutcome & { error?: string };
+          if (!res.ok) throw new Error(body.error ?? `the API answered ${res.status}`);
+          setOutcome(body);
+          setTrace([
+            {
+              key: "stored",
+              kind: "check",
+              title: "Stored review",
+              detail: "Opened from the history. Run again starts a new review.",
+            },
+          ]);
+          setStatus("done");
+        })
+        .catch((err: Error) => {
+          if (err.name === "AbortError") return;
+          setFailure(err.message);
+          setStatus("error");
+        });
+      return () => ctl.abort();
+    }
     const es = new EventSource(
       `/api/reviews/stream?change=${encodeURIComponent(change)}&target=${encodeURIComponent(target)}`,
     );
@@ -89,6 +129,7 @@ export function ReviewScreen({ change, target, info }: { change: string; target:
       if (item) setTrace((t) => [...t, item]);
       if (ev.type === "error") {
         finished = true;
+        if (typeof data.error === "string") setFailure(data.error);
         setStatus("error");
         es.close();
       }
@@ -99,7 +140,7 @@ export function ReviewScreen({ change, target, info }: { change: string; target:
       if (!finished) setStatus("error");
     };
     return () => es.close();
-  }, [change, target, runs]);
+  }, [change, target, runs, reviewId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -138,7 +179,7 @@ export function ReviewScreen({ change, target, info }: { change: string; target:
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Verdict outcome={outcome} status={status} onSelect={setSelected} />
+          <Verdict outcome={outcome} status={status} failure={failure} onSelect={setSelected} />
           {outcome?.diffs.map((d) => (
             <DiffCard key={d.object} outcome={outcome} diff={d} onSelect={setSelected} />
           ))}
@@ -159,10 +200,13 @@ export function ReviewScreen({ change, target, info }: { change: string; target:
 function Verdict({
   outcome,
   status,
+  failure,
   onSelect,
 }: {
   outcome?: ReviewOutcome | undefined;
   status: string;
+  /** The server's reason when it refused or stopped the review. */
+  failure?: string | undefined;
   onSelect: (s: Selected) => void;
 }) {
   if (!outcome)
@@ -173,7 +217,9 @@ function Verdict({
         </CardHeader>
         <CardContent className="text-sm text-ink-muted">
           {status === "error"
-            ? "The review could not finish. The API may be down; try again."
+            ? failure
+              ? `The review didn't run: ${failure}.`
+              : "The review could not finish. The API may be down; try again."
             : "The checks run first, then the agent reads the change. The trace on the right is live."}
         </CardContent>
       </Card>

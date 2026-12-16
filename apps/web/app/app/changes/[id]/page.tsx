@@ -14,11 +14,11 @@ export default async function ChangePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ target?: string }>;
+  searchParams: Promise<{ target?: string; review?: string }>;
 }) {
   await connection();
   const { id } = await params;
-  const { target } = await searchParams;
+  const { target, review } = await searchParams;
   const list = await fetchChanges();
   if (!list)
     return (
@@ -33,6 +33,7 @@ export default async function ChangePage({
   if (!system) notFound();
   return (
     <ReviewScreen
+      reviewId={review}
       change={change.id}
       target={system.sid}
       info={{

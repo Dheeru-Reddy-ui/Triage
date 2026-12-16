@@ -17,6 +17,7 @@ describe("api skeleton", () => {
       version: API_VERSION,
       aiMode: "offline",
       docs: "/openapi.json",
+      signIn: { github: false, google: false },
     });
   });
 

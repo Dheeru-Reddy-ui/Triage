@@ -1,0 +1,34 @@
+{
+  "name": "@triage/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Postgres schema v2 (plan G.2), migrations, row-level security and partitions. PGlite for tests and local dev.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "generate": "drizzle-kit generate",
+    "migrate": "tsx src/cli.ts migrate",
+    "pglite:serve": "tsx src/cli.ts serve"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-socket": "0.3.4",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "@triage/config": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

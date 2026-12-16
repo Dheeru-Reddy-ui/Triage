@@ -25,7 +25,10 @@ const base = z.object({
 const database = z.object({
   DATABASE_URL: z
     .string()
-    .min(1, "DATABASE_URL is required (postgres://…). Run `pnpm db:dev` for a local PGlite server."),
+    .min(
+      1,
+      "DATABASE_URL is required: pglite:./data/pglite for an embedded development database, or postgres://… (see docs/adr/ADR-005).",
+    ),
 });
 
 const temporal = z.object({
@@ -83,7 +86,15 @@ export const appEnvSchemas = {
     ...cache.shape,
     API_PORT: port(8040),
     ML_URL: z.url().default("http://localhost:8042"),
+    // Proxies in front of the API that append to X-Forwarded-For (the web app's rewrite is one, an
+    // ingress another). Rate limits key on the address the outermost of them saw; 0 trusts no header.
+    TRIAGE_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
     AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
+    // Sign-in with GitHub or Google appears once both halves of a pair are set (Better Auth runs in the API).
+    GITHUB_CLIENT_ID: optionalSecret,
+    GITHUB_CLIENT_SECRET: optionalSecret,
+    GOOGLE_CLIENT_ID: optionalSecret,
+    GOOGLE_CLIENT_SECRET: optionalSecret,
     GITHUB_APP_ID: optionalSecret,
     GITHUB_APP_PRIVATE_KEY: optionalSecret,
     GITHUB_WEBHOOK_SECRET: optionalSecret,

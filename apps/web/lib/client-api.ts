@@ -1,0 +1,21 @@
+"use client";
+
+/** Browser calls to this origin's /v1 (rewritten to the API), with the session cookie. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = await fetch(`/v1${path}`, {
+    method: init.method ?? "GET",
+    headers: init.body === undefined ? undefined : { "content-type": "application/json" },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    credentials: "same-origin",
+  });
+  if (res.status === 204) return undefined as T;
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(json.error ?? `request failed (${res.status})`);
+  return json as T;
+}
+
+/** Sets a cookie the API reads (workspace, persona) for a year, on this origin only. */
+export function setPreference(name: "triage_workspace" | "triage_persona", value: string) {
+  // biome-ignore lint/suspicious/noDocumentCookie: a plain preference cookie, read by the API.
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`;
+}

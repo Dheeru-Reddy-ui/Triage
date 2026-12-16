@@ -1,12 +1,16 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { CLIENT_ADDRESS_HEADER, ServiceError } from "@triage/services";
+import { mountAccount } from "./account";
+import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
 import { mountReviews, type ReviewDeps } from "./reviews";
 
 /**
  * The public API (/v1, OpenAPI 3.1 generated from zod): health, service metadata, the OpenAPI
- * document and, from P4, reviews. Later phases mount plans, releases and the rest.
+ * document, accounts and tokens (P6), reviews (P4, P6) and the eval report (P5). Better Auth serves
+ * /api/auth. Later phases mount releases, policies and the rest.
  */
 
-export const API_VERSION = "0.1.0";
+export const API_VERSION = "0.2.0";
 
 const Health = z
   .object({
@@ -26,19 +30,32 @@ const Meta = z
     version: z.string(),
     aiMode: z.enum(["auto", "offline", "replay", "record"]),
     docs: z.string(),
+    /** Which sign-in buttons to show besides email, passkey and the visitor demo. */
+    signIn: z.object({ github: z.boolean(), google: z.boolean() }),
   })
   .openapi("Meta");
 
 export interface AppOptions {
   aiMode?: "auto" | "offline" | "replay" | "record";
-  /** Mounts /v1/changes and /v1/reviews (P4). */
+  /** OAuth providers configured for sign-in. */
+  signIn?: { github: boolean; google: boolean } | undefined;
+  /** Accounts, tokens, quotas and the database (P6). Reviews need it. */
+  platform?: Platform | undefined;
+  /** Mounts /v1/changes and /v1/reviews (P4, P6). */
   reviews?: ReviewDeps | undefined;
   /** Mounts /v1/evals/latest (P5): the latest published eval report, read on every request. */
   evals?: (() => Record<string, unknown> | undefined) | undefined;
 }
 
 export function createApp(options: AppOptions = {}) {
-  const app = new OpenAPIHono();
+  const app = new OpenAPIHono<AppEnv>();
+  const platform = options.platform;
+
+  app.onError((err, c) => {
+    if (err instanceof ServiceError) return c.json({ error: err.message, code: err.code }, err.status);
+    console.error(err);
+    return c.json({ error: "internal error" }, 500);
+  });
 
   app.openapi(
     createRoute({
@@ -52,6 +69,16 @@ export function createApp(options: AppOptions = {}) {
     }),
     (c) => c.json({ status: "ok" as const, service: "api" as const, time: new Date().toISOString() }, 200),
   );
+
+  if (platform) {
+    // Better Auth: email and password, OAuth, passkeys, TOTP, organizations, teams, invitations.
+    app.on(["GET", "POST"], "/api/auth/*", (c) => {
+      const headers = new Headers(c.req.raw.headers);
+      headers.set(CLIENT_ADDRESS_HEADER, addressOf(c, platform.proxyHops));
+      return platform.auth.handler(new Request(c.req.raw, { headers }));
+    });
+    app.use("/v1/*", authenticate(platform));
+  }
 
   app.openapi(
     createRoute({
@@ -70,12 +97,17 @@ export function createApp(options: AppOptions = {}) {
           version: API_VERSION,
           aiMode: options.aiMode ?? "auto",
           docs: "/openapi.json",
+          signIn: options.signIn ?? { github: false, google: false },
         },
         200,
       ),
   );
 
-  if (options.reviews) mountReviews(app, options.reviews);
+  if (platform) mountAccount(app, platform);
+  if (options.reviews) {
+    if (!platform) throw new Error("reviews need the platform: every review is authorized and stored");
+    mountReviews(app, options.reviews, platform);
+  }
 
   const evals = options.evals;
   if (evals)
@@ -99,14 +131,22 @@ export function createApp(options: AppOptions = {}) {
       },
     );
 
+  app.openAPIRegistry.registerComponent("securitySchemes", "token", {
+    type: "http",
+    scheme: "bearer",
+    bearerFormat: "trg_live_…",
+    description: "A TRiage API token from Settings → API tokens (D.9).",
+  });
+
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
     info: {
       title: "TRiage API",
       version: API_VERSION,
       description:
-        "The agentic release gate for SAP. Deterministic checks decide; AI findings need verified citations.",
+        "The agentic release gate for SAP. Deterministic checks decide; AI findings need verified citations. Authenticate with a TRiage API token (Authorization: Bearer trg_live_…) or a session cookie.",
     },
+    security: [{ token: [] }],
   });
 
   return app;

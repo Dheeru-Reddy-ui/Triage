@@ -1,4 +1,7 @@
-/** Server-side reads from the TRiage API. */
+/** Server-side reads from the TRiage API, as the signed-in visitor. */
+import { apiJson } from "./server-api";
+
+export { apiBase } from "./server-api";
 
 export interface ChangeList {
   systems: Array<{ sid: string; role: string; client: string }>;
@@ -14,18 +17,6 @@ export interface ChangeList {
   }>;
 }
 
-export function apiBase(): string {
-  return process.env.TRIAGE_API_URL ?? "http://localhost:8040";
-}
-
-export async function fetchChanges(): Promise<ChangeList | undefined> {
-  try {
-    const res = await fetch(`${apiBase()}/v1/changes`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(3000),
-    });
-    return res.ok ? ((await res.json()) as ChangeList) : undefined;
-  } catch {
-    return undefined;
-  }
+export function fetchChanges(): Promise<ChangeList | undefined> {
+  return apiJson<ChangeList>("/v1/changes");
 }

@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./schema": "./src/scenario/schema.ts",
     "./load": "./src/scenario/load.ts",
-    "./demo": "./src/demo.ts"
+    "./demo": "./src/demo.ts",
+    "./published": "./src/published.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -17,7 +18,13 @@
     "heldout:verify": "tsx src/cli/heldout.ts verify",
     "heldout:open": "tsx src/cli/heldout.ts open",
     "evals": "tsx src/cli/evals.ts",
-    "real": "tsx src/cli/real.ts"
+    "real": "tsx src/cli/real.ts",
+    "mutation": "tsx src/cli/mutation.ts",
+    "adversarial": "tsx src/cli/adversarial.ts",
+    "ai": "tsx src/cli/ai.ts",
+    "judge": "tsx src/cli/judge.ts",
+    "publish": "tsx src/cli/publish.ts",
+    "gate": "tsx src/cli/evals.ts run --set G --no-write"
   },
   "dependencies": {
     "@abaplint/core": "2.120.146",

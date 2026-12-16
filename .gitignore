@@ -29,6 +29,8 @@ data/cache/
 data/catalog/
 data/ai/
 data/pglite/
+# set R's labeled commits: derived from data/repos by apps/ml (P5)
+data/r/
 
 # python
 apps/ml/.venv/

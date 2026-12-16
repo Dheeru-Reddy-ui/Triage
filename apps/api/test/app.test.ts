@@ -33,3 +33,17 @@ describe("api skeleton", () => {
     expect((await app.request("/v1/nope")).status).toBe(404);
   });
 });
+
+describe("eval report", () => {
+  it("serves the latest published report, read on every request", async () => {
+    let report: Record<string, unknown> | undefined;
+    const app = createApp({ evals: () => report });
+    expect(await (await app.request("/v1/evals/latest")).json()).toEqual({
+      error: "no eval report published yet",
+    });
+    report = { generatedAt: "2026-12-16T00:00:00.000Z", targets: [] };
+    const res = await app.request("/v1/evals/latest");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(report);
+  });
+});

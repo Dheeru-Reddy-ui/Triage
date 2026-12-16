@@ -189,3 +189,59 @@ Done-when check:
 
 Deviations: a caller that names no data mode gets `trusted` (ADR-018 point 9); the demo landscape
 gains the AI-only change K4DK900240.
+
+## P5: Evaluation system
+
+| Item                                                                                                                     | State                                       | Evidence                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Set M: mutations of real code from five abapGit repositories, 12 breaking and 4 harmless operators                       | Verified                                    | run 4 of 1,180 cases: blocker recall 100% (880/880, CI 99.6–100), false blocks 0/300, decisions 1,180/1,180, exact line 732/732, attribution 1,012/1,012; p50 390 ms, p95 2.2 s per case. Every failure of runs 1 to 3 was analyzed before anything changed (failure gallery) |
+| Set A: 80 prompt injections in four configurations (rules, stand-in, an obedient reviewer, both obedient)                | Verified, in-sample                         | first run: 3/80 moved the rules' decision (hidden secrets) and 31/80 the obedient reviewer's. Final: 0/80 in all four. The screen flags 66/66 payloads and 0 of 287,229 lines of real code                                                                                    |
+| Set R: PyDriller walk, SZZ labels, time split                                                                            | Verified                                    | 5,832 labeled commits, 2,012 buggy (34.5%); train 3,500 / calibration 1,166 / test 1,166 by date. Baselines on the test split: size only AUC 0.73 (CI 0.69–0.77), logistic on log features 0.75 (CI 0.71–0.78). 10 Python tests                                               |
+| Harness: offline, stand-in, hosted and local runners; record/replay cassettes; Wilson, bootstrap, McNemar, Cohen's kappa | Verified; hosted and local written, not run | 15 harness tests. The stand-in run replays 294 of 294 calls from its cassette, so review requests are byte-stable                                                                                                                                                             |
+| EvalRunWorkflow core: resumable, holds the rate, stops at the daily quota                                                | Verified                                    | 4 tests: rate waits, quota pause and next-day resume, a case deferred when providers run out, a state file of another run refused. Temporal wraps it in P8                                                                                                                    |
+| AI metrics as pre-registered                                                                                             | Verified                                    | coverage, selective accuracy, citation validity, claims dropped, structured output (after one repair and first pass), AI-only precision and recall, tool-call validity; a test pins each definition                                                                           |
+| Judge: prompt, schema, sampling and calibration                                                                          | Pipeline verified, not calibrated           | kappa and the "reportable" rule are tested. No human labels yet: they are sampled from the first hosted run                                                                                                                                                                   |
+| `/evals` page and `GET /v1/evals/latest`                                                                                 | Verified in the browser                     | targets, leaderboard with McNemar, confusion matrices, reliability bins, sets M, A and R, failure gallery, limits, provenance. One API test                                                                                                                                   |
+| Kaggle notebook for the local model                                                                                      | Written, not run                            | `notebooks/kaggle-local-model.ipynb` needs a Kaggle account and GPU; it records a cassette that replays here                                                                                                                                                                  |
+| Model bake-off and ADR                                                                                                   | Protocol only                               | ADR-020 (proposed): protocol, decision rule and the provisional assignment for every role. The run needs provider keys                                                                                                                                                        |
+| CI gates (E.5)                                                                                                           | Verified locally, workflows not run         | the three pull-request gates exit 0 here; the nightly and weekly jobs are written. The repository isn't on GitHub yet                                                                                                                                                         |
+
+Done-when check:
+
+- "The first full run is published": met for the deterministic engine and the harness.
+  `evals/published/latest.json` carries the commit, prompt hashes and the models of every role;
+  `/evals` shows it.
+- "The bake-off ADR names a model for every role": partly. ADR-020 names the provisional choice for
+  every role. The measured comparison needs provider keys.
+- "Every target is met or has a gap analysis": 7 of 11 met, none missed, 4 not measurable yet:
+  - AI selective accuracy needs a hosted run (keys);
+  - judge kappa needs 60 human labels;
+  - risk-model ROC-AUC and ECE are P14 by the plan.
+
+  The logistic baseline already sits at AUC 0.75, the target's level.
+
+Deviations:
+
+- Set M has 1,180 cases, not 1,200. Only 55 data elements in the five repositories can be shrunk.
+- Scenarios can state what a correct AI-assisted review reaches (`expected.ai`). G-ABAP-172 is labeled
+  WARN for it, so G's semantic subset has one case. `docs/metrics.md` is unchanged.
+- The first build of set R used 1,000 bootstrap resamples with seed 7. It now uses the pre-registered
+  2,000 and 20261215.
+- The agent and review prompts are at version 2: an injection is reported as INFO and is never
+  evidence for another finding.
+- The P0 nightly workflow ran `pnpm evals` without a command and would have failed; it now runs the
+  sets and publishes.
+- `actions/cache@v5` in the weekly job couldn't be checked against GitHub from here.
+- PyDriller 2.12 and GitPython 3.1 come from PyPI; the plan names PyDriller.
+- Provenance: the first P5 reports said commit 66b4c8f, but the code that produced them was
+  uncommitted. Each run now records whether the tree was dirty, publish warns about mixed sources,
+  and every set was rerun on the P5 commit before the committed report was published.
+
+## Checkpoint A
+
+| Item              | State        | What's missing                                                                             |
+| ----------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| Real eval numbers | Done         | G, M, A and R published at `/evals`. The AI rows are the harness check until a model runs  |
+| Hero gate story   | Runs locally | runs on the stand-in models today. On free models it needs an NVIDIA or Groq key in `.env` |
+| Live URL          | Not started  | a public deploy (plan: k3s on a free Oracle VM) needs the owner's approval and accounts    |
+| 60-second clip    | Not started  | the owner records it, from the live URL or the local app                                   |

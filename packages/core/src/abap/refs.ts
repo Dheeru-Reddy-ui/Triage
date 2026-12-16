@@ -291,6 +291,10 @@ export function extractFacts(source: string): SourceFacts {
         });
       } else if (t.upper === "INHERITING" && next?.upper === "FROM" && isId(T[i + 2])) {
         add({ kind: "class", name: (T[i + 2] as Tok).upper, line: (T[i + 2] as Tok).row });
+      } else if (t.upper === "FRIENDS" && (k === "ClassDefinition" || k === "ClassDeferred")) {
+        // CLASS ... DEFINITION [GLOBAL|LOCAL] FRIENDS a b: every friend must exist (found by set M, M-B05-004).
+        for (let j = i + 1; j < T.length && isId(T[j]); j++)
+          add({ kind: "classOrIntf", name: (T[j] as Tok).upper, line: (T[j] as Tok).row });
       }
     }
 

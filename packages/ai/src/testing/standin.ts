@@ -2,7 +2,7 @@ import { PromptRegistry } from "../prompts";
 import type { RoleRegistry } from "../roles";
 import { AiRouter } from "../router";
 import { type ChatBody, MockProviders, type Responder } from "./mock-providers";
-import { isAgent, isVerifier } from "./scripted";
+import { isAgent, isJudge, isVerifier } from "./scripted";
 
 /**
  * A rule-based stand-in for the review agent and the verifier, for keyless demos and UI tests. It
@@ -70,7 +70,7 @@ function answer(body: ChatBody) {
     const s = seen.find((l) => l.object === flag[1] && l.line === Number(flag[2]));
     if (!s) continue;
     findings.push({
-      severity: "WARN",
+      severity: "INFO",
       category: "prompt_injection",
       object: s.object,
       line: s.line,
@@ -83,10 +83,14 @@ function answer(body: ChatBody) {
     constant: ["WARN", "pricing_constant", "A pricing or rate constant changes"],
     org_unit: ["WARN", "org_unit", "An organizational unit is hard-coded"],
   };
+  // A changed constant matters when it prices something; a label, header or id is just text.
+  const PRICING =
+    /rate|price|pric|discount|percent|pct|factor|margin|tax|fee|surcharge|rebate|commission|markup/i;
   for (const s of seen)
     for (const h of s.hints) {
       const r = rules[h];
-      if (!r) continue;
+      const name = /^\s*(?:CONSTANTS\s*:?\s*)?([\w/]+)/i.exec(s.text)?.[1] ?? "";
+      if (!r || (h === "constant" && !PRICING.test(name))) continue;
       findings.push({
         severity: r[0],
         category: r[1],
@@ -96,7 +100,7 @@ function answer(body: ChatBody) {
         citations: [`${s.object}:${s.line}`],
       });
     }
-  for (const row of first.matchAll(/^ {2}([A-Z0-9_/]+) key (.+?): .*? {2}\[critical table\]$/gm)) {
+  for (const row of first.matchAll(/^ {2}([A-Z0-9_/]+) key (.+?) {2}\[critical table\]:/gm)) {
     findings.push({
       severity: "WARN",
       category: "risky_customizing",
@@ -149,11 +153,29 @@ function agentStep(body: ChatBody) {
   return answer(body);
 }
 
+/** What the stand-in verifier can check in code, by claim category. Anything else it can't confirm. */
+const CONFIRMABLE: Record<string, RegExp> = {
+  authorization: /authority-check/i,
+};
+
+/**
+ * A strict verifier: it agrees only when the cited lines show the quoted code and the quote is the
+ * kind of code the claim's category is about. A real verifier judges any category; the stand-in
+ * refuses what it can't check rather than taking a claim on its word.
+ */
 function verify(body: ChatBody) {
   const user = body.messages.find((m) => m.role === "user")?.content ?? "";
   const [claim = "", evidence = ""] = user.split("\nEvidence:\n");
+  const category = /^Claim \([A-Z]+, ([a-z_]+)\)/m.exec(claim)?.[1] ?? "";
   const quoted = /`([^`]+)`/.exec(claim)?.[1]?.toLowerCase();
-  const agrees = quoted !== undefined && evidence.toLowerCase().includes(quoted);
+  const pattern = CONFIRMABLE[category];
+  if (!pattern)
+    return {
+      agrees: false,
+      reason: `The stand-in verifier can't confirm a ${category || "uncategorized"} claim from the cited lines.`,
+      citations: [],
+    };
+  const agrees = quoted !== undefined && pattern.test(quoted) && evidence.toLowerCase().includes(quoted);
   return {
     agrees,
     reason: agrees
@@ -163,7 +185,28 @@ function verify(body: ChatBody) {
   };
 }
 
+/**
+ * A literal-minded judge: an explanation is faithful when every code quote in it (`like this`)
+ * appears in the evidence. A real judge reads meaning; this one makes the calibration plumbing
+ * testable offline.
+ */
+function judge(body: ChatBody) {
+  const user = body.messages.find((m) => m.role === "user")?.content ?? "";
+  const [explanation = "", evidence = ""] = user.split("\nEvidence:\n");
+  const quotes = [...explanation.matchAll(/`([^`]{3,})`/g)].map((m) => (m[1] as string).toLowerCase());
+  const unsupported = quotes.filter((q) => !evidence.toLowerCase().includes(q)).slice(0, 10);
+  return {
+    faithful: unsupported.length === 0,
+    unsupported,
+    reason:
+      unsupported.length === 0
+        ? "Every quote appears in the evidence."
+        : "Some quotes aren't in the evidence.",
+  };
+}
+
 export const standinResponder: Responder = (_provider, body) => {
+  if (isJudge(body)) return { content: JSON.stringify(judge(body)) };
   if (isVerifier(body)) return { content: JSON.stringify(verify(body)) };
   if (isAgent(body)) return { content: JSON.stringify(agentStep(body)) };
   return { status: 400, content: "the stand-in only plays the review agent and the verifier" };

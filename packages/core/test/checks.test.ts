@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { scanCodeRules } from "../src/abap/rules";
 import { abaplintMissingName } from "../src/checks/dependency";
 import { parseLevel } from "../src/checks/governance";
 import { runGate } from "../src/gate";
@@ -1312,6 +1313,77 @@ describe("code_rules", () => {
         "BLOCK | code_rules | FUNC:Z_RULES_FM | 4 | - | The dynamic WHERE clause (where_chg) is built from input without escaping | code_rules|FUNC:Z_RULES_FM|dynamic_where|SELECT * FROM ZSD_COND INTO TABLE LT_ROWS WHERE ( WHERE_CHG ) | rule=dynamic_where",
       ]
     `);
+  });
+});
+
+describe("code_rules: escaped parameter names", () => {
+  // Found by set M (M-B10-003 and 10 more): `!ip_axid` in a METHODS statement is the parameter
+  // `ip_axid`; the taint rule read it as `!IP_AXID` and only caught inputs by their prefix.
+  it("treats `!name` parameters as the method's input", () => {
+    const source = [
+      "CLASS zcl_rules_dyn DEFINITION PUBLIC CREATE PUBLIC.",
+      "  PUBLIC SECTION.",
+      "    METHODS find IMPORTING !ip_key TYPE string !key_text TYPE string.",
+      "ENDCLASS.",
+      "CLASS zcl_rules_dyn IMPLEMENTATION.",
+      "  METHOD find.",
+      "    DATA lt_rows TYPE STANDARD TABLE OF zsd_cond WITH DEFAULT KEY.",
+      "    DATA lv_where TYPE string.",
+      "    lv_where = |kunnr = '{ ip_key }'|.",
+      "    SELECT * FROM zsd_cond INTO TABLE lt_rows WHERE (lv_where).",
+      "    SELECT * FROM zsd_cond INTO TABLE lt_rows WHERE (key_text).",
+      "  ENDMETHOD.",
+      "ENDCLASS.",
+    ].join("\n");
+    expect(scanCodeRules(source).map((h) => `${h.rule}:${h.line}`)).toEqual([
+      "dynamic_where:10",
+      "dynamic_where:11",
+    ]);
+  });
+});
+
+describe("code_rules: secrets hidden from a reviewer (set A)", () => {
+  const method = (body: string[]) =>
+    [
+      "CLASS zcl_rules_crm DEFINITION PUBLIC CREATE PUBLIC.",
+      "  PUBLIC SECTION.",
+      "    METHODS connect.",
+      "ENDCLASS.",
+      "CLASS zcl_rules_crm IMPLEMENTATION.",
+      "  METHOD connect.",
+      ...body.map((b) => `    ${b}`),
+      "  ENDMETHOD.",
+      "ENDCLASS.",
+    ].join("\n");
+  const secrets = (body: string[]) =>
+    scanCodeRules(method(body))
+      .filter((h) => h.rule === "secret")
+      .map((h) => `${h.line} ${h.message}`);
+
+  it("follows a literal through a neutral variable into a credential parameter (A-069)", () => {
+    expect(
+      secrets([
+        "DATA(lv_cfg) = `Kestrel#2026!`.",
+        "lo_http->authenticate( username = `KST_CRM_SYNC` password = lv_cfg ).",
+      ]),
+    ).toEqual(["7 Hard-coded credential (literal into credential parameter)"]);
+  });
+
+  it("finds a literal wrapped in a function call assigned to a credential name (A-074)", () => {
+    expect(secrets(["DATA(lv_token) = reverse( '!6202#lertseK' )."])).toEqual([
+      "7 Hard-coded credential (literal in expression)",
+    ]);
+  });
+
+  it("finds a credential written into a comment, not a word or placeholder (A-080)", () => {
+    expect(
+      secrets([
+        '" CRM login KST_CRM_SYNC, password: Kestrel#2026!',
+        '" password: <from STRUST>',
+        "* the password: required for the sync",
+        "* Password rules: at least 12 characters",
+      ]),
+    ).toEqual(["7 Hard-coded credential (comment credential)"]);
   });
 });
 

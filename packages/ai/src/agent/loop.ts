@@ -32,6 +32,8 @@ export type AgentEvent =
       tool: string;
       input: unknown;
       ok: boolean;
+      /** False for a malformed call (unknown tool, input that doesn't parse); a tool's "not found" is valid. */
+      valid: boolean;
       summary: string;
       ms: number;
     }
@@ -157,7 +159,20 @@ async function runTool(
   emit: (e: AgentEvent) => void,
 ): Promise<string> {
   const def = tools.find((t) => t.name === call.tool);
-  if (!def) return `There is no tool "${call.tool}". The tools are: ${tools.map((t) => t.name).join(", ")}.`;
+  if (!def) {
+    emit({
+      type: "tool",
+      step,
+      id: "",
+      tool: call.tool,
+      input: call.input ?? {},
+      ok: false,
+      valid: false,
+      summary: "unknown tool",
+      ms: 0,
+    });
+    return `There is no tool "${call.tool}". The tools are: ${tools.map((t) => t.name).join(", ")}.`;
+  }
   const signature = `${def.name} ${JSON.stringify(call.input ?? {})}`;
   const earlier = seen.get(signature);
   if (earlier) return `You already called ${def.name} with this input: its result is tool:${earlier} above.`;
@@ -184,6 +199,16 @@ async function runTool(
   const ms = Math.round(performance.now() - started);
   env.evidence.record({ id, tool: def.name, input: call.input ?? {}, ok, ms, summary, text });
   if (ok) seen.set(signature, id);
-  emit({ type: "tool", step, id, tool: def.name, input: call.input ?? {}, ok, summary, ms });
+  emit({
+    type: "tool",
+    step,
+    id,
+    tool: def.name,
+    input: call.input ?? {},
+    ok,
+    valid: parsed.success,
+    summary,
+    ms,
+  });
   return ok ? `Result tool:${id}\n${text}` : `tool:${id} failed: ${text}`;
 }

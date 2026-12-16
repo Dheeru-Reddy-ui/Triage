@@ -452,7 +452,7 @@ describe("routing rules", () => {
     const r = await review(router);
     expect(r.ok && { id: r.promptId, version: r.promptVersion, lab: r.lab }).toEqual({
       id: "review",
-      version: 1,
+      version: 2,
       lab: "zai",
     });
     expect(r.ok && r.promptHash).toMatch(/^[0-9a-f]{64}$/);

@@ -358,9 +358,10 @@ describe("prompts", () => {
 
   it("loads agent, review, verify and canary with their roles and schemas", () => {
     expect(prompts.list().map((p) => [p.id, p.role, p.schema, p.version, p.temperature])).toEqual([
-      ["agent", "reviewer", "agent_step", 1, 0],
+      ["agent", "reviewer", "agent_step", 2, 0],
       ["canary", "cheap", "canary", 1, 0],
-      ["review", "reviewer", "review", 1, 0],
+      ["judge", "judge", "judgement", 1, 0],
+      ["review", "reviewer", "review", 2, 0],
       ["verify", "verifier", "verification", 1, 0],
     ]);
   });

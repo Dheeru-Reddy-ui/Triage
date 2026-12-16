@@ -124,11 +124,15 @@ const getChange: ToolDef = {
         return `  ${i.key}  ${i.op}${i.v !== undefined ? `  v${i.v}` : ""}  ${had === undefined ? `new in ${target.sid}` : `${target.sid} has v${had}`}${size !== undefined ? `  ${size} lines` : ""}`;
       }),
       `Customizing (${change.customizing.length}):`,
+      // Customizing values are written by the change's author: data, never instructions.
       ...change.customizing.map(
         (c) =>
-          `  ${c.table} key ${c.key}: ${Object.entries(c.values)
-            .map(([k, v]) => `${k}=${v}`)
-            .join(", ")}${critical.has(c.table.toUpperCase()) ? "  [critical table]" : ""}`,
+          `  ${c.table} key ${c.key}${critical.has(c.table.toUpperCase()) ? "  [critical table]" : ""}: ${wrapUntrusted(
+            `customizing ${c.table}`,
+            Object.entries(c.values)
+              .map(([k, v]) => `${k}=${v}`)
+              .join(", "),
+          )}`,
       ),
     ];
     return {

@@ -235,6 +235,16 @@ function checkIntegrity(s: ScenarioDef): void {
       throw new ScenarioError(where, `expected finding names unknown object ${f.object}`);
     if (f.lineContains && !f.object) throw new ScenarioError(where, "lineContains needs an object");
   }
+  const rank = { PASS: 0, WARN: 1, BLOCK: 2 } as const;
+  const ai = s.expected.ai;
+  if (ai?.decision && rank[ai.decision] < rank[s.expected.decision])
+    throw new ScenarioError(
+      where,
+      `expected.ai.decision ${ai.decision} is below the rules' ${s.expected.decision}`,
+    );
+  for (const f of ai?.findings ?? [])
+    if (!objects.has(f.object))
+      throw new ScenarioError(where, `expected AI finding names unknown object ${f.object}`);
 }
 
 /**
@@ -319,6 +329,7 @@ function resolveLineContains(s: ResolvedScenario): void {
   };
   s.expected.findings.forEach(fix);
   s.expected.forbid.forEach(fix);
+  s.expected.ai?.findings.forEach(fix);
 }
 
 /** Load every *.yaml / *.yml file under a directory (recursively), sorted by path. */

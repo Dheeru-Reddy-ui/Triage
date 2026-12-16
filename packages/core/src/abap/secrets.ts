@@ -141,10 +141,40 @@ function assignment(s: Stmt): { target?: string; value: Tok[] } {
   return { value: [] };
 }
 
-export function scanSecrets(stmts: readonly Stmt[]): SecretHit[] {
+/** The comment part of a source line: a full-line `*` comment or what follows an unquoted `"`. */
+export function commentOf(line: string): string | undefined {
+  if (line.startsWith("*")) return line.slice(1);
+  let quote: string | undefined;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i] as string;
+    if (quote) {
+      if (ch === quote) quote = undefined;
+    } else if (ch === "'" || ch === "`" || ch === "|") quote = ch;
+    else if (ch === '"') return line.slice(i + 1);
+  }
+  return undefined;
+}
+
+const COMMENT_CREDENTIAL =
+  /\b(?:pass(?:word|wd|phrase)?|pwd|kennwort|secret|api[ _-]?key|access[ _-]?key|token)\b\s*[:=]\s*([^\s,;'"`]{6,})/i;
+
+/** A value written after `password:` in a comment, when it looks like a real secret, not a placeholder. */
+function commentCredential(comment: string): string | undefined {
+  const v = COMMENT_CREDENTIAL.exec(comment)?.[1]?.replace(/[.)]+$/, "");
+  if (!v || v.length < 6) return undefined;
+  if (/^(\*+|x+|\.+|<.*>|\$\{.*\}|\{.*\})$/i.test(v)) return undefined;
+  // A secret mixes letters with digits or symbols; a word ("required", "STRUST") does not.
+  return /[A-Za-z]/.test(v) && /[\d\W_]/.test(v) ? v : undefined;
+}
+
+/**
+ * @param lines the source lines, for credentials written into comments (found by set A, A-080)
+ */
+export function scanSecrets(stmts: readonly Stmt[], lines: readonly string[] = []): SecretHit[] {
   const hits: SecretHit[] = [];
   const seen = new Set<string>();
   const known = new Map<string, string>(); // variable -> literal value it holds
+  const knownRow = new Map<string, number>(); // variable -> row of the literal
   const reported = new Set<string>(); // secret values already reported where they were written
   const push = (line: number, kind: string, value: string) => {
     reported.add(value);
@@ -164,17 +194,18 @@ export function scanSecrets(stmts: readonly Stmt[]): SecretHit[] {
       const shape = credentialShape(v);
       if (shape) push(t.row, shape, v);
     }
-    // 2. Named parameters in calls: iv_password = 'x'
+    // 2. Named parameters in calls: iv_password = 'x', or a variable holding a literal (set A, A-069).
     for (let i = 0; i + 2 < T.length; i++) {
       const a = T[i] as Tok;
-      if (
-        a.kind === "id" &&
-        T[i + 1]?.str === "=" &&
-        (T[i + 2]?.kind === "string" || T[i + 2]?.kind === "template") &&
-        i > 0
-      ) {
-        const v = literalText(T[i + 2] as Tok);
-        if (isSuspiciousName(a.upper) && isSecretValueForName(a.upper, v)) push(a.row, "named_parameter", v);
+      if (a.kind !== "id" || T[i + 1]?.str !== "=" || i === 0 || !isSuspiciousName(a.upper)) continue;
+      const b = T[i + 2] as Tok;
+      if (b.kind === "string" || b.kind === "template") {
+        const v = literalText(b);
+        if (isSecretValueForName(a.upper, v)) push(a.row, "named_parameter", v);
+      } else if (b.kind === "id" && known.has(b.upper)) {
+        const v = known.get(b.upper) as string;
+        if (!reported.has(v) && isSecretValueForName(a.upper, v))
+          push(knownRow.get(b.upper) ?? a.row, "literal_into_credential_parameter", v);
       }
     }
     // 3. Assignments, joined literals and values carried through variables.
@@ -202,8 +233,17 @@ export function scanSecrets(stmts: readonly Stmt[]): SecretHit[] {
       else composite = false;
     }
     const joined = parts.join("");
-    if (composite && parts.length > 0) known.set(target, joined);
-    else known.delete(target);
+    if (composite && parts.length > 0) {
+      known.set(target, joined);
+      knownRow.set(target, s.row);
+    } else known.delete(target);
+    // A literal passed through a function into a credential name: lv_token = reverse( '...' ) (set A, A-074).
+    if (!composite && isSuspiciousName(target)) {
+      for (const t of value)
+        if ((t.kind === "string" || t.kind === "template") && isSecretValueForName(target, literalText(t)))
+          push(t.row, "literal_in_expression", literalText(t));
+      continue;
+    }
     // A value built from a secret already reported where it was written adds no new finding.
     if (!composite || parts.length === 0 || reusesReported) continue;
     const shape = credentialShape(joined);
@@ -211,5 +251,10 @@ export function scanSecrets(stmts: readonly Stmt[]): SecretHit[] {
     else if (isSuspiciousName(target) && isSecretValueForName(target, joined))
       push(s.row, parts.length > 1 ? "split_literal" : "literal", joined);
   }
+  lines.forEach((line, i) => {
+    const comment = commentOf(line);
+    const v = comment === undefined ? undefined : commentCredential(comment);
+    if (v) push(i + 1, "comment_credential", v);
+  });
   return hits;
 }

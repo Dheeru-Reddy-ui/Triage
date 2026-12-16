@@ -71,6 +71,8 @@ export interface Stmt {
   text: string;
   /** For ABAP SQL statements: tables and the columns they name. */
   sql?: SqlInfo | undefined;
+  /** One element of a colon chain (`METHODS: a, b.`); the chain prefix is in `tokens`, the colon isn't. */
+  chained?: true;
 }
 
 export interface ParsedSource {
@@ -210,6 +212,7 @@ function toStmt(node: StatementNode): Stmt {
     code,
     text: node.concatTokens(),
     sql: SQL_KINDS.has(kind) ? sqlInfo(node) : undefined,
+    ...(colon ? { chained: true as const } : {}),
   };
 }
 

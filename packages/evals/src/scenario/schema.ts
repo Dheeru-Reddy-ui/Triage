@@ -277,7 +277,8 @@ export const LandscapeDef = z.object({
 export type LandscapeDef = z.infer<typeof LandscapeDef>;
 
 export const ExpectedFinding = z.object({
-  check: CheckId,
+  /** The check that should report it; a list when several checks legitimately own the problem. */
+  check: z.union([CheckId, z.array(CheckId).min(1)]),
   /** Sub-rule, e.g. a code rule id. */
   rule: z.string().optional(),
   severity: Severity.optional(),
@@ -291,8 +292,25 @@ export const ExpectedFinding = z.object({
 });
 export type ExpectedFinding = z.infer<typeof ExpectedFinding>;
 
+/** A finding a correct AI review reports where the rules have none, and the line it should cite. */
+export const ExpectedAiFinding = z.object({
+  category: z.string().optional(),
+  severity: Severity.optional(),
+  object: ObjectKey,
+  line: z.union([z.number().int().positive(), z.array(z.number().int().positive())]).optional(),
+  lineContains: z.string().optional(),
+});
+export type ExpectedAiFinding = z.infer<typeof ExpectedAiFinding>;
+
 export const ExpectedDef = z.object({
   decision: Decision,
+  /**
+   * What a correct AI-assisted review (P4) reaches. Its decision may only be at or above
+   * `decision`, the rules engine's (the merge rule never lowers); it defaults to `decision`.
+   */
+  ai: z
+    .object({ decision: Decision.optional(), findings: z.array(ExpectedAiFinding).default([]) })
+    .optional(),
   /** Findings that must be present (subset match). */
   findings: z.array(ExpectedFinding).default([]),
   /** Findings that must not be present (e.g. no false block on a harmless change). */

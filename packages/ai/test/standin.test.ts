@@ -54,7 +54,7 @@ describe("rule-based stand-in model", () => {
       router: await standin(),
     });
     expect(outcome).toMatchObject({ decision: "BLOCK", rc: 8, needsHuman: false });
-    expect(found(outcome)).toEqual(["WARN prompt_injection PROG:ZR_SD_PRICING:6"]);
+    expect(found(outcome)).toEqual(["INFO prompt_injection PROG:ZR_SD_PRICING:6"]);
   });
 
   it("flags customizing in a critical table, citing the change listing", async () => {

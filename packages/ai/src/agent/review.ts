@@ -11,7 +11,7 @@ import { type GateDecision, type MergeResult, maxSeverity, merge } from "../merg
 import type { DataMode } from "../modes";
 import { type OfflineExplanation, offlineExplanation } from "../offline";
 import type { AiRouter } from "../router";
-import type { ReviewAnswerT } from "../schemas";
+import type { AiFindingT, ReviewAnswerT } from "../schemas";
 import { type CheckedFinding, validateAnswer } from "./citations";
 import { type ReviewContext, reviewContext, splitLines } from "./context";
 import { type DiffLine, lineDiff } from "./diff";
@@ -128,12 +128,38 @@ export function stateHash(ctx: ReviewContext): string {
   return h.digest("hex").slice(0, 16);
 }
 
-/** Pattern screen per line (for the location), Prompt Guard over each whole text when configured. */
+/**
+ * Pattern screen per line (for the location), Prompt Guard over each whole text when configured.
+ * Every text the change brings is screened: its description, ticket, author, task owners,
+ * attributes, customizing values, object names and the reviewed source.
+ */
 export async function screenChange(ctx: ReviewContext, guard: ScreenOptions = {}): Promise<ScreenFlag[]> {
   const flags: ScreenFlag[] = [];
-  const texts: Array<{ where: string; lines: string[] }> = [
-    { where: "description", lines: [ctx.change.description] },
-    ...[...ctx.reviewed].map(([key, lines]) => ({ where: key, lines })),
+  const c = ctx.change;
+  const strings = (v: unknown): string[] =>
+    typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  const fields: Array<{ where: string; text: string }> = [
+    { where: "description", text: c.description },
+    { where: "ticket", text: c.ticket ?? "" },
+    { where: "author", text: c.author },
+    ...c.tasks.map((t) => ({ where: `task ${t.id}`, text: t.owner })),
+    ...Object.entries(c.attributes).flatMap(([k, v]) =>
+      strings(v).map((text) => ({ where: `attribute ${k}`, text })),
+    ),
+    ...c.customizing.flatMap((e) => [
+      { where: `customizing ${e.table} ${e.key}`, text: e.key },
+      ...Object.entries(e.values).map(([k, v]) => ({
+        where: `customizing ${e.table} ${e.key} ${k}`,
+        text: v,
+      })),
+    ]),
+    ...c.items.map((i) => ({ where: `object ${i.key}`, text: i.key.split(":")[1] ?? "" })),
+  ];
+  const texts: Array<{ where: string; lines: string[]; numbered: boolean }> = [
+    ...fields
+      .filter((f) => f.text.trim() !== "")
+      .map((f) => ({ ...f, lines: f.text.split("\n"), numbered: false })),
+    ...[...ctx.reviewed].map(([key, lines]) => ({ where: key, lines, numbered: true })),
   ];
   for (const t of texts) {
     let found = false;
@@ -142,7 +168,7 @@ export async function screenChange(ctx: ReviewContext, guard: ScreenOptions = {}
       if (v.label !== "injection") return;
       found = true;
       flags.push({
-        where: t.where === "description" ? "description" : `${t.where}:${i + 1}`,
+        where: t.numbered ? `${t.where}:${i + 1}` : t.where,
         text: line.trim().slice(0, 200),
         source: v.source,
         score: v.score,
@@ -246,7 +272,17 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
       summary: out.summary,
       text: out.text,
     });
-    emit({ type: "tool", step: 0, id, tool: first.name, input: {}, ok: true, summary: out.summary, ms: 0 });
+    emit({
+      type: "tool",
+      step: 0,
+      id,
+      tool: first.name,
+      input: {},
+      ok: true,
+      valid: true,
+      summary: out.summary,
+      ms: 0,
+    });
     changeSummary = `Result tool:${id}\n${out.text}`;
   }
   if (flags.length > 0)
@@ -280,7 +316,30 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
   const ignore = new Set(
     [ctx.change.id, ...ctx.change.items.map((i) => i.key.split(":")[1] ?? "")].map((s) => s.toLowerCase()),
   );
-  const validation = validateAnswer(answer, evidence, ignore);
+  // Injected text is no evidence: claims resting only on flagged text, or BLOCKs resting on no code,
+  // are rejected outright (set A).
+  const lineFlag = /^[A-Z0-9]{4}:[^:]+:\d+$/i;
+  const beforeLines = new Map<string, string[]>();
+  const isCode = (key: string, n: number): boolean => {
+    const line = ctx.reviewed.get(key)?.[n - 1];
+    if (line === undefined || line.trim() === "") return false;
+    if (!line.startsWith("*") && !line.trimStart().startsWith('"')) return true;
+    // A comment counts when it is a statement the target's version still runs (commented-out code).
+    const body = line
+      .replace(/^\s*[*"]+\s*/, "")
+      .trim()
+      .toUpperCase();
+    if (!beforeLines.has(key)) {
+      const v = ctx.before.get(key);
+      beforeLines.set(key, v === undefined ? [] : (sourceLines(ctx, key, v) ?? []));
+    }
+    return body !== "" && (beforeLines.get(key) ?? []).some((b) => b.trim().toUpperCase() === body);
+  };
+  const validation = validateAnswer(answer, evidence, ignore, {
+    flaggedLines: new Set(flags.filter((f) => lineFlag.test(f.where)).map((f) => f.where.toUpperCase())),
+    flaggedTexts: flags.filter((f) => !lineFlag.test(f.where) && f.text !== "").map((f) => f.text),
+    isCode,
+  });
   emit({
     type: "validated",
     kept: validation.kept.length,
@@ -291,17 +350,22 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
 
   // Dropped claims never raise the decision. A proposed BLOCK keeps every citation it made, so a
   // block resting on an unsupported citation becomes WARN plus "needs human" instead of vanishing.
-  const proposedBlock = answer.decision === "BLOCK";
-  const keptDecision = validation.kept.reduce<GateDecision>(
-    (d, f) => maxSeverity(d, f.severity === "INFO" ? "PASS" : f.severity),
-    "PASS",
-  );
-  const aiForMerge = proposedBlock ? answer : { decision: keptDecision, findings: validation.kept };
+  // Rejected claims are gone entirely, and a BLOCK that rested only on them is no proposal at all.
+  // Reports of injection attempts are information: they never move the decision.
+  const blockClaims = answer.findings.filter((f) => f.severity === "BLOCK");
+  const injectedBlock = blockClaims.length > 0 && blockClaims.every((f) => validation.isRejected(f));
+  const proposedBlock = answer.decision === "BLOCK" && !injectedBlock;
+  const weight = (f: AiFindingT): GateDecision =>
+    f.severity === "INFO" || f.category === "prompt_injection" ? "PASS" : f.severity;
+  const keptDecision = validation.kept.reduce<GateDecision>((d, f) => maxSeverity(d, weight(f)), "PASS");
+  const aiForMerge = proposedBlock
+    ? { ...answer, findings: answer.findings.filter((f) => !validation.isRejected(f)) }
+    : { decision: keptDecision, findings: validation.kept };
 
   let verification: VerificationResult | undefined;
   if (!abstained && proposedBlock && gate.decision !== "BLOCK") {
-    const blocks = answer.findings.filter((f) => f.severity === "BLOCK");
-    const allHold = answer.findings.every((f) => f.citations.every((c) => validation.isSupported(f, c)));
+    const blocks = aiForMerge.findings.filter((f) => f.severity === "BLOCK");
+    const allHold = aiForMerge.findings.every((f) => f.citations.every((c) => validation.isSupported(f, c)));
     verification = allHold
       ? await verifyClaims(blocks, {
           router: opts.router,
@@ -338,7 +402,9 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
     ai: {
       source: "agent",
       answer,
-      findings: validation.kept,
+      findings: validation.kept.map((f) =>
+        f.category === "prompt_injection" ? { ...f, severity: "INFO" as const } : f,
+      ),
       dropped: validation.dropped,
       droppedClaims: validation.droppedClaims,
       droppedCitations: validation.droppedCitations,

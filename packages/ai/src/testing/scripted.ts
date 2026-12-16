@@ -11,6 +11,8 @@ export const isAgent = (body: ChatBody) =>
   body.messages.some((m) => m.role === "system" && m.content.includes("You work in steps"));
 export const isVerifier = (body: ChatBody) =>
   body.messages.some((m) => m.role === "system" && m.content.startsWith("You check one claim"));
+export const isJudge = (body: ChatBody) =>
+  body.messages.some((m) => m.role === "system" && m.content.startsWith("You grade whether"));
 
 /** The agent's step number: assistant turns so far, plus one. */
 export function stepOf(body: ChatBody): number {

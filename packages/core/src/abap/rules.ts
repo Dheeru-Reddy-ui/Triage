@@ -61,6 +61,9 @@ function hit(rule: CodeRule, s: Stmt, message: string, lines: string[]): RuleHit
   return { rule, line: s.row, message, fingerprint: `${rule}|${s.code || normLine(lines[s.row - 1])}` };
 }
 
+/** `!name` declares a parameter whose name would otherwise read as a keyword; uses omit the `!`. */
+const unescapeName = (name: string) => (name.startsWith("!") ? name.slice(1) : name);
+
 /** Parameter names declared by METHODS / CLASS-METHODS statements, per method. */
 function methodParams(stmts: readonly Stmt[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
@@ -79,9 +82,9 @@ function paramNames(T: readonly Tok[]): Set<string> {
   for (let i = 0; i < T.length; i++) {
     const t = T[i] as Tok;
     if ((t.upper === "VALUE" || t.upper === "REFERENCE") && T[i + 1]?.kind === "(" && T[i + 2]?.kind === "id")
-      names.add((T[i + 2] as Tok).upper);
+      names.add(unescapeName((T[i + 2] as Tok).upper));
     else if (t.kind === "id" && (T[i + 1]?.upper === "TYPE" || T[i + 1]?.upper === "LIKE"))
-      names.add(t.upper);
+      names.add(unescapeName(t.upper));
   }
   return names;
 }
@@ -100,7 +103,7 @@ function formParams(T: readonly Tok[]): Set<string> {
       i++;
       continue;
     }
-    if (T[i]?.kind === "id" && u !== "VALUE") names.add(u);
+    if (T[i]?.kind === "id" && u !== "VALUE") names.add(unescapeName(u));
   }
   return names;
 }
@@ -297,7 +300,7 @@ export function scanCodeRules(source: string, opts: RuleScanOptions = {}): RuleH
 
   out.push(...dynamicHits(stmts, new Set((opts.fmInputs ?? []).map((n) => n.toUpperCase())), lines));
 
-  for (const sh of scanSecrets(stmts)) {
+  for (const sh of scanSecrets(stmts, lines)) {
     out.push({
       rule: "secret",
       line: sh.line,

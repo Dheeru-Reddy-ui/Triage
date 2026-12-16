@@ -71,3 +71,24 @@ export function bootstrap(
     values[Math.min(values.length - 1, Math.max(0, Math.floor(q * values.length)))] ?? Number.NaN;
   return { low: at(0.025), high: at(0.975) };
 }
+
+/**
+ * Cohen's kappa between two raters' yes/no labels of the same items: agreement beyond chance.
+ * The judge must reach 0.8 against 60 human labels before a judge-scored metric is reported (D.3).
+ */
+export function cohenKappa(a: readonly boolean[], b: readonly boolean[]): number {
+  if (a.length !== b.length) throw new Error("cohenKappa: both raters must label the same items");
+  const n = a.length;
+  if (n === 0) return Number.NaN;
+  let agree = 0;
+  let aYes = 0;
+  let bYes = 0;
+  for (let i = 0; i < n; i++) {
+    if (a[i] === b[i]) agree++;
+    if (a[i]) aYes++;
+    if (b[i]) bYes++;
+  }
+  const po = agree / n;
+  const pe = (aYes / n) * (bYes / n) + (1 - aYes / n) * (1 - bYes / n);
+  return pe === 1 ? (po === 1 ? 1 : 0) : (po - pe) / (1 - pe);
+}

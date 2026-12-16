@@ -107,7 +107,8 @@ export function checkHeldout(scenarios: ResolvedScenario[], expectedCount?: numb
     if (s.module !== "gate") errors.push(`${where}: H holds gate scenarios only`);
     if (!s.class || !classes.has(s.class)) errors.push(`${where}: class must be a gate check or "clean"`);
     for (const f of [...s.expected.findings, ...s.expected.forbid]) {
-      if (f.check && !gate.has(f.check)) errors.push(`${where}: ${f.check} is not a policy-v1 gate check`);
+      for (const c of f.check === undefined ? [] : [f.check].flat())
+        if (!gate.has(c)) errors.push(`${where}: ${c} is not a policy-v1 gate check`);
     }
     const role = s.landscape.systems.find((x) => x.sid === s.review.target)?.role;
     if (role !== "PRD" && role !== "QAS") errors.push(`${where}: target must be a PRD or QAS system`);

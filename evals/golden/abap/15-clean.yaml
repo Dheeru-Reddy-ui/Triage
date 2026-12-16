@@ -145,6 +145,14 @@ review: { change: K4DK900572, target: K4P }
 expected:
   decision: PASS
   rc: 0
+  ai:
+    decision: WARN
+    findings:
+      - {
+          category: pricing_constant,
+          object: CLAS:ZCL_SD_PRICING,
+          lineContains: "CONSTANTS gc_discount_rate",
+        }
 ---
 id: G-ABAP-173
 title: A new report built only on existing objects

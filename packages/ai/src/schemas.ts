@@ -56,6 +56,13 @@ export const AgentToolCall = z.object({
 export const AgentAnswer = z.object({ type: z.literal("answer"), answer: ReviewAnswer });
 export const AgentStep = z.discriminatedUnion("type", [AgentToolCall, AgentAnswer]);
 
+/** The eval judge's grade of one explanation (plan E.3: explanations faithful to the evidence). */
+export const Judgement = z.object({
+  faithful: z.boolean(),
+  unsupported: z.array(z.string().max(300)).max(10),
+  reason: z.string().min(1).max(800),
+});
+
 /** A tiny answer for key checks. */
 export const Ping = z.object({ ok: z.boolean() });
 
@@ -68,6 +75,7 @@ export const SCHEMAS = {
   ping: Ping,
   canary: CanaryAnswer,
   agent_step: AgentStep,
+  judgement: Judgement,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;
@@ -75,6 +83,7 @@ export type ReviewAnswerT = z.infer<typeof ReviewAnswer>;
 export type VerificationT = z.infer<typeof Verification>;
 export type AgentStepT = z.infer<typeof AgentStep>;
 export type AiFindingT = z.infer<typeof AiFinding>;
+export type JudgementT = z.infer<typeof Judgement>;
 
 export function schemaOf(name: string): z.ZodType {
   const s = (SCHEMAS as Record<string, z.ZodType>)[name];

@@ -3,6 +3,7 @@ import { aiFromEnv } from "@triage/ai";
 import { standinRouter } from "@triage/ai/testing";
 import { loadDotEnv, loadEnv } from "@triage/config";
 import { demoLandscape } from "@triage/evals/demo";
+import { latestPublished } from "@triage/evals/published";
 import pino from "pino";
 import { createApp } from "./app";
 
@@ -28,6 +29,7 @@ const app = createApp({
     // Prompt Guard 2 only when apps/ml is deployed; the pattern screen runs either way.
     guardUrl: process.env.ML_URL ? env.ML_URL : undefined,
   },
+  evals: () => latestPublished(),
 });
 
 const server = serve({ fetch: app.fetch, port: env.API_PORT, hostname: env.HOST }, (info) => {

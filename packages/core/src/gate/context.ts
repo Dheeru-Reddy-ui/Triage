@@ -1,3 +1,4 @@
+import { preExistingIssues } from "../abap/issues";
 import { MemberResolver, type MemberResolver as MR } from "../abap/members";
 import { normLine } from "../abap/parse";
 import { type AbapRef, extractFacts, type SourceFacts } from "../abap/refs";
@@ -38,6 +39,7 @@ export class GateContext {
   readonly prior: Finding[] = [];
 
   private abapComparison?: { before: AbapIssue[]; after: AbapIssue[] };
+  private abapOld?: Set<AbapIssue>;
   private membersBeforeR?: MR;
   private membersAfterR?: MR;
   private usesAfter?: Map<string, UseSite[]>;
@@ -95,6 +97,12 @@ export class GateContext {
    * errors in both states, so `after` minus `before` is what the change introduces. The target's
    * parsed state is shared between reviews (`workspaceFor`), so a review costs what its change touches.
    */
+  /** abaplint issues of the after state that the target already had (see preExistingIssues). */
+  preExistingAbapIssues(): Set<AbapIssue> {
+    this.abapOld ??= preExistingIssues(this.abapIssues("before"), this.abapIssues("after"));
+    return this.abapOld;
+  }
+
   abapIssues(state: "before" | "after"): AbapIssue[] {
     this.abapComparison ??= workspaceFor(stateFiles(this.idx, this.before), this.abapOptions).compare(
       stateFiles(this.idx, this.after),

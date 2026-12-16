@@ -16,6 +16,10 @@ const Health = z
   })
   .openapi("Health");
 
+const EvalReport = z.record(z.string(), z.unknown()).openapi("EvalReport", {
+  description: "evals/published/latest.json: metrics, leaderboard, failures (plan E.6)",
+});
+
 const Meta = z
   .object({
     name: z.literal("TRiage"),
@@ -29,6 +33,8 @@ export interface AppOptions {
   aiMode?: "auto" | "offline" | "replay" | "record";
   /** Mounts /v1/changes and /v1/reviews (P4). */
   reviews?: ReviewDeps | undefined;
+  /** Mounts /v1/evals/latest (P5): the latest published eval report, read on every request. */
+  evals?: (() => Record<string, unknown> | undefined) | undefined;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -70,6 +76,28 @@ export function createApp(options: AppOptions = {}) {
   );
 
   if (options.reviews) mountReviews(app, options.reviews);
+
+  const evals = options.evals;
+  if (evals)
+    app.openapi(
+      createRoute({
+        method: "get",
+        path: "/v1/evals/latest",
+        tags: ["evals"],
+        summary: "The latest published eval report",
+        responses: {
+          200: { description: "The report", content: { "application/json": { schema: EvalReport } } },
+          404: {
+            description: "Nothing published yet",
+            content: { "application/json": { schema: z.object({ error: z.string() }) } },
+          },
+        },
+      }),
+      (c) => {
+        const report = evals();
+        return report ? c.json(report, 200) : c.json({ error: "no eval report published yet" }, 404);
+      },
+    );
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",

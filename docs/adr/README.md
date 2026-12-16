@@ -20,3 +20,5 @@
 | [016](016-real-code-ingestion.md) | Real code ingestion: git as the content store, commits as transports        |
 | [017](017-ai-router.md)           | One router chooses the model; budgets are reserved before every call        |
 | [018](018-review-agent.md)        | The review agent speaks a JSON protocol and may cite only what it was shown |
+| [019](019-eval-harness.md)        | How the evaluation sets are built and how AI runs are made reproducible     |
+| [020](020-model-bakeoff.md)       | Model bake-off: protocol now, assignment once it runs                       |

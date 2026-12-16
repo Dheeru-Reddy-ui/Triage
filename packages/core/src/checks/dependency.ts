@@ -160,9 +160,9 @@ export function missingDependency(ctx: GateContext): Finding[] {
 
     // References only the type-aware syntax check can see (e.g. calls on a factory's result).
     if (!isCodeKey(key)) continue;
-    const beforeFps = new Set(ctx.abapIssues("before").map((i) => i.fingerprint));
+    const old = ctx.preExistingAbapIssues();
     for (const issue of ctx.abapIssues("after")) {
-      if (issue.key !== key || beforeFps.has(issue.fingerprint)) continue;
+      if (issue.key !== key || old.has(issue)) continue;
       const hit = abaplintMissingName(issue.message);
       if (!hit) continue;
       const { name, member } = hit;

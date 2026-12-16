@@ -1,0 +1,139 @@
+{
+  "set": "R",
+  "method": "PyDriller walk, message-based fix detection, SZZ blame at the parent with whitespace, comments and cosmetic commits ignored; generated sources and tangled fixes skipped; split by time 60/20/20 across repositories",
+  "maturity_days": 180,
+  "bulk_files": 50,
+  "tangled_files": 10,
+  "max_fix_lines": 200,
+  "repos": {
+    "abapgit": {
+      "pinned": "707465298e595ca94314a2130a3e27b45b9362a0",
+      "commits_walked": 5176,
+      "abap_commits": 5176,
+      "fix_commits": 1694,
+      "fix_tasks": 2274,
+      "cosmetic_commits_ignored_by_blame": 593,
+      "lines_blamed": 26133,
+      "unblamable": 0,
+      "blamed_outside_set": 2,
+      "excluded": {
+        "bulk": 38,
+        "bot": 60,
+        "immature": 193
+      },
+      "labeled": 4885,
+      "buggy": 1803,
+      "seconds": 2614.9
+    },
+    "abap2xlsx": {
+      "pinned": "ec592a416f3876d96f9d815f6478cce267297d16",
+      "commits_walked": 347,
+      "abap_commits": 347,
+      "fix_commits": 137,
+      "fix_tasks": 186,
+      "cosmetic_commits_ignored_by_blame": 35,
+      "lines_blamed": 2025,
+      "unblamable": 0,
+      "excluded": {
+        "bulk": 7,
+        "immature": 7
+      },
+      "labeled": 333,
+      "buggy": 72,
+      "seconds": 245.2
+    },
+    "ajson": {
+      "pinned": "6ea44320c87359f81705d1e15f2005f8936f6a87",
+      "commits_walked": 407,
+      "abap_commits": 407,
+      "fix_commits": 51,
+      "fix_tasks": 46,
+      "cosmetic_commits_ignored_by_blame": 64,
+      "lines_blamed": 260,
+      "unblamable": 0,
+      "excluded": {
+        "immature": 8
+      },
+      "labeled": 399,
+      "buggy": 65,
+      "seconds": 135.3
+    },
+    "abap-logger": {
+      "pinned": "1c644a68444a786d8404edd34dd569426d4c8920",
+      "commits_walked": 116,
+      "abap_commits": 116,
+      "fix_commits": 45,
+      "fix_tasks": 42,
+      "cosmetic_commits_ignored_by_blame": 12,
+      "lines_blamed": 627,
+      "unblamable": 0,
+      "excluded": {
+        "immature": 1
+      },
+      "labeled": 115,
+      "buggy": 45,
+      "seconds": 40.7
+    },
+    "abap-openapi": {
+      "pinned": "e63a4c51487313f85ff5f62127d222dcf5de0bd8",
+      "commits_walked": 120,
+      "abap_commits": 115,
+      "fix_commits": 25,
+      "fix_tasks": 38,
+      "cosmetic_commits_ignored_by_blame": 10,
+      "lines_blamed": 305,
+      "unblamable": 0,
+      "excluded": {
+        "bulk": 3,
+        "immature": 12
+      },
+      "labeled": 100,
+      "buggy": 27,
+      "seconds": 54.5
+    }
+  },
+  "commits": 5832,
+  "buggy": 2012,
+  "splits": {
+    "train": {
+      "commits": 3500,
+      "buggy": 1498,
+      "dates": [
+        "2014-06-23",
+        "2021-03-10"
+      ]
+    },
+    "calibration": {
+      "commits": 1166,
+      "buggy": 324,
+      "dates": [
+        "2021-03-10",
+        "2023-04-05"
+      ]
+    },
+    "test": {
+      "commits": 1166,
+      "buggy": 190,
+      "dates": [
+        "2023-04-06",
+        "2026-06-17"
+      ]
+    }
+  },
+  "sanity": {
+    "size_only": {
+      "auc": 0.7291,
+      "ci95": [
+        0.6900100908173562,
+        0.766471256172595
+      ]
+    },
+    "logistic_log_features": {
+      "auc": 0.7457,
+      "ci95": [
+        0.7099510620962889,
+        0.7800801840435987
+      ]
+    }
+  }
+}

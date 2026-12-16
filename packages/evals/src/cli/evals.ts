@@ -1,7 +1,7 @@
-import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type CaseResult, checkThresholds, evaluateCase, gateMetrics, rulesEngine } from "../run/gate-eval";
+import { describeRevision, revision } from "../run/revision";
 import { loadSet, repoRoot } from "../run/sets";
 import type { Proportion } from "../run/stats";
 
@@ -65,15 +65,10 @@ function main(): void {
   const results = chosen.map((s) => evaluateCase(s, rulesEngine));
   const m = gateMetrics(results);
   const thresholds = checkThresholds(set, m);
-  let commit = "unknown";
-  try {
-    commit = execSync("git rev-parse --short HEAD", { cwd: root, stdio: ["ignore", "pipe", "ignore"] })
-      .toString()
-      .trim();
-  } catch {}
+  const rev = revision(root);
 
   console.log(
-    `\nTRiage eval: set ${set}, ${m.cases} cases, engine rules (P1), commit ${commit}, ${((Date.now() - t0) / 1000).toFixed(1)} s`,
+    `\nTRiage eval: set ${set}, ${m.cases} cases, engine rules (P1), commit ${describeRevision(rev)}, ${((Date.now() - t0) / 1000).toFixed(1)} s`,
   );
   console.log(`  blocker recall      ${pct(m.blockerRecall)}`);
   console.log(`  false-block rate    ${pct(m.falseBlockRate)}`);
@@ -128,7 +123,8 @@ function main(): void {
     const record = {
       set,
       engine: "rules",
-      commit,
+      commit: rev.commit,
+      dirty: rev.dirty,
       date: new Date().toISOString(),
       filter: filter ?? null,
       metrics: m,

@@ -1,20 +1,57 @@
 name: eval-nightly
 
-# Nightly evaluation run (plan E.5): the golden, mutation and adversarial sets with the
-# deterministic engine, plus AI runs within the free quota when provider keys are configured.
-# The held-out set is never run here; it opens once, at launch.
+# Scheduled evaluation (plan E.5). The held-out set is never run here; it opens once, at launch.
+#  - nightly: every deterministic set (G, M, A), the AI replays and the offline floor, published;
+#    then a live canary of 5 cases on the hosted models when provider keys are configured.
+#  - weekly: the full live run through NVIDIA at 35 requests a minute, recorded to a cassette.
+#    The run keeps its state (EvalRunWorkflow's core), so a run cut short by the quota resumes.
 on:
   schedule:
     - cron: "17 1 * * *"
+    - cron: "41 2 * * 6"
   workflow_dispatch:
+    inputs:
+      live:
+        description: Run the full live run now
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  evals:
+  deterministic:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.15.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm evals run --set G
+      # Set M mutates real code: fetch the five pinned abapGit repositories first.
+      - run: pnpm ingest
+      - run: pnpm evals:mutation
+      - run: pnpm evals:adversarial
+      - run: pnpm evals:ai --runner offline
+      - run: pnpm evals:ai --runner standin --cassette replay
+      - run: pnpm evals:publish
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: eval-report
+          path: |
+            evals/runs/
+            evals/published/latest.json
+          if-no-files-found: ignore
+
+  canary:
+    if: github.event.schedule != '41 2 * * 6' && !inputs.live
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -28,10 +65,47 @@ jobs:
           node-version: 22.15.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm evals
+      - name: Live canary, 5 cases
+        if: env.NVIDIA_API_KEY != '' || env.GROQ_API_KEY != ''
+        run: pnpm evals:ai --runner hosted --limit 5 --label canary --no-write
+      - name: No provider keys
+        if: env.NVIDIA_API_KEY == '' && env.GROQ_API_KEY == ''
+        run: echo "::notice::No provider keys configured; the live canary was skipped."
+
+  live:
+    if: github.event.schedule == '41 2 * * 6' || inputs.live
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.15.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: week
+        run: echo "id=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: evals/runs/state-weekly.json
+          key: eval-state-${{ steps.week.outputs.id }}-${{ github.run_id }}
+          restore-keys: eval-state-${{ steps.week.outputs.id }}-
+      - name: Full live run through NVIDIA
+        if: env.NVIDIA_API_KEY != ''
+        run: >
+          pnpm evals:ai --runner hosted --pin reviewer=nvidia:z-ai/glm-5.3 --rpm 35
+          --state evals/runs/state-weekly.json --cassette record --label weekly-nvidia
+      - name: No NVIDIA key
+        if: env.NVIDIA_API_KEY == ''
+        run: echo "::notice::NVIDIA_API_KEY is not configured; the live run was skipped."
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: eval-report
-          path: evals/runs/
+          name: live-run
+          path: |
+            evals/runs/
+            evals/cassettes/
           if-no-files-found: ignore

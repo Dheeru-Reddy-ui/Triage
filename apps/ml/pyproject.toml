@@ -16,6 +16,12 @@ guard = [
   "transformers>=4.46",
   "torch>=2.5",
 ]
+# Set R (plan P5): commit history mined with PyDriller, labeled by SZZ. scikit-learn fits the
+# sanity baselines and, in P14, the risk model.
+r = [
+  "pydriller>=2.12",
+  "scikit-learn>=1.5",
+]
 
 [build-system]
 requires = ["setuptools>=75"]

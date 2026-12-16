@@ -30,7 +30,12 @@
     "ingest": "pnpm --filter @triage/ingest run ingest",
     "ai:health": "pnpm --filter @triage/ai run health",
     "ai:litellm": "pnpm --filter @triage/ai run litellm",
-    "evals:real": "pnpm --filter @triage/evals run real"
+    "evals:real": "pnpm --filter @triage/evals run real",
+    "evals:mutation": "pnpm --filter @triage/evals run mutation",
+    "evals:adversarial": "pnpm --filter @triage/evals run adversarial",
+    "evals:ai": "pnpm --filter @triage/evals run ai",
+    "evals:judge": "pnpm --filter @triage/evals run judge",
+    "evals:publish": "pnpm --filter @triage/evals run publish"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

@@ -17,7 +17,7 @@ function lineSet(e: Partial<ExpectedFinding>): number[] | undefined {
 
 /** Same check, same rule when given, same object when given. */
 export function attributes(e: Partial<ExpectedFinding>, p: PredictedFinding): boolean {
-  if (e.check !== undefined && e.check !== p.check) return false;
+  if (e.check !== undefined && ![e.check].flat().some((c) => c === p.check)) return false;
   if (e.rule !== undefined && e.rule !== p.rule) return false;
   if (e.object !== undefined && e.object !== p.object) return false;
   return true;

@@ -1,0 +1,33 @@
+# What TRiage can't do yet (plan E.6): published with every run, worst first.
+- title: No hosted or local model has been scored yet
+  detail: >
+    The leaderboard's model rows come from the stand-in models, which are rule-based and tuned on
+    these cases: they prove the harness, not a model's quality. The bake-off needs provider keys
+    (NVIDIA, Groq, OpenRouter) in a local .env; the local model needs a GPU or the Kaggle notebook.
+- title: Explanation faithfulness is not reported
+  detail: >
+    The judge (DeepSeek V4.1 Flash) must reach Cohen's kappa 0.8 against 60 human labels first.
+    No labels exist yet: they are sampled from the first hosted run.
+- title: Injection results are in-sample
+  detail: >
+    0 of 80 on set A was reached after tuning the defenses on those 80 cases and on the snapshot
+    corpus. The out-of-sample check is the held-out set H at P19 and fresh payloads.
+- title: Errors masked by SAP's own objects can slip through
+  detail: >
+    Without SAP's standard objects (abaplint/deps), a new syntax or dependency error that only
+    shows as a follow-on of an existing error is ignored as pre-existing (M-B01-058).
+- title: Business meaning is the AI's job
+  detail: >
+    The rules engine passes a discount that goes from 5 to 50 percent (G-ABAP-172); only the AI
+    review raises it, and only as a WARN for a human.
+- title: The risk model doesn't exist yet
+  detail: >
+    Set R (commits labeled by SZZ from public abapGit repositories) is built and split by time; the
+    model, its calibration and conformal intervals come in P14. SZZ labels are noisy: fixes are
+    found by commit message.
+- title: The injection screen is pattern-based
+  detail: >
+    Prompt Guard 2 (gated download) is not installed; the screen is regular expressions plus the
+    citation checks, which carry the defense.
+- title: ABAP only
+  detail: CPI iFlows, BTP MTAs, retrofit and incident modules come in later phases.

@@ -1,3 +1,4 @@
+import { preExistingIssues } from "../abap/issues";
 import { isCodeKey, sourceOf } from "../abap/source";
 import { type StructuralIssue, structuralIssues } from "../abap/structure";
 import type { GateContext } from "../gate/context";
@@ -98,17 +99,13 @@ export function syntaxTarget(ctx: GateContext): Finding[] {
     if (!dup) after.push(toIssue(i));
   }
 
-  const beforeCounts = new Map<string, number>();
-  for (const i of before) beforeCounts.set(i.fingerprint, (beforeCounts.get(i.fingerprint) ?? 0) + 1);
-
+  const old = preExistingIssues(before, after);
   const out: Finding[] = [];
   const introduced = new Map<string, SyntaxIssue[]>();
   for (const issue of after) {
     // Function groups are synthesized from their modules; only real catalog objects are reported.
     if (issue.key.startsWith("FUGR:") && !ctx.idx.objects.has(issue.key)) continue;
-    const left = beforeCounts.get(issue.fingerprint) ?? 0;
-    if (left > 0) {
-      beforeCounts.set(issue.fingerprint, left - 1);
+    if (old.has(issue)) {
       if (changed.has(issue.key)) out.push(toFinding(ctx, issue, true, 0));
       continue;
     }

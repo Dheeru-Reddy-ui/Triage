@@ -16,6 +16,8 @@
       "!**/storybook-static",
       "!**/next-env.d.ts",
       "!evals/heldout",
+      "!evals/published",
+      "!evals/cassettes",
       "!data",
       "!apps/ml",
       "!packages/sdk/src/gen",

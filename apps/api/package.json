@@ -16,7 +16,10 @@
   "dependencies": {
     "@hono/node-server": "2.1.12",
     "@hono/zod-openapi": "1.6.4",
+    "@triage/ai": "workspace:*",
     "@triage/config": "workspace:*",
+    "@triage/core": "workspace:*",
+    "@triage/evals": "workspace:*",
     "hono": "5.0.3",
     "pino": "10.4.0",
     "zod": "4.6.7"

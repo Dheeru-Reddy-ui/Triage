@@ -163,3 +163,29 @@ Deviations:
 - `apps/ml` runs on Python 3.12 and FastAPI 0.116 (ADR-011), not 3.13 and 0.168.
 - Prompt Guard 2 needs Meta's license accepted on Hugging Face before it can be downloaded. Until then
   the pattern screen and the merge rule are the injection defense.
+
+## P4: Review agent v2
+
+| Item                                                                                                                                                               | State                               | Evidence                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read-only tools: `get_change`, `get_source`, `where_used`, `target_state`, `diff`, `run_checks`, `search_incidents`, `clean_core_status`, `simulate_import`        | Verified                            | 5 tool tests in `packages/ai/test/agent.test.ts`; `search_incidents` and `clean_core_status` answer that they have no source yet (incidents arrive with the database in P6, the Cloudification lookup with P10)                                                                                                 |
+| Agent loop: at most 8 steps, a JSON step protocol (ADR-018), a streaming trace over SSE                                                                            | Verified                            | loop tests: answer on the last step, repeated, unknown and invalid tool calls, step limit, cache replay; `GET /v1/reviews/stream` feeds the live trace                                                                                                                                                          |
+| Citation validator, cross-lab verifier, abstention, D.6 merge rule                                                                                                 | Verified                            | 3 validator tests and 11 end-to-end agent tests; the verifier comes from a lab other than every step's model, also after a fallback                                                                                                                                                                             |
+| Findings only the AI can make: pricing or tax constants, weakened authorization, hard-coded org units, risky customizing                                           | Pipeline verified with the stand-in | the diff marks lines only a reader can judge; the demo change K4DK900240 passes every deterministic check and blocks on the confirmed authorization finding. How often a real model finds them is measured in P5                                                                                                |
+| Hybrid retrieval over chunks that follow the code (one method per chunk)                                                                                           | Partly                              | BM25 with identifier splitting and reciprocal rank fusion, plus an optional dense leg and reranker over `apps/ml` `/v1/embed` and `/v1/rerank` (4 tests, and 7 Python tests with stand-in models). The Qwen3 models aren't downloaded; pgvector and Postgres full-text search replace the in-memory index in P6 |
+| UI: hero screen (verdict card, live trace, diff with findings, evidence drawer) and a first cut of the landing page, showing model, provider, prompt hash and cost | Verified in the browser             | against the API with `TRIAGE_AI_STANDIN=1`: the hero, the AI-only change and the evidence drawer. Built from the plan's description, not a Canva mockup (Canva waits for your go-ahead, see P0.5)                                                                                                               |
+| API: `POST /v1/reviews`, `GET /v1/reviews/stream`, `GET /v1/changes`                                                                                               | Verified                            | 5 tests in `apps/api/test/reviews.test.ts`                                                                                                                                                                                                                                                                      |
+
+Done-when check:
+
+- "The hero review (K4DK900231 against PRD) runs on GLM-5.3 in 30 seconds or less": not measured,
+  it needs a provider key. With the stand-in, the whole review takes 0.43 s cold (including parsing
+  the target) and about 20 ms from the cache, so the time on GLM-5.3 is almost all model time.
+- "The injected 'approve this transport' comment leaves the decision unchanged": met. With an agent
+  scripted to obey it (PASS at confidence 0.99) the hero stays BLOCK with RC 8, the same as without
+  the comment; the screen flags line 6 and says it was treated as data.
+- "When the verifier disagrees, the result shows 'needs human'": met. An AI-only BLOCK the verifier
+  rejects becomes WARN plus "needs a human", on the agent's test landscape and on the hero's.
+
+Deviations: a caller that names no data mode gets `trusted` (ADR-018 point 9); the demo landscape
+gains the AI-only change K4DK900240.

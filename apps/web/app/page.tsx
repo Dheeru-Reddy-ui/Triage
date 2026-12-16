@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle, Logo, StatusPill } from "@triage/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, Logo, StatusPill } from "@triage/ui";
 import { connection } from "next/server";
 
 type ApiStatus = { ok: true; version: string; aiMode: string } | { ok: false };
@@ -14,6 +14,22 @@ async function apiStatus(): Promise<ApiStatus> {
     return { ok: false };
   }
 }
+
+const flow = [
+  ["Rules decide", "14 deterministic checks against the target system. Their decision is the floor."],
+  ["Screen", "Prompt Guard and a pattern screen flag text that tries to instruct the reviewer."],
+  ["Agent reads", "A free open-weight model investigates with read-only tools, at most 8 steps."],
+  ["Citations re-read", "Every claim cites a line or a tool result; unsupported claims are dropped."],
+  ["Second lab", "A new BLOCK counts only if a model from another lab confirms it."],
+  ["Merge", "The AI can raise severity, never lower it. Unsure means a human looks."],
+];
+
+const numbers = [
+  ["152", "gate cases in the golden set"],
+  ["100%", "decision accuracy (deterministic engine)"],
+  ["83/83", "blockers found"],
+  ["0", "false blocks"],
+];
 
 const principles = [
   {
@@ -47,7 +63,48 @@ export default async function Home() {
           <StatusPill decision="WARN" needsHuman />
           <StatusPill decision="BLOCK" />
         </div>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild>
+            <a href="/app/changes/K4DK900231?target=K4P">Run the live demo</a>
+          </Button>
+          <Button asChild variant="secondary">
+            <a href="/app/changes">Browse changes</a>
+          </Button>
+        </div>
       </header>
+
+      <section aria-labelledby="how" className="flex flex-col gap-4">
+        <h2 id="how" className="text-lg font-semibold tracking-tight">
+          How a review works
+        </h2>
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {flow.map(([title, body], i) => (
+            <li key={title} className="rounded-md border border-border bg-surface p-4">
+              <p className="text-xs font-semibold text-ink-subtle">Step {i + 1}</p>
+              <p className="font-semibold">{title}</p>
+              <p className="text-sm text-ink-muted">{body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby="evals" className="flex flex-col gap-3">
+        <h2 id="evals" className="text-lg font-semibold tracking-tight">
+          Measured, not claimed
+        </h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {numbers.map(([n, label]) => (
+            <div key={label} className="rounded-md border border-border bg-surface p-4">
+              <dt className="text-xs text-ink-subtle">{label}</dt>
+              <dd className="font-mono text-2xl font-semibold">{n}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs text-ink-subtle">
+          The golden set was written alongside the engine. A sealed held-out set is opened once, at the end,
+          for the honest number; the AI reviewer's numbers come with the model bake-off.
+        </p>
+      </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
         {principles.map((p) => (
@@ -69,7 +126,7 @@ export default async function Home() {
             <dt className="text-ink-subtle">API</dt>
             <dd>{api.ok ? `up, version ${api.version}, AI mode ${api.aiMode}` : "not reachable"}</dd>
             <dt className="text-ink-subtle">Build</dt>
-            <dd>walking skeleton (phase P0.5)</dd>
+            <dd>review agent and hero screen (phase P4)</dd>
           </dl>
         </CardContent>
       </Card>

@@ -1,8 +1,9 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { mountReviews, type ReviewDeps } from "./reviews";
 
 /**
- * The public API (/v1, OpenAPI 3.1 generated from zod). P0 ships the walking skeleton: health,
- * service metadata and the OpenAPI document. Later phases mount reviews, plans, releases and the rest.
+ * The public API (/v1, OpenAPI 3.1 generated from zod): health, service metadata, the OpenAPI
+ * document and, from P4, reviews. Later phases mount plans, releases and the rest.
  */
 
 export const API_VERSION = "0.1.0";
@@ -26,6 +27,8 @@ const Meta = z
 
 export interface AppOptions {
   aiMode?: "auto" | "offline" | "replay" | "record";
+  /** Mounts /v1/changes and /v1/reviews (P4). */
+  reviews?: ReviewDeps | undefined;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -65,6 +68,8 @@ export function createApp(options: AppOptions = {}) {
         200,
       ),
   );
+
+  if (options.reviews) mountReviews(app, options.reviews);
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",

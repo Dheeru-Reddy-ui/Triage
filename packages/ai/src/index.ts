@@ -1,3 +1,4 @@
+export * from "./agent";
 export * from "./breaker";
 export * from "./byok";
 export * from "./cache";

@@ -3,6 +3,7 @@ export { normLine, parseAbap, type SqlColumn, type SqlInfo, type Stmt } from "./
 export * from "./abap/refs";
 export * from "./abap/rules";
 export { credentialShape, scanSecrets } from "./abap/secrets";
+export * from "./abap/source";
 export * from "./abap/structure";
 export * from "./abap/workspace";
 export { CHECKS } from "./checks";

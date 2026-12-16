@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/scenario/schema.ts",
-    "./load": "./src/scenario/load.ts"
+    "./load": "./src/scenario/load.ts",
+    "./demo": "./src/demo.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -20,6 +21,7 @@
   },
   "dependencies": {
     "@abaplint/core": "2.120.146",
+    "@triage/ai": "workspace:*",
     "@triage/config": "workspace:*",
     "@triage/core": "workspace:*",
     "@triage/ingest": "workspace:*",

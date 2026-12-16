@@ -35,9 +35,18 @@ importers:
       '@hono/zod-openapi':
         specifier: 1.6.4
         version: 1.6.4(hono@5.0.3)(zod@4.6.7)
+      '@triage/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@triage/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@triage/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@triage/evals':
+        specifier: workspace:*
+        version: link:../../packages/evals
       hono:
         specifier: 5.0.3
         version: 5.0.3
@@ -109,6 +118,9 @@ importers:
 
   packages/ai:
     dependencies:
+      '@triage/core':
+        specifier: workspace:*
+        version: link:../core
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -187,6 +199,9 @@ importers:
       '@abaplint/core':
         specifier: 2.120.146
         version: 2.120.146
+      '@triage/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@triage/config':
         specifier: workspace:*
         version: link:../config

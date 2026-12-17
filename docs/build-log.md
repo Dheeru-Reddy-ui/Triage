@@ -143,6 +143,7 @@ a minute per account, Groq 10 a minute per model), with 113 TypeScript tests in 
 
   With budgets, the models get 18 / 8 / 10 / 10 calls (NVIDIA's two stay inside its shared 40) and
   Ollama takes the rest.
+
 - Cache: 200 hits on a 20 kB input took p50 0.12 ms, p95 0.27 ms and max 2.0 ms. A miss against the
   stand-in's 300 ms model took 319 ms on average. This is the in-process cache; the Valkey path wasn't
   measured because Docker isn't running.
@@ -300,3 +301,78 @@ Deviations:
   changed.
 - `TRIAGE_PROXY_HOPS` (default 1) says how many trusted proxies append to `X-Forwarded-For`.
 - Biome skips drizzle-kit's generated `packages/db/drizzle/meta`.
+
+## P7: Web app v2
+
+| Item                                                                                                                                                | State                                        | Evidence                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Screens on the P0.5 tokens: dashboard, changes, release preview, landscape, evals; the hero, settings and review history brought onto the new shell | Verified in the browser and by Playwright    | each screen loads with live data in the production build; the screens are compared with I.4 in [the design review](design/p7-review.md)                                                                                                                                                                                                                                   |
+| API for the new screens: `/v1/dashboard`, `/v1/changes`, `/v1/changes/{id}`, `/v1/landscape`, `/v1/release-preview`                                 | Verified                                     | 6 tests in `apps/api/test/landscape.test.ts`: systems on their route with what waits for each; one change with its blast radius; a release plan that pulls in the method the report calls and imports cleanly; a blocked change first on the dashboard with its findings in the heatmap; `changes:read` required                                                          |
+| Delivery over the import history: routes, what waits for a system, drift, DORA's delivery metrics                                                   | Verified                                     | 8 tests in `packages/core/test/delivery.test.ts`: routes per line without sandboxes; released changes not yet in the target, oldest first; a change that skipped QA and a production change no transport explains flagged as drift; lead time, change failure rate and deployments per week over a window                                                                 |
+| Live updates: server-sent events, fanned out through Valkey pub/sub                                                                                 | Verified; Valkey with an in-process stand-in | the review trace streams over `/v1/reviews/stream`; `/v1/events/stream` carries a workspace's events and none of another's (API test); the bus delivers through pub/sub to every replica, one channel per workspace, and drops malformed or foreign events (3 tests in `packages/services/test/bus.test.ts`). Locally the API runs the in-memory bus: Valkey needs Docker |
+| Command palette, shortcuts, dark mode, tour                                                                                                         | Verified by Playwright                       | the palette finds K4DK900231 and opens it; `g` shortcuts move between screens and j and k through a list; the theme toggle flips and is remembered; the tour points at each part of the dashboard, Escape ends it, and its last step opens the hero change                                                                                                                |
+| Storybook: every component in every state, light and dark                                                                                           | Verified                                     | 46 stories built; axe passes on every story in both themes (`e2e/storybook.spec.ts`)                                                                                                                                                                                                                                                                                      |
+| Playwright golden path, also keyboard-only                                                                                                          | Verified                                     | `e2e/golden.spec.ts`: landing → demo as Priya → the review streams → a finding → its evidence, once with the mouse and once with the keyboard only (focus returns to the finding when the evidence closes)                                                                                                                                                                |
+| The persona step that replaces v1's QA-approval step                                                                                                | Verified                                     | as Sara, "Run again" disappears and the stored verdict stays; back as Priya it returns (`e2e/app/flows.spec.ts`)                                                                                                                                                                                                                                                          |
+| axe: 0 serious or critical                                                                                                                          | Verified                                     | the landing page, the hero with its evidence, and 9 screens in light and dark (`e2e/app/screens.spec.ts`), WCAG 2.2 AA tags                                                                                                                                                                                                                                               |
+| Visual snapshots, light and dark                                                                                                                    | Verified                                     | 18 baselines: the 8 built screens and the hero with a finding's evidence open (`e2e/app/visual.spec.ts`)                                                                                                                                                                                                                                                                  |
+| Lighthouse at 90 or more on the landing page and the dashboard                                                                                      | Verified                                     | see the table below                                                                                                                                                                                                                                                                                                                                                       |
+| Interaction latency (INP) at most 200 ms                                                                                                            | Verified                                     | `e2e/app/inp.spec.ts`, at 4x CPU: typing a filter, j and k, the palette, the theme, a finding's evidence. Slowest over five runs: the first opening of a finding's evidence, 176 to 192 ms, and the first theme switch, 168 to 184 ms                                                                                                                                     |
+| The whole Playwright suite                                                                                                                          | Verified                                     | 47 tests pass against the production build in about 5 minutes: the golden path twice, the demo setup, axe on every story, axe on 9 screens in two themes, 6 shell flows, 18 snapshots and the latency test                                                                                                                                                                |
+| Repository checks                                                                                                                                   | Verified                                     | Biome clean; typecheck passes in all 10 packages; 699 unit tests pass in 9 packages; `next build` passes. The web app's unit-test command now leaves `e2e/` to Playwright: it had picked up the specs and would have failed CI                                                                                                                                            |
+| Design review                                                                                                                                       | Done                                         | [`docs/design/p7-review.md`](design/p7-review.md)                                                                                                                                                                                                                                                                                                                         |
+
+Lighthouse 13.8 on the production build, three runs per page and form, median by performance
+(`pnpm --filter @triage/web lighthouse`):
+
+| Page      | Form    | Performance (range) | Accessibility | Best practices | LCP    | TBT    | CLS | JavaScript (gzipped) |
+| --------- | ------- | ------------------- | ------------- | -------------- | ------ | ------ | --- | -------------------- |
+| Landing   | mobile  | 92 (90–93)          | 100           | 100            | 653 ms | 358 ms | 0   | 139 KB               |
+| Landing   | desktop | 100                 | 100           | 100            | 218 ms | 14 ms  | 0   | 139 KB               |
+| Dashboard | mobile  | 95 (94–97)          | 100           | 100            | 705 ms | 251 ms | 0   | 198 KB               |
+| Dashboard | desktop | 100                 | 100           | 100            | 226 ms | 21 ms  | 0   | 198 KB               |
+
+The machine's benchmark index was 1,064 to 1,101 during the runs. The one failing audit is the
+dashboard's back/forward cache (an open event stream), which carries no score.
+
+Done-when check:
+
+- "The Playwright golden path passes (landing → demo → role → hero streams → finding → evidence),
+  also keyboard-only": met (`e2e/golden.spec.ts`). The role is picked on the landing page, where each
+  persona card starts the demo as that person.
+- "axe: 0 serious or critical": met on every built screen in both themes, the hero with its evidence
+  open, and every Storybook story.
+- "Lighthouse ≥ 90 on the landing page and the dashboard": met for performance, accessibility and
+  best practices, mobile and desktop, with LCP, layout shift and first-load JavaScript within I.1.
+- "Every mockup difference is fixed or accepted in writing": done against the I.4 descriptions, since
+  the Canva mockups don't exist yet ([design review](design/p7-review.md)).
+
+Deviations:
+
+- Screens read and write through the API rather than `packages/services` and Server Actions (I.5),
+  so the browser, CI tokens and the OpenAPI document share one contract (ADR-022).
+- The landing page renders per request rather than being prerendered: it shows the API's live
+  status and the personas the API serves.
+- No Canva mockups (P0.5 needs your Canva account), so the design review compares with I.4's
+  descriptions. Audit (P9), Approve (P8) and Incident (P14) aren't built yet and have no snapshots.
+- v1's failing step ("switch the persona to Sara before the QA approval") has no v1 here, and
+  approvals arrive in P8. The persona switch itself is tested.
+- Risk shows "not scored" until the risk model (P14), clean core "Not rated" until the advisor (P10),
+  and fix patches, deploy and rollback arrive in P10 and P8.
+- Opening a reviewed change shows its stored review; "Run again" spends a new AI run.
+- Lighthouse and Playwright run locally, not in GitHub Actions: the app needs the ingested landscape
+  (`data/`), which isn't in git. The CI job is an open item.
+- INP is measured with the browser's Event Timing entries at 4x CPU, since Lighthouse has no lab
+  INP. Lighthouse runs three times and keeps the median: single runs on this laptop vary by up to
+  9 points.
+- The dashboard's first load is 198 KB of the 200 KB JavaScript budget.
+- The dashboard can't use the back/forward cache (an open event stream, `no-store`); Lighthouse
+  lists it with no weight.
+- Only the Latin and Latin Extended subsets of Inter and Roboto Mono are served; other scripts use the
+  system fonts after them in the stack.
+- Locally the API publishes events through the in-memory bus; the Valkey bus is tested against a
+  stand-in, since Valkey needs Docker.
+- Changes views are saved in the browser until a views table exists.
+- The fixes for the budgets are in ADR-022: graphs, palette, help and the auth client load on
+  demand; dialogs use `Backdrop` instead of Radix's scroll lock; fonts are preloaded through
+  `next/font`.

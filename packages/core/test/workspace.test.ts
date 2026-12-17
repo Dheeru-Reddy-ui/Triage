@@ -5,11 +5,14 @@ import {
   AbapWorkspace,
   checkFiles,
   codeOnly,
+  compareStates,
   definitionPart,
   errorNamespaceFor,
   stateFiles,
+  statesParsed,
   type WorkspaceFile,
   workspaceFor,
+  workspaceForAsync,
 } from "../src/abap/workspace";
 import { LandscapeIndex } from "../src/model/landscape";
 import { landscape, obj } from "./support/build";
@@ -170,6 +173,20 @@ describe("incremental review", () => {
     expect(introduced(again.before, again.after).length).toBeGreaterThan(0);
   });
 
+  it("parses asynchronously to the same workspace, once per state", async () => {
+    const user = clas("zcl_user", "    METHODS go.", "  METHOD go. zcl_util=>run( 1 ). ENDMETHOD.");
+    const files = [util, user, prog("zasync", "")];
+    const [a, b] = await Promise.all([workspaceForAsync(files, opts), workspaceForAsync(files, opts)]);
+    expect(a).toBe(b);
+    expect(workspaceFor(files, opts)).toBe(a);
+    expect(a.allIssues()).toEqual(new AbapWorkspace(files, opts).allIssues());
+    const change = [clas("zcl_util", "    CLASS-METHODS other.", "  METHOD other. ENDMETHOD."), user];
+    const r = a.compare(change);
+    expect(introduced(r.before, r.after)).toEqual(
+      introduced(checkFiles(files, opts), checkFiles(change, opts)),
+    );
+  });
+
   it("shares one workspace per state and keeps the last three", () => {
     const a = workspaceFor([util], opts);
     expect(workspaceFor([{ ...util }], opts)).toBe(a);
@@ -177,6 +194,47 @@ describe("incremental review", () => {
     workspaceFor([prog("zp2", "")], opts);
     workspaceFor([prog("zp3", "")], opts);
     expect(workspaceFor([util], opts)).not.toBe(a);
+  });
+});
+
+describe("states a few changes from a parsed one", () => {
+  const util = clas("zcl_util", "    CLASS-METHODS run IMPORTING iv TYPE i.", "  METHOD run. ENDMETHOD.");
+  const user = clas("zcl_user", "    CLASS-METHODS go.", "  METHOD go. zcl_util=>run( 1 ). ENDMETHOD.");
+  const caller = prog("zcaller", "zcl_user=>go( ).");
+  const base = [util, user, caller];
+  // A release of two changes: the first adds a method, the second calls it and breaks the old signature.
+  const first = clas(
+    "zcl_util",
+    "    CLASS-METHODS run IMPORTING iv TYPE i.\n    CLASS-METHODS more.",
+    "  METHOD run. ENDMETHOD.\n  METHOD more. ENDMETHOD.",
+  );
+  const second = clas("zcl_util", "    CLASS-METHODS more.", "  METHOD more. ENDMETHOD.");
+  const prev = [first, user, caller];
+  const next = [second, user, caller, prog("znew", "zcl_util=>more( ).")];
+
+  it("checks a later import against the parsed state exactly as a full check would", () => {
+    const ws = new AbapWorkspace(base, opts);
+    const r = ws.compareBetween(prev, next);
+    const full = introduced(checkFiles(prev, opts), checkFiles(next, opts));
+    expect(full.length).toBeGreaterThan(0);
+    expect(introduced(r.before, r.after)).toEqual(full);
+    // The workspace is back in its own state.
+    expect(ws.allIssues()).toEqual(new AbapWorkspace(base, opts).allIssues());
+  });
+
+  it("reports nothing new when the later import changes nothing the check sees", () => {
+    const ws = new AbapWorkspace(base, opts);
+    const r = ws.compareBetween(prev, prev);
+    expect(introduced(r.before, r.after)).toEqual([]);
+  });
+
+  it("uses a parsed state close by instead of parsing another", () => {
+    const parsed = workspaceFor(base, opts);
+    const parses = statesParsed();
+    const r = compareStates(prev, next, opts);
+    expect(introduced(r.before, r.after)).toEqual(introduced(checkFiles(prev, opts), checkFiles(next, opts)));
+    expect(statesParsed()).toBe(parses);
+    expect(workspaceFor(base, opts)).toBe(parsed);
   });
 });
 

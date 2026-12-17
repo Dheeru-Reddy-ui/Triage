@@ -1,9 +1,46 @@
-import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
+"use client";
+
+import {
+  type HTMLAttributes,
+  type TdHTMLAttributes,
+  type ThHTMLAttributes,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "../lib/cn";
 
-export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
+/**
+ * A table in a box that scrolls sideways when it's wider than its column. While it scrolls, the box
+ * takes focus (a named region), so arrow keys reach the columns out of view (WCAG 2.1.1); when it fits,
+ * it adds no tab stop.
+ */
+export function Table({
+  className,
+  label = "Table",
+  ...props
+}: HTMLAttributes<HTMLTableElement> & { label?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  const focusable = scrolls
+    ? { tabIndex: 0, role: "region", "aria-label": `${label}, scrolls sideways` }
+    : {};
   return (
-    <div className="w-full overflow-x-auto rounded-md border border-border bg-surface">
+    <div
+      ref={box}
+      className="w-full overflow-x-auto rounded-md border border-border bg-surface"
+      {...focusable}
+    >
       <table className={cn("w-full caption-bottom border-collapse text-sm", className)} {...props} />
     </div>
   );

@@ -318,6 +318,28 @@ export function definitionPart(type: string, file: string, code: string): string
   return code;
 }
 
+/** The next turn of the event loop, so a server answers other requests (core has no runtime types). */
+export function nextTurn(): Promise<void> {
+  const g = globalThis as {
+    setImmediate?: (cb: () => void) => unknown;
+    setTimeout?: (cb: () => void, ms: number) => unknown;
+  };
+  return new Promise((resolve) => {
+    if (g.setImmediate) g.setImmediate(resolve);
+    else if (g.setTimeout) g.setTimeout(resolve, 0);
+    else resolve();
+  });
+}
+
+/** Issues before and after a change, for the objects whose analysis it can alter. */
+export interface Comparison {
+  before: AbapIssue[];
+  after: AbapIssue[];
+  checked: number;
+}
+
+const byName = (files: readonly WorkspaceFile[]) => new Map(files.map((f) => [f.name.toLowerCase(), f]));
+
 const NAME = /(?:\/[A-Z0-9_]+\/)?[A-Z_][A-Z0-9_]*/g;
 const objectId = (o: IObject) => `${o.getType()} ${o.getName()}`;
 
@@ -347,17 +369,38 @@ export class AbapWorkspace {
   /** Set when a change could not be reverted: the workspace no longer matches its state. */
   broken = false;
 
+  /** `parse: false` leaves parsing to the caller (`AbapWorkspace.parsed`). */
   constructor(
     files: readonly WorkspaceFile[],
     readonly opts: CheckOptions,
+    parse = true,
   ) {
     this.reg = newRegistry(opts);
     for (const f of files) {
       this.files.set(f.name.toLowerCase(), f);
       this.reg.addFile(new MemoryFile(f.name, f.content));
     }
+    if (!parse) return;
     this.reg.parse();
     for (const o of this.reg.getObjects()) this.index(o);
+  }
+
+  /**
+   * A workspace parsed without holding the event loop: it yields every few objects, so a server keeps
+   * answering while it parses a whole system (seconds on real code).
+   */
+  static async parsed(files: readonly WorkspaceFile[], opts: CheckOptions): Promise<AbapWorkspace> {
+    const ws = new AbapWorkspace(files, opts, false);
+    let n = 0;
+    const breathe = async () => {
+      if (++n % 25 === 0) await nextTurn();
+    };
+    await ws.reg.parseAsync({ progress: { set() {}, tickSync() {}, tick: breathe } });
+    for (const o of ws.reg.getObjects()) {
+      ws.index(o);
+      await breathe();
+    }
+    return ws;
   }
 
   private index(o: IObject): void {
@@ -491,32 +534,77 @@ export class AbapWorkspace {
     (this.reg as unknown as { dirty: boolean }).dirty = true;
   }
 
-  /**
-   * Issues of every object whose analysis can differ between this state and `next`, in both states.
-   * Issues of other objects are the same in both, so `after` minus `before` is what `next` introduces.
-   */
-  compare(next: readonly WorkspaceFile[]): { before: AbapIssue[]; after: AbapIssue[]; checked: number } {
-    const target = new Map(next.map((f) => [f.name.toLowerCase(), f]));
+  private ownerOf(f: WorkspaceFile): string | undefined {
+    const o = this.reg.findObjectForFile(new MemoryFile(f.name, "")) as IObject | undefined;
+    if (o) return objectId(o);
+    const m = /^([^.]+)\.([a-z0-9]{4})\./i.exec(baseName(f.name));
+    return m
+      ? `${(m[2] as string).toUpperCase()} ${(m[1] as string).toUpperCase().replace(/#/g, "/")}`
+      : undefined;
+  }
+
+  /** Objects whose files differ between this workspace's state and `target`. */
+  private changedIn(target: ReadonlyMap<string, WorkspaceFile>): Set<string> {
     const changed = new Set<string>();
-    const ownerOf = (f: WorkspaceFile): string | undefined => {
-      const o = this.reg.findObjectForFile(new MemoryFile(f.name, "")) as IObject | undefined;
-      if (o) return objectId(o);
-      const m = /^([^.]+)\.([a-z0-9]{4})\./i.exec(baseName(f.name));
-      return m
-        ? `${(m[2] as string).toUpperCase()} ${(m[1] as string).toUpperCase().replace(/#/g, "/")}`
-        : undefined;
-    };
     for (const [name, f] of target) {
       const was = this.files.get(name);
       if (was?.content === f.content) continue;
-      const id = ownerOf(was ?? f);
+      const id = this.ownerOf(was ?? f);
       if (id) changed.add(id);
     }
     for (const [name, f] of this.files) {
       if (target.has(name)) continue;
-      const id = ownerOf(f);
+      const id = this.ownerOf(f);
       if (id) changed.add(id);
     }
+    return changed;
+  }
+
+  /** How many files differ between this workspace's state and `files`; undefined past `limit`. */
+  distance(files: ReadonlyMap<string, WorkspaceFile>, limit: number): number | undefined {
+    let n = 0;
+    for (const [name, f] of files)
+      if (this.files.get(name)?.content !== f.content && ++n > limit) return undefined;
+    for (const name of this.files.keys()) if (!files.has(name) && ++n > limit) return undefined;
+    return n;
+  }
+
+  /**
+   * `compare` for a state this workspace does not hold, `prev`, that is a few changes away from the one
+   * it does (a release simulation: the target after the release's earlier imports). Every object whose
+   * analysis can differ between the three states is checked in `prev` and in `next`; any other object
+   * has the same issues in all three, so `after` minus `before` is again what `next` introduces.
+   */
+  compareBetween(prev: readonly WorkspaceFile[], next: readonly WorkspaceFile[]): Comparison {
+    const from = byName(prev);
+    const to = byName(next);
+    const changed = new Set([...this.changedIn(from), ...this.changedIn(to)]);
+    if (changed.size === 0) return { before: [], after: [], checked: 0 };
+    const { check, definitions } = this.affected(changed, new Map([...from, ...to]));
+    const ids = [...check].sort();
+    let current: ReadonlyMap<string, WorkspaceFile> = this.files;
+    try {
+      this.apply(from, current);
+      current = from;
+      this.invalidate(check, definitions);
+      const before = [...this.run(ids, from).values()].flat();
+      this.apply(to, current);
+      current = to;
+      this.invalidate(check, definitions);
+      const after = [...this.run(ids, to).values()].flat();
+      return { before, after, checked: check.size };
+    } finally {
+      this.revert(current, check, definitions);
+    }
+  }
+
+  /**
+   * Issues of every object whose analysis can differ between this state and `next`, in both states.
+   * Issues of other objects are the same in both, so `after` minus `before` is what `next` introduces.
+   */
+  compare(next: readonly WorkspaceFile[]): Comparison {
+    const target = byName(next);
+    const changed = this.changedIn(target);
     if (changed.size === 0) return { before: [], after: [], checked: 0 };
 
     const { check, definitions } = this.affected(changed, target);
@@ -548,19 +636,81 @@ export class AbapWorkspace {
 
 const workspaces = new Map<string, AbapWorkspace>();
 
-/** The workspace of a state, shared by reviews against it (the last three states are kept). */
-export function workspaceFor(files: readonly WorkspaceFile[], opts: CheckOptions): AbapWorkspace {
-  const key = hashParts([opts.version, opts.errorNamespace, ...files.flatMap((f) => [f.name, f.content])]);
-  const hit = workspaces.get(key);
-  if (hit && !hit.broken) {
-    workspaces.delete(key);
-    workspaces.set(key, hit);
-    return hit;
+const stateKey = (files: readonly WorkspaceFile[], opts: CheckOptions) =>
+  hashParts([opts.version, opts.errorNamespace, ...files.flatMap((f) => [f.name, f.content])]);
+
+let parses = 0;
+
+/** How many states `workspaceFor` has parsed since start-up (for tests and diagnostics). */
+export const statesParsed = () => parses;
+
+/** How many files a state may differ by from a parsed one and still be checked against it. */
+const NEAR = 400;
+
+/**
+ * What `next` introduces over `prev`. A parsed `prev` is used as it is. A `prev` within a few hundred
+ * files of a parsed state (a release simulation's target after its earlier imports) is checked against
+ * that state instead of being parsed whole: on real code a parse costs seconds and hundreds of
+ * megabytes, and a simulation would pay it for every import.
+ */
+export function compareStates(
+  prev: readonly WorkspaceFile[],
+  next: readonly WorkspaceFile[],
+  opts: CheckOptions,
+): Comparison {
+  const hit = workspaces.get(stateKey(prev, opts));
+  if (hit && !hit.broken) return workspaceFor(prev, opts).compare(next);
+  const from = byName(prev);
+  let near: { ws: AbapWorkspace; d: number } | undefined;
+  for (const ws of workspaces.values()) {
+    if (ws.broken || ws.opts.version !== opts.version || ws.opts.errorNamespace !== opts.errorNamespace)
+      continue;
+    const d = ws.distance(from, near ? near.d - 1 : NEAR);
+    if (d !== undefined) near = { ws, d };
   }
-  const ws = new AbapWorkspace(files, opts);
+  if (near) return near.ws.compareBetween(prev, next);
+  return workspaceFor(prev, opts).compare(next);
+}
+
+function cached(key: string): AbapWorkspace | undefined {
+  const hit = workspaces.get(key);
+  if (!hit || hit.broken) return undefined;
+  workspaces.delete(key);
+  workspaces.set(key, hit);
+  return hit;
+}
+
+function keep(key: string, ws: AbapWorkspace): AbapWorkspace {
+  parses++;
   workspaces.set(key, ws);
   if (workspaces.size > 3) workspaces.delete(workspaces.keys().next().value as string);
   return ws;
+}
+
+/** The workspace of a state, shared by reviews against it (the last three states are kept). */
+export function workspaceFor(files: readonly WorkspaceFile[], opts: CheckOptions): AbapWorkspace {
+  const key = stateKey(files, opts);
+  return cached(key) ?? keep(key, new AbapWorkspace(files, opts));
+}
+
+const parsing = new Map<string, Promise<AbapWorkspace>>();
+
+/** `workspaceFor` without holding the event loop while it parses (see `AbapWorkspace.parsed`). */
+export async function workspaceForAsync(
+  files: readonly WorkspaceFile[],
+  opts: CheckOptions,
+): Promise<AbapWorkspace> {
+  const key = stateKey(files, opts);
+  const hit = cached(key);
+  if (hit) return hit;
+  let p = parsing.get(key);
+  if (!p) {
+    p = AbapWorkspace.parsed(files, opts)
+      .then((ws) => keep(key, ws))
+      .finally(() => parsing.delete(key));
+    parsing.set(key, p);
+  }
+  return p;
 }
 
 /** Error namespace for abaplint: the customer namespace plus local classes, types and interfaces. */

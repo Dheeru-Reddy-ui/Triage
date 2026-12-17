@@ -5,6 +5,10 @@ dist/
 .turbo/
 coverage/
 storybook-static/
+test-results/
+playwright-report/
+apps/web/e2e/.auth/
+apps/web/.lighthouse/
 *.tsbuildinfo
 next-env.d.ts
 
@@ -59,3 +63,6 @@ Thumbs.db
 # eval run records (CI uploads them as artifacts)
 evals/runs/
 packages/core/reports/
+
+# Self-hosted browser assets copied from node_modules by apps/web/scripts/vendor.mjs
+apps/web/public/vendor/

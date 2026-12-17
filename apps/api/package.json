@@ -21,6 +21,7 @@
     "@triage/core": "workspace:*",
     "@triage/db": "workspace:*",
     "@triage/evals": "workspace:*",
+    "@triage/ingest": "workspace:*",
     "@triage/services": "workspace:*",
     "hono": "5.0.3",
     "pino": "10.4.0",

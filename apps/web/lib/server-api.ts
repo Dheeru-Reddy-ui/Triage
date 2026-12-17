@@ -6,7 +6,10 @@ export function apiBase(): string {
 }
 
 /** A server-side API call on behalf of the visitor: their cookies (session, workspace, persona) go along. */
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(
+  path: string,
+  init: RequestInit & { timeoutMs?: number } = {},
+): Promise<Response> {
   const jar = await cookies();
   const headers = new Headers(init.headers);
   const cookie = jar
@@ -14,17 +17,19 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
     .join("; ");
   if (cookie) headers.set("cookie", cookie);
+  const { timeoutMs = 5000, ...rest } = init;
   return fetch(`${apiBase()}${path}`, {
     cache: "no-store",
-    signal: AbortSignal.timeout(5000),
-    ...init,
+    signal: AbortSignal.timeout(timeoutMs),
+    ...rest,
     headers,
   });
 }
 
-export async function apiJson<T>(path: string): Promise<T | undefined> {
+/** `timeoutMs`: longer for reads that may wait for the API to load a system's code (the first one after a start). */
+export async function apiJson<T>(path: string, timeoutMs?: number): Promise<T | undefined> {
   try {
-    const res = await apiFetch(path);
+    const res = await apiFetch(path, timeoutMs ? { timeoutMs } : {});
     return res.ok ? ((await res.json()) as T) : undefined;
   } catch {
     return undefined;

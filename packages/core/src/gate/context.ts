@@ -3,7 +3,15 @@ import { MemberResolver, type MemberResolver as MR } from "../abap/members";
 import { normLine } from "../abap/parse";
 import { type AbapRef, extractFacts, type SourceFacts } from "../abap/refs";
 import { isCodeKey, sourceOf } from "../abap/source";
-import { type AbapIssue, abapVersion, errorNamespaceFor, stateFiles, workspaceFor } from "../abap/workspace";
+import {
+  type AbapIssue,
+  abapVersion,
+  compareStates,
+  errorNamespaceFor,
+  nextTurn,
+  stateFiles,
+  workspaceForAsync,
+} from "../abap/workspace";
 import { buildWhereUsed, objectRefs, type UseSite } from "../graph/where-used";
 import { type ResolvedConfig, resolveConfig } from "../model/config";
 import { applyChange, LandscapeIndex } from "../model/landscape";
@@ -95,7 +103,7 @@ export class GateContext {
    * abaplint errors in the target before and after the import, for every object whose analysis the
    * change can alter (the changed objects and what depends on them). Other objects have the same
    * errors in both states, so `after` minus `before` is what the change introduces. The target's
-   * parsed state is shared between reviews (`workspaceFor`), so a review costs what its change touches.
+   * parsed state is shared between reviews (`compareStates`), so a review costs what its change touches.
    */
   /** abaplint issues of the after state that the target already had (see preExistingIssues). */
   preExistingAbapIssues(): Set<AbapIssue> {
@@ -104,8 +112,10 @@ export class GateContext {
   }
 
   abapIssues(state: "before" | "after"): AbapIssue[] {
-    this.abapComparison ??= workspaceFor(stateFiles(this.idx, this.before), this.abapOptions).compare(
+    this.abapComparison ??= compareStates(
+      stateFiles(this.idx, this.before),
       stateFiles(this.idx, this.after),
+      this.abapOptions,
     );
     return this.abapComparison[state];
   }
@@ -189,3 +199,26 @@ export function plannedOrder(idx: LandscapeIndex, req: ReviewRequest): string[] 
 }
 
 export { normLine };
+
+/**
+ * Parses a system's code into the workspace reviews share, ahead of the first review against it, and
+ * without holding the event loop. On real code that is seconds of work, better spent at start-up than
+ * on the first visitor. Resolves to the number of files parsed.
+ */
+export async function warmTarget(landscape: Landscape | LandscapeIndex, sid: string): Promise<number> {
+  const idx = landscape instanceof LandscapeIndex ? landscape : new LandscapeIndex(landscape);
+  const system = idx.system(sid);
+  const active = idx.active(system.sid);
+  const files = stateFiles(idx, active);
+  await workspaceForAsync(files, {
+    version: abapVersion(system.components),
+    errorNamespace: errorNamespaceFor(resolveConfig(idx.landscape.config).customerNamespace),
+  });
+  // A review's where-used index reads every object's references; they are cached by source.
+  let n = 0;
+  for (const [key, v] of active) {
+    objectRefs(key, idx.version(key, v));
+    if (++n % 25 === 0) await nextTurn();
+  }
+  return files.length;
+}

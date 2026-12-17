@@ -75,13 +75,16 @@ describe("reviews API, offline", () => {
     const res = await h.req("GET", "/v1/changes", { as: priya });
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
+      target: string;
       systems: Array<{ sid: string; role: string }>;
-      changes: Array<{ id: string; author: string; objects: string[] }>;
+      changes: Array<{ id: string; author: string; objects: number; imported: string[] }>;
     };
+    expect(body.target).toBe("K4P");
     expect(body.systems.map((s) => `${s.sid}:${s.role}`)).toEqual(["K4D:DEV", "K4Q:QAS", "K4P:PRD"]);
     expect(body.changes.find((c) => c.id === "K4DK900231")).toMatchObject({
       author: "PRIYA",
-      objects: ["PROG:ZR_SD_PRICING"],
+      objects: 1,
+      imported: [],
     });
   });
 
@@ -197,12 +200,16 @@ describe("reviews API, offline", () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       "/healthz",
       "/v1/changes",
+      "/v1/changes/{id}",
+      "/v1/dashboard",
       "/v1/demo",
       "/v1/demo/personas",
+      "/v1/landscape",
       "/v1/me",
       "/v1/meta",
       "/v1/provider-keys",
       "/v1/provider-keys/{provider}",
+      "/v1/release-preview",
       "/v1/reviews",
       "/v1/reviews/{id}",
       "/v1/tokens",
@@ -257,6 +264,26 @@ describe("reviews API with a model", () => {
       keySource: "shared",
       mode: "trusted",
     });
+    await h.t.close();
+  }, 60_000);
+
+  it("stores nothing when the caller goes away mid-review, and gives the shared quota back", async () => {
+    const h = await harness({ reviews: { landscape: () => landscape, router: await scriptedRouter() } });
+    const priya = await h.t.signUp("priya@acme.test");
+    const ws = await h.t.createOrg(priya, "Acme SAP");
+    const token = await h.token(ws.workspaceId, priya.userId, ["reviews:write", "reviews:read"]);
+    const res = await h.req("POST", "/v1/reviews", {
+      as: token,
+      body: { change: "K4DK900231", target: "K4P" },
+      signal: AbortSignal.abort(),
+    });
+    expect(res.status).toBe(499);
+    const list = (await (await h.req("GET", "/v1/reviews", { as: token })).json()) as { reviews: unknown[] };
+    expect(list.reviews).toEqual([]);
+    const usage = (await (await h.req("GET", "/v1/usage", { as: token })).json()) as {
+      sharedAi: { used: number };
+    };
+    expect(usage.sharedAi.used).toBe(0);
     await h.t.close();
   }, 60_000);
 

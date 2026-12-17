@@ -3,7 +3,6 @@
 import { Button, Select } from "@triage/ui";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { authClient } from "@/lib/auth-client";
 import { setPreference } from "@/lib/client-api";
 import type { Persona, Workspace } from "@/lib/me";
 
@@ -50,6 +49,7 @@ export function WorkspaceSwitcher({ workspaces, current }: { workspaces: Workspa
         const w = workspaces.find((x) => x.id === e.target.value);
         if (!w) return;
         setPreference("triage_workspace", w.id);
+        const { authClient } = await import("@/lib/auth-client");
         await authClient.organization.setActive({ organizationId: w.organizationId });
         router.refresh();
       }}
@@ -72,6 +72,8 @@ export function SignOut({ label = "Sign out" }: { label?: string }) {
       disabled={busy}
       onClick={async () => {
         setBusy(true);
+        // The auth client loads on the click: the app shell doesn't carry it.
+        const { authClient } = await import("@/lib/auth-client");
         await authClient.signOut();
         window.location.href = "/";
       }}

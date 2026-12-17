@@ -71,10 +71,14 @@ const providers = z.object({
   LITELLM_KEY: optionalSecret,
   TRIAGE_AI_MODE: z.enum(["auto", "offline", "replay", "record"]).default("auto"),
   TRIAGE_MODELS_FILE: z.string().default("infra/gateway/roles.yaml"),
+  // The landscape every workspace reads until it connects its own systems: the Kestrel sample alone
+  // (demo), with the replayed open-source history of data/catalog (real), or real when it was built.
+  TRIAGE_LANDSCAPE: z.enum(["auto", "demo", "real"]).default("auto"),
 });
 
 const cache = z.object({
-  VALKEY_URL: optionalSecret, // falls back to in-process cache + Postgres LISTEN/NOTIFY fan-out
+  // Pub/sub for workspace events across API replicas; unset, one process fans them out in memory.
+  VALKEY_URL: optionalSecret,
 });
 
 export const appEnvSchemas = {

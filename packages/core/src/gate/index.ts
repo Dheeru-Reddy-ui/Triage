@@ -93,4 +93,4 @@ export function runGate(
   };
 }
 
-export { GateContext, plannedOrder } from "./context";
+export { GateContext, plannedOrder, warmTarget } from "./context";

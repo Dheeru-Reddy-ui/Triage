@@ -6,6 +6,7 @@ import {
   BYOK_PROVIDERS,
   createToken,
   DEMO,
+  event,
   listTokens,
   membershipsOf,
   PERSONAS,
@@ -18,6 +19,7 @@ import {
   sharedAiAllowance,
   startDemo,
   TOKEN_SCOPES,
+  type WorkspaceEventType,
 } from "@triage/services";
 import { type App, type Platform, principalOf } from "./platform";
 
@@ -135,6 +137,9 @@ function person(p: Principal): asserts p is Principal & { kind: "user" } {
 
 export function mountAccount(app: App, platform: Platform): void {
   const now = () => platform.now?.() ?? new Date();
+  // Open screens of the workspace refresh; a failed publish never fails the change itself.
+  const notify = (type: WorkspaceEventType, workspaceId: string) =>
+    platform.bus?.publish(event(type, workspaceId, undefined, now())).catch(() => {});
 
   app.openapi(
     createRoute({
@@ -218,6 +223,7 @@ export function mountAccount(app: App, platform: Platform): void {
           data: { from: p.workspace.dataMode, to: dataMode },
         }),
       );
+      await notify("workspace.changed", p.workspace.id);
       return c.json({ ...workspaceOf(p)!, dataMode }, 200);
     },
   );
@@ -273,6 +279,7 @@ export function mountAccount(app: App, platform: Platform): void {
         ratePerMinute: body.ratePerMinute,
         now: now(),
       });
+      await notify("tokens.changed", p.workspace.id);
       c.header("Cache-Control", "no-store");
       return c.json(created, 201);
     },
@@ -295,6 +302,7 @@ export function mountAccount(app: App, platform: Platform): void {
         now: now(),
         onlyOwn: p.role !== "admin",
       });
+      await notify("tokens.changed", p.workspace.id);
       return c.body(null, 204);
     },
   );
@@ -357,6 +365,7 @@ export function mountAccount(app: App, platform: Platform): void {
         },
       );
       platform.routers.invalidate(p.workspace.id);
+      await notify("keys.changed", p.workspace.id);
       c.header("Cache-Control", "no-store");
       return c.json(added, 200);
     },
@@ -380,6 +389,7 @@ export function mountAccount(app: App, platform: Platform): void {
         { workspaceId: p.workspace.id, provider: c.req.valid("param").provider, userId: p.user.id },
       );
       platform.routers.invalidate(p.workspace.id);
+      await notify("keys.changed", p.workspace.id);
       return c.body(null, 204);
     },
   );

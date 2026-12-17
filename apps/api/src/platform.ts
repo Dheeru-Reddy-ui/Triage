@@ -4,6 +4,7 @@ import type { KeyVault, RoleRegistry } from "@triage/ai";
 import type { Db } from "@triage/db";
 import {
   type Auth,
+  type EventBus,
   type Principal,
   resolvePrincipal,
   ServiceError,
@@ -34,6 +35,8 @@ export interface Platform {
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
   now?: () => Date;
+  /** Workspace events for open screens (P7): in memory, or Valkey pub/sub across replicas. */
+  bus?: EventBus;
 }
 
 export type AppEnv = { Variables: { principal: Principal | undefined } };

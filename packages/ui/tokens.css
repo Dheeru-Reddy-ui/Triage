@@ -135,10 +135,21 @@
 
 @layer base {
   html {
+    /* The scrollbar's space stays reserved while a dialog locks scrolling (Backdrop), so the page
+       neither shifts nor lays out again. */
+    scrollbar-gutter: stable;
     background-color: var(--tr-canvas);
     color: var(--tr-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Radix turns pointer events off on <body> while a modal dialog is open, and every element inherits
+     the change: a restyle of the whole page (about 55 ms at 4x CPU) on each open and each close.
+     Stopping the inheritance at <body>'s children brings that to about 2 ms; the dialog's Backdrop,
+     which covers the page, is what keeps the page behind it from being clicked. */
+  body > * {
+    pointer-events: auto;
   }
 
   :focus-visible {

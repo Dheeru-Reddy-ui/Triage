@@ -23,3 +23,4 @@
 | [019](019-eval-harness.md)            | How the evaluation sets are built and how AI runs are made reproducible           |
 | [020](020-model-bakeoff.md)           | Model bake-off: protocol now, assignment once it runs                             |
 | [021](021-accounts-and-api-access.md) | Accounts, workspaces and API access: Better Auth in the API, tokens, quotas, BYOK |
+| [022](022-web-app-v2.md)              | Web app v2: data through the API, loading on demand, and what the budgets took    |

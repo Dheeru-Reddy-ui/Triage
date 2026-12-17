@@ -11,6 +11,8 @@ const config: NextConfig = {
   turbopack: { root },
   transpilePackages: ["@triage/ui"],
   poweredByHeader: false,
+  // The sidebar keeps its theme and shortcut buttons in the bottom-left corner.
+  devIndicators: { position: "bottom-right" },
   reactStrictMode: true,
   // The browser talks to one origin: sign-in (Better Auth in the API) and the /v1 API go through this
   // app, so the session cookie is first-party and no CORS is needed.

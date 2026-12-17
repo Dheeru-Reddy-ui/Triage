@@ -20,7 +20,8 @@
     "@triage/core": "workspace:*",
     "@triage/db": "workspace:*",
     "better-auth": "1.7.30",
-    "drizzle-orm": "0.45.4"
+    "drizzle-orm": "0.45.4",
+    "iovalkey": "0.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

@@ -5,7 +5,7 @@
  */
 import type { ReviewOutcome } from "@triage/ai";
 import { appendAudit, type Db, schema, withWorkspace } from "@triage/db";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { recordUsage } from "./quota";
 
 export type KeySource = "shared" | "byok" | "none";
@@ -237,5 +237,68 @@ export async function getReview(
           result: r.result as Record<string, unknown>,
         }
       : undefined;
+  });
+}
+
+/** The newest review of each change, per target system: what the changes table and readiness show. */
+export interface LatestReview {
+  id: string;
+  change: string;
+  target: string;
+  decision: string;
+  needsHuman: boolean;
+  createdAt: string;
+}
+
+export async function latestReviews(db: Db, workspaceId: string, target?: string): Promise<LatestReview[]> {
+  return withWorkspace(db, workspaceId, async (tx) => {
+    const change = sql<string>`${schema.reviews.target}->>'id'`;
+    const system = sql<string>`${schema.reviews.target}->>'system'`;
+    const rows = await tx
+      .selectDistinctOn([change, system], {
+        id: schema.reviews.id,
+        change,
+        target: system,
+        decision: schema.reviews.decision,
+        needsHuman: schema.reviews.needsHuman,
+        createdAt: schema.reviews.createdAt,
+      })
+      .from(schema.reviews)
+      .where(target ? sql`${system} = ${target}` : undefined)
+      .orderBy(change, system, desc(schema.reviews.createdAt));
+    return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+  });
+}
+
+/** Findings above INFO since a date, per target system and check: the dashboard's heatmap. */
+export interface HeatCell {
+  system: string;
+  check: string;
+  findings: number;
+  reviews: number;
+  block: number;
+}
+
+export async function findingsHeatmap(db: Db, workspaceId: string, since: Date): Promise<HeatCell[]> {
+  return withWorkspace(db, workspaceId, async (tx) => {
+    const system = sql<string>`${schema.reviews.target}->>'system'`;
+    const rows = await tx
+      .select({
+        system,
+        check: schema.findings.check,
+        findings: sql<number>`count(*)::int`,
+        reviews: sql<number>`count(distinct ${schema.reviews.id})::int`,
+        block: sql<number>`count(*) filter (where ${schema.findings.severity} = 'BLOCK')::int`,
+      })
+      .from(schema.findings)
+      .innerJoin(schema.reviews, eq(schema.reviews.id, schema.findings.reviewId))
+      .where(and(gte(schema.reviews.createdAt, since), ne(schema.findings.severity, "INFO")))
+      .groupBy(system, schema.findings.check);
+    return rows.map((r) => ({
+      ...r,
+      findings: Number(r.findings),
+      reviews: Number(r.reviews),
+      block: Number(r.block),
+    }));
   });
 }

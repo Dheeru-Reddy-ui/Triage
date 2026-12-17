@@ -1,16 +1,19 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { CLIENT_ADDRESS_HEADER, ServiceError } from "@triage/services";
+import { CLIENT_ADDRESS_HEADER, MemoryBus, ServiceError } from "@triage/services";
 import { mountAccount } from "./account";
+import { mountEvents } from "./events";
+import { landscapeSource, mountLandscape } from "./landscape";
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
 import { mountReviews, type ReviewDeps } from "./reviews";
 
 /**
  * The public API (/v1, OpenAPI 3.1 generated from zod): health, service metadata, the OpenAPI
- * document, accounts and tokens (P6), reviews (P4, P6) and the eval report (P5). Better Auth serves
- * /api/auth. Later phases mount releases, policies and the rest.
+ * document, accounts and tokens (P6), reviews (P4, P6), the eval report (P5), and the landscape,
+ * dashboard, release preview and workspace events (P7). Better Auth serves /api/auth. Later phases
+ * mount releases, policies and the rest.
  */
 
-export const API_VERSION = "0.2.0";
+export const API_VERSION = "0.3.0";
 
 const Health = z
   .object({
@@ -53,6 +56,9 @@ export function createApp(options: AppOptions = {}) {
 
   app.onError((err, c) => {
     if (err instanceof ServiceError) return c.json({ error: err.message, code: err.code }, err.status);
+    // The client closed the request (499, as proxies log it): nobody reads the answer.
+    if (err instanceof Error && err.name === "AbortError" && c.req.raw.signal.aborted)
+      return new Response(null, { status: 499 });
     console.error(err);
     return c.json({ error: "internal error" }, 500);
   });
@@ -103,10 +109,16 @@ export function createApp(options: AppOptions = {}) {
       ),
   );
 
-  if (platform) mountAccount(app, platform);
+  if (platform) {
+    platform.bus ??= new MemoryBus();
+    mountAccount(app, platform);
+    mountEvents(app, platform.bus);
+  }
   if (options.reviews) {
     if (!platform) throw new Error("reviews need the platform: every review is authorized and stored");
-    mountReviews(app, options.reviews, platform);
+    const land = landscapeSource(options.reviews);
+    mountLandscape(app, land, platform);
+    mountReviews(app, options.reviews, platform, land);
   }
 
   const evals = options.evals;

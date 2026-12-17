@@ -2,3 +2,56 @@
 @import "@triage/ui/tokens.css";
 
 @source "../../../packages/ui/src";
+
+/* The onboarding tour's pointer: the element a step talks about. */
+[data-tour-active] {
+  outline: 2px solid var(--tr-focus);
+  outline-offset: 4px;
+  border-radius: 8px;
+  scroll-margin-top: 4.5rem;
+}
+
+/* Findings in the Monaco editor's glyph margin: a dot per line, coloured by the worst severity. */
+.tr-glyph::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 4px auto 0;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+.tr-glyph-block::before {
+  background: var(--tr-block-solid);
+}
+.tr-glyph-warn::before {
+  background: var(--tr-warn-solid);
+}
+.tr-glyph-info::before {
+  background: var(--tr-ink-subtle);
+}
+.tr-line-block {
+  background: color-mix(in srgb, var(--tr-block-soft) 70%, transparent);
+}
+.tr-line-warn {
+  background: color-mix(in srgb, var(--tr-warn-soft) 70%, transparent);
+}
+
+/* The findings heatmap's sequential ramp (dataviz blue ramp; dark mode flips the anchor so low values
+   recede toward the surface). Text inside each fill clears 4.5:1. */
+.tr-heat-1 {
+  background: light-dark(#b6d5f8, #0f4a96);
+  color: light-dark(#16161d, #ffffff);
+}
+.tr-heat-2 {
+  background: light-dark(#6aabf1, #1b64be);
+  color: light-dark(#16161d, #ffffff);
+}
+.tr-heat-3 {
+  background: light-dark(#1b64be, #338ced);
+  color: light-dark(#ffffff, #16161d);
+}
+.tr-heat-4 {
+  background: light-dark(#0f4a96, #9dc8f7);
+  color: light-dark(#ffffff, #16161d);
+}

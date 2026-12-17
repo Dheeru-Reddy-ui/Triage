@@ -9,10 +9,11 @@ import {
   reviewContext,
   stateHash,
 } from "@triage/ai";
-import { type Landscape, LandscapeIndex } from "@triage/core";
+import type { Landscape } from "@triage/core";
 import {
   type Allowance,
   actorOf,
+  event,
   getReview,
   type KeySource,
   listReviews,
@@ -24,6 +25,7 @@ import {
   type WorkspaceContext,
 } from "@triage/services";
 import { streamSSE } from "hono/streaming";
+import type { LandscapeSource } from "./landscape";
 import { type App, type Platform, principalOf } from "./platform";
 
 /**
@@ -38,6 +40,10 @@ import { type App, type Platform, principalOf } from "./platform";
 
 export interface ReviewDeps {
   landscape: () => Landscape;
+  /** Loads what a review against a target reads (the real landscape's code comes from git). */
+  prepare?: ((target: string) => Promise<void>) | undefined;
+  /** Where the landscape comes from, for people. */
+  about?: string | undefined;
   /** The router on TRiage's shared keys, when the server has any. */
   router?: AiRouter | undefined;
   /** Why there is no shared router (shown with the offline explanation). */
@@ -60,26 +66,6 @@ const errors = {
   403: { description: "Not allowed", content: { "application/json": { schema: Problem } } },
   429: { description: "Rate limited", content: { "application/json": { schema: Problem } } },
 } as const;
-
-const ChangeSummary = z
-  .object({
-    id: z.string(),
-    kind: z.string(),
-    author: z.string(),
-    ticket: z.string().optional(),
-    description: z.string(),
-    status: z.string(),
-    exportedAt: z.string().optional(),
-    objects: z.array(z.string()),
-  })
-  .openapi("ChangeSummary");
-
-const ChangeList = z
-  .object({
-    systems: z.array(z.object({ sid: z.string(), role: z.string(), client: z.string() })),
-    changes: z.array(ChangeSummary),
-  })
-  .openapi("ChangeList");
 
 const Outcome = z
   .looseObject({
@@ -117,12 +103,16 @@ function quotaReason(a: Allowance, w: WorkspaceContext): string {
     : `Today's ${a.limit} AI reviews on the shared key are used (they reset at ${reset}). The deterministic gate decided; add a free NVIDIA or Groq key in Settings → Model keys to keep AI reviews on.`;
 }
 
-export function mountReviews(app: App, deps: ReviewDeps, platform: Platform): void {
-  let index: LandscapeIndex | undefined;
-  const indexOf = () => {
-    index ??= new LandscapeIndex(deps.landscape());
-    return index;
-  };
+/** A review stopped because its caller went away: not stored, and not an error of the service. */
+export class ReviewCancelled extends Error {
+  override name = "AbortError";
+  constructor() {
+    super("the review was cancelled: the caller went away before it finished");
+  }
+}
+
+export function mountReviews(app: App, deps: ReviewDeps, platform: Platform, land: LandscapeSource): void {
+  const indexOf = () => land.index();
   const retrievers = new Map<string, Promise<Retriever>>();
 
   const problem = (req: { change: string; target: string }): string | undefined => {
@@ -139,6 +129,7 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform): vo
     signal?: AbortSignal,
   ): Promise<ReviewOutcome & { id: string; keySource: KeySource }> => {
     const ws = p.workspace;
+    await land.prepare(req.target);
     const idx = indexOf();
     const now = platform.now?.() ?? new Date();
 
@@ -192,6 +183,9 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform): vo
     // Only a live model call spends the shared quota; a cache hit or the offline floor gives it back.
     const live = usedModel(outcome);
     if (!live) await release?.();
+    // The caller went away mid-review (a closed tab, a refresh): the AI's part was cut short, so the
+    // review isn't stored as if no model had answered. The next visit runs it again.
+    if (signal?.aborted) throw new ReviewCancelled();
     const recorded: KeySource = live ? keySource : "none";
     const id = await saveReview(platform.db, ws.id, outcome, {
       via: p.kind === "token" ? "api" : ws.demo ? "demo" : "ui",
@@ -200,44 +194,19 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform): vo
       mode: ws.dataMode,
       at: now,
     });
+    // Open screens of this workspace refresh their lists; the event names the change, not its content.
+    await platform.bus
+      ?.publish(
+        event("review.completed", ws.id, {
+          id,
+          change: outcome.change,
+          target: outcome.target,
+          decision: outcome.decision,
+        }),
+      )
+      .catch(() => {});
     return { id, ...outcome, keySource: recorded };
   };
-
-  app.openapi(
-    createRoute({
-      method: "get",
-      path: "/v1/changes",
-      tags: ["reviews"],
-      summary: "Systems and changes in the workspace's landscape",
-      responses: {
-        200: {
-          description: "The landscape's systems and changes",
-          content: { "application/json": { schema: ChangeList } },
-        },
-        ...errors,
-      },
-    }),
-    (c) => {
-      requirePermission(principalOf(c), "changes:read");
-      const L = indexOf().landscape;
-      return c.json(
-        {
-          systems: L.systems.map((s) => ({ sid: s.sid, role: s.role, client: s.client })),
-          changes: L.transports.map((t) => ({
-            id: t.id,
-            kind: t.kind,
-            author: t.author,
-            ticket: t.ticket,
-            description: t.description,
-            status: t.status,
-            exportedAt: t.exportedAt,
-            objects: t.items.map((i) => i.key),
-          })),
-        },
-        200,
-      );
-    },
-  );
 
   app.openapi(
     createRoute({
@@ -323,6 +292,8 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform): vo
         const outcome = await run(p, parsed.data, (e) => void send(e.type, e), abort.signal);
         await send("result", outcome);
       } catch (e) {
+        // Nobody is listening any more: nothing to send.
+        if (abort.signal.aborted) return;
         await send("error", { error: e instanceof Error ? e.message : "review failed" });
       }
     });

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { statesParsed } from "../src/abap/workspace";
+import { warmTarget } from "../src/gate";
 import { defaultRoute, rollbackTo, simulateImports, whatIf } from "../src/planner/simulate";
 import { hero, heroWith, landscape, mod, obj, staticClass, T224, T231, tr } from "./support/build";
 
@@ -17,6 +19,21 @@ describe("simulateImports", () => {
     expect(report?.blockers.map((b) => [b.check, b.object, b.line])).toEqual([
       ["missing_dependency", "PROG:ZR_SD_PRICING", 8],
       ["syntax_target", "PROG:ZR_SD_PRICING", 8],
+    ]);
+    expect(sim.maxRc).toBe(8);
+  });
+
+  it("parses each system once: later imports are checked against the parsed state", async () => {
+    const L = hero();
+    expect(await warmTarget(L, "K4Q")).toBeGreaterThan(0);
+    await warmTarget(L, "K4P");
+    const parses = statesParsed();
+    const sim = simulateImports(L, { order: [T231, T224] });
+    expect(statesParsed()).toBe(parses);
+    // The same answer as the cold run above: the report before its method breaks, in both systems.
+    expect(statusOf(sim, "K4Q")).toEqual([
+      [T231, "imported", 8],
+      [T224, "imported", 0],
     ]);
     expect(sim.maxRc).toBe(8);
   });

@@ -1,0 +1,17 @@
+/* React Flow inside TRiage's tokens: edges and labels follow the theme. */
+.tr-flow .react-flow__edge-path {
+  stroke: var(--tr-ink-subtle);
+}
+.tr-flow .react-flow__arrowhead polyline {
+  stroke: var(--tr-ink-subtle);
+  fill: var(--tr-ink-subtle);
+}
+.tr-flow .react-flow__edge-textbg {
+  fill: var(--tr-surface);
+}
+.tr-flow .react-flow__edge-text {
+  fill: var(--tr-ink-muted);
+}
+.tr-flow .react-flow__node {
+  cursor: default;
+}

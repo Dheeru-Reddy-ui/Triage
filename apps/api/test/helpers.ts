@@ -21,7 +21,7 @@ export interface Harness {
   req(
     method: string,
     path: string,
-    opts?: { body?: unknown; as?: Session | string; headers?: Record<string, string> },
+    opts?: { body?: unknown; as?: Session | string; headers?: Record<string, string>; signal?: AbortSignal },
   ): Promise<Response>;
   token(workspaceId: string, userId: string, scopes: string[], rate?: number): Promise<string>;
 }
@@ -63,6 +63,7 @@ export async function harness(
         method,
         headers,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        ...(opts.signal ? { signal: opts.signal } : {}),
       });
     },
     token: async (workspaceId, userId, scopes, rate) =>

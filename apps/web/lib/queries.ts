@@ -7,6 +7,8 @@ import type {
   ChangeList,
   Dashboard,
   LandscapeView,
+  ProposalAnswer,
+  ReleaseDetail,
   ReleasePreview,
   ReviewSummary,
 } from "./types";
@@ -30,6 +32,8 @@ export const keys = {
   landscape: () => ["landscape"] as const,
   release: (target: string, changes: string[]) => ["release-preview", target, changes.join(",")] as const,
   reviews: () => ["reviews"] as const,
+  releaseDetail: (id: string) => ["release", id] as const,
+  proposal: () => ["release-proposal"] as const,
 };
 
 export function useDashboard(target?: string, days?: number, initialData?: Dashboard) {
@@ -87,4 +91,24 @@ export function invalidateReviewed(client: QueryClient, change?: string) {
   for (const k of ["dashboard", "changes", "reviews", "release-preview"])
     void client.invalidateQueries({ queryKey: [k] });
   if (change) void client.invalidateQueries({ queryKey: ["change", change] });
+}
+
+export function useRelease(id: string, initialData?: ReleaseDetail) {
+  return useQuery({
+    queryKey: keys.releaseDetail(id),
+    queryFn: () => api<ReleaseDetail>(`/releases/${encodeURIComponent(id)}`),
+    initialData,
+  });
+}
+
+/** The autopilot's proposal, asked for again every few seconds while TRiage still simulates it. */
+export function useProposal(initialData?: ProposalAnswer) {
+  return useQuery({
+    queryKey: keys.proposal(),
+    queryFn: () => api<ProposalAnswer>("/releases/proposal"),
+    initialData,
+    staleTime: (q) => (q.state.data?.status === "ready" ? 60_000 : 0),
+    refetchInterval: (q) =>
+      q.state.data?.status === "preparing" ? Math.max(2, q.state.data.retryAfter) * 1000 : false,
+  });
 }

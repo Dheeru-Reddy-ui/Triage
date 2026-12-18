@@ -23,6 +23,7 @@
     "@triage/evals": "workspace:*",
     "@triage/ingest": "workspace:*",
     "@triage/services": "workspace:*",
+    "@triage/workflows": "workspace:*",
     "hono": "5.0.3",
     "pino": "10.4.0",
     "zod": "4.6.7"

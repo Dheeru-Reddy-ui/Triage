@@ -179,6 +179,24 @@ export class KeyVault {
     await this.store.deleteKey(workspace, provider);
   }
 
+  /**
+   * Seals another of the workspace's secrets (a Teams webhook URL) under its data key; `label` binds
+   * the ciphertext to its use, so it can't be opened as something else.
+   */
+  async sealFor(workspace: string, label: string, plain: string): Promise<Buffer> {
+    const sealed = seal(
+      await this.dataKey(workspace),
+      Buffer.from(plain, "utf8"),
+      `secret|${workspace}|${label}`,
+    );
+    return Buffer.from(JSON.stringify(sealed), "utf8");
+  }
+
+  async openFor(workspace: string, label: string, sealed: Buffer): Promise<string> {
+    const s = JSON.parse(Buffer.from(sealed).toString("utf8")) as Sealed;
+    return open(await this.dataKey(workspace), s, `secret|${workspace}|${label}`).toString("utf8");
+  }
+
   /** Display rows: provider, last four characters, when added. */
   async list(workspace: string): Promise<Array<{ provider: string; last4: string; addedAt: string }>> {
     return (await this.store.listKeys(workspace)).map((k) => ({

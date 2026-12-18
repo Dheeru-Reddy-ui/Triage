@@ -15,6 +15,20 @@
       "when": 1797411204222,
       "tag": "0001_rls_partitions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797543808582,
+      "tag": "0002_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797543816337,
+      "tag": "0003_release_rls",
+      "breakpoints": true
     }
   ]
 }

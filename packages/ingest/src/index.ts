@@ -14,4 +14,5 @@ export * from "./real";
 export * from "./replay/hydrate";
 export * from "./replay/landscape";
 export * from "./replay/replay";
+export * from "./served";
 export * from "./sources";

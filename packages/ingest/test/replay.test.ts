@@ -27,6 +27,9 @@ const TABL_XML = xmlOf(
    <DD03P_TABLE><DD03P><FIELDNAME>ID</FIELDNAME><KEYFLAG>X</KEYFLAG><DATATYPE>CHAR</DATATYPE><LENG>000010</LENG></DD03P></DD03P_TABLE>`,
 );
 
+/** These spawn a few dozen git processes: slow on Windows while other packages test in parallel. */
+const GIT_HEAVY = 60_000;
+
 describe("git log parsing", () => {
   it("reads commits, parents and raw changes", () => {
     const out =
@@ -109,7 +112,7 @@ describe("history replay", () => {
     repo.git("merge", "-q", "--no-ff", "-m", "Merge pull request #6 from x/feature", "feature");
     sha.c6 = repo.git("rev-parse", "HEAD").trim();
     h = await replayRepo(repo.dir, { repo: "demo", rootPackage: "ZDEMO" });
-  });
+  }, GIT_HEAVY);
   afterAll(() => repo.cleanup());
 
   it("turns each first-parent commit with object changes into one change", () => {
@@ -265,25 +268,29 @@ describe("moves between folders", () => {
   const repo = new TestRepo();
   afterAll(() => repo.cleanup());
 
-  it("keeps an object's files when a commit moves it to a folder that sorts first", async () => {
-    const source = "CLASS zcl_m DEFINITION PUBLIC. ENDCLASS. CLASS zcl_m IMPLEMENTATION. ENDCLASS.";
-    repo
-      .write(".abapgit.xml", DOT_ABAPGIT)
-      .write("src/zz/zcl_m.clas.abap", source)
-      .write("src/zz/zcl_m.clas.xml", CLAS_XML("ZCL_M"));
-    repo.commit("Create class");
-    // git lists the move's add (src/aa/...) before its delete (src/zz/...).
-    repo.git("mv", "src/zz", "src/aa");
-    repo.commit("Move to another package");
-    const h = await replayRepo(repo.dir, { repo: "demo", rootPackage: "ZDEMO" });
-    const o = h.objects.find((x) => x.key === "CLAS:ZCL_M");
-    expect(o?.versions.map((v) => [v.v, v.deleted ?? false, Object.keys(v.blobs)])).toEqual([
-      [1, false, ["zcl_m.clas.abap", "zcl_m.clas.xml"]],
-    ]);
-    expect(o?.package).toBe("ZDEMO_AA");
-    // The move changes no content: it is not a transport.
-    expect(h.commits.map((c) => c.message.trim())).toEqual(["Create class"]);
-  });
+  it(
+    "keeps an object's files when a commit moves it to a folder that sorts first",
+    async () => {
+      const source = "CLASS zcl_m DEFINITION PUBLIC. ENDCLASS. CLASS zcl_m IMPLEMENTATION. ENDCLASS.";
+      repo
+        .write(".abapgit.xml", DOT_ABAPGIT)
+        .write("src/zz/zcl_m.clas.abap", source)
+        .write("src/zz/zcl_m.clas.xml", CLAS_XML("ZCL_M"));
+      repo.commit("Create class");
+      // git lists the move's add (src/aa/...) before its delete (src/zz/...).
+      repo.git("mv", "src/zz", "src/aa");
+      repo.commit("Move to another package");
+      const h = await replayRepo(repo.dir, { repo: "demo", rootPackage: "ZDEMO" });
+      const o = h.objects.find((x) => x.key === "CLAS:ZCL_M");
+      expect(o?.versions.map((v) => [v.v, v.deleted ?? false, Object.keys(v.blobs)])).toEqual([
+        [1, false, ["zcl_m.clas.abap", "zcl_m.clas.xml"]],
+      ]);
+      expect(o?.package).toBe("ZDEMO_AA");
+      // The move changes no content: it is not a transport.
+      expect(h.commits.map((c) => c.message.trim())).toEqual(["Create class"]);
+    },
+    GIT_HEAVY,
+  );
 });
 
 describe("binary MIME data", () => {
@@ -298,28 +305,32 @@ describe("binary MIME data", () => {
     expect(isBinary(Buffer.concat([Buffer.alloc(8191, 0x61), Buffer.from("€ more")]))).toBe(false);
   });
 
-  it("leaves binary files out of a version's files and lists them", async () => {
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
-    repo
-      .write(".abapgit.xml", DOT_ABAPGIT)
-      .write("src/zlogo.w3mi.xml", xmlOf("LCL_OBJECT_W3MI", "<NAME>ZLOGO</NAME>"))
-      .write("src/zlogo.w3mi.data.png", png)
-      .write("src/zstyle.w3mi.xml", xmlOf("LCL_OBJECT_W3MI", "<NAME>ZSTYLE</NAME>"))
-      .write("src/zstyle.w3mi.data.css", "body { color: #333; }");
-    repo.commit("Add MIME objects");
-    const h = await replayRepo(repo.dir, { repo: "mime", rootPackage: "ZDEMO" });
-    const L = buildLandscape([h]);
-    expect(
-      await hydrate(L, { mime: repo.dir }, [
-        ["W3MI:ZLOGO", 1],
-        ["W3MI:ZSTYLE", 1],
-      ]),
-    ).toBe(2);
-    const logo = L.objects.find((o) => o.key === "W3MI:ZLOGO")?.versions[0];
-    expect(Object.keys(logo?.files ?? {})).toEqual(["zlogo.w3mi.xml"]);
-    expect(logo?.meta?.binary).toEqual(["zlogo.w3mi.data.png"]);
-    const style = L.objects.find((o) => o.key === "W3MI:ZSTYLE")?.versions[0];
-    expect(style?.files?.["zstyle.w3mi.data.css"]).toBe("body { color: #333; }");
-    expect(style?.meta?.binary).toBeUndefined();
-  });
+  it(
+    "leaves binary files out of a version's files and lists them",
+    async () => {
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+      repo
+        .write(".abapgit.xml", DOT_ABAPGIT)
+        .write("src/zlogo.w3mi.xml", xmlOf("LCL_OBJECT_W3MI", "<NAME>ZLOGO</NAME>"))
+        .write("src/zlogo.w3mi.data.png", png)
+        .write("src/zstyle.w3mi.xml", xmlOf("LCL_OBJECT_W3MI", "<NAME>ZSTYLE</NAME>"))
+        .write("src/zstyle.w3mi.data.css", "body { color: #333; }");
+      repo.commit("Add MIME objects");
+      const h = await replayRepo(repo.dir, { repo: "mime", rootPackage: "ZDEMO" });
+      const L = buildLandscape([h]);
+      expect(
+        await hydrate(L, { mime: repo.dir }, [
+          ["W3MI:ZLOGO", 1],
+          ["W3MI:ZSTYLE", 1],
+        ]),
+      ).toBe(2);
+      const logo = L.objects.find((o) => o.key === "W3MI:ZLOGO")?.versions[0];
+      expect(Object.keys(logo?.files ?? {})).toEqual(["zlogo.w3mi.xml"]);
+      expect(logo?.meta?.binary).toEqual(["zlogo.w3mi.data.png"]);
+      const style = L.objects.find((o) => o.key === "W3MI:ZSTYLE")?.versions[0];
+      expect(style?.files?.["zstyle.w3mi.data.css"]).toBe("body { color: #333; }");
+      expect(style?.meta?.binary).toBeUndefined();
+    },
+    GIT_HEAVY,
+  );
 });

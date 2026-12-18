@@ -70,6 +70,19 @@ export const Approvals: Story = {
         state="failed"
         signature={{ signer: "Arjun", role: "CAB approver", method: "passkey", verified: false }}
       />
+      <ApprovalSignature
+        state="signed"
+        signature={{ signer: "Sara", role: "QA", method: "app", at: "2026-12-17T10:05:00Z" }}
+      />
+      <ApprovalSignature
+        state="signed"
+        signature={{ signer: "Arjun", role: "CAB approver", method: "link", at: "2026-12-17T10:12:00Z" }}
+      />
+      <ApprovalSignature
+        state="rejected"
+        signature={{ signer: "Arjun", role: "CAB approver", method: "slack", at: "2026-12-17T10:20:00Z" }}
+      />
+      <ApprovalSignature state="pending" signature={{ signer: "CAB", role: "CAB approver", method: "app" }} />
     </div>
   ),
 };

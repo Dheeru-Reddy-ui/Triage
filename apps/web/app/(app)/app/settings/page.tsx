@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { can } from "@/lib/me";
 import { apiJson, getMe } from "@/lib/server-api";
+import type { CalendarView, IntegrationsView } from "@/lib/types";
+import { ApprovalChannels } from "./approval-channels";
+import { CalendarSection } from "./calendar";
 import { IntegrationsSection } from "./integrations";
 import { KeysSection } from "./keys";
 import { MembersSection } from "./members";
@@ -17,7 +20,7 @@ export default async function SettingsPage() {
   const me = await getMe();
   if (!me?.workspace) redirect("/app/changes");
   const ws = me.workspace;
-  const [tokens, keys, usage] = await Promise.all([
+  const [tokens, keys, usage, calendar, channels] = await Promise.all([
     can(me, "tokens:manage") ? apiJson<{ tokens: TokenRow[]; scopes: string[] }>("/v1/tokens") : undefined,
     can(me, "keys:manage") && !ws.demo
       ? apiJson<{ keys: Array<{ provider: string; last4: string; addedAt: string }>; providers: string[] }>(
@@ -25,6 +28,8 @@ export default async function SettingsPage() {
         )
       : undefined,
     can(me, "reviews:read") ? apiJson<Usage>("/v1/usage") : undefined,
+    can(me, "releases:read") ? apiJson<CalendarView>("/v1/calendar") : undefined,
+    can(me, "workspaces:manage") ? apiJson<IntegrationsView>("/v1/integrations") : undefined,
   ]);
   const person = me.user && !me.user.anonymous;
   return (
@@ -40,6 +45,8 @@ export default async function SettingsPage() {
       {keys ? <KeysSection keys={keys.keys} providers={keys.providers} /> : null}
       {person ? <MembersSection admin={me.role === "admin"} selfId={me.user?.id} /> : null}
       {person ? <SecuritySection /> : null}
+      {calendar ? <CalendarSection calendar={calendar} canEdit={can(me, "releases:write")} /> : null}
+      {channels ? <ApprovalChannels view={channels} ws={ws} /> : null}
       <IntegrationsSection plan={ws.plan} demo={ws.demo} />
     </div>
   );

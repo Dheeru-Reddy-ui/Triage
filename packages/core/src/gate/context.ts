@@ -1,5 +1,5 @@
 import { preExistingIssues } from "../abap/issues";
-import { MemberResolver, type MemberResolver as MR } from "../abap/members";
+import { MemberResolver, type MemberResolver as MR, warmMembers } from "../abap/members";
 import { normLine } from "../abap/parse";
 import { type AbapRef, extractFacts, type SourceFacts } from "../abap/refs";
 import { isCodeKey, sourceOf } from "../abap/source";
@@ -214,11 +214,14 @@ export async function warmTarget(landscape: Landscape | LandscapeIndex, sid: str
     version: abapVersion(system.components),
     errorNamespace: errorNamespaceFor(resolveConfig(idx.landscape.config).customerNamespace),
   });
-  // A review's where-used index reads every object's references; they are cached by source.
+  // A review's where-used index reads every object's references, and resolving a call reads the
+  // class's members; both are cached by source.
   let n = 0;
   for (const [key, v] of active) {
-    objectRefs(key, idx.version(key, v));
-    if (++n % 25 === 0) await nextTurn();
+    const ver = idx.version(key, v);
+    objectRefs(key, ver);
+    warmMembers(key, ver);
+    if (++n % 10 === 0) await nextTurn();
   }
   return files.length;
 }

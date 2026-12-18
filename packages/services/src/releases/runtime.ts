@@ -1,0 +1,48 @@
+/**
+ * The release workflows' runtime (plan P8, ADR-023): the activities with what they send through, as
+ * the API (workflows embedded) and apps/worker both build them from the server's settings.
+ */
+import type { LandscapeIndex } from "@triage/core";
+import type { Db } from "@triage/db";
+import type { ActivityFn } from "@triage/workflows/engine";
+import type { EventBus } from "../bus";
+import { releaseActivities } from "./activities";
+import { linkKey } from "./links";
+import { smtpMailer } from "./mail";
+
+export interface ReleaseRuntimeOptions {
+  db: Db;
+  landscape: () => LandscapeIndex;
+  prepare?: ((system: string) => Promise<void>) | undefined;
+  bus?: EventBus | undefined;
+  /** Approval links are signed with a key derived from it. */
+  authSecret: string;
+  /** The web app's address, for links in messages. */
+  webUrl: string;
+  slackToken?: string | undefined;
+  smtpUrl?: string | undefined;
+  /** Opens a workspace's sealed Teams webhook. */
+  openSecret?: ((workspaceId: string, label: string, sealed: Buffer) => Promise<string>) | undefined;
+}
+
+export interface ReleaseRuntime {
+  activities: Record<string, ActivityFn>;
+  links: { key: Buffer; webUrl: string };
+}
+
+export function releaseRuntime(o: ReleaseRuntimeOptions): ReleaseRuntime {
+  const links = { key: linkKey(o.authSecret), webUrl: o.webUrl.replace(/\/$/, "") };
+  const activities = releaseActivities({
+    db: o.db,
+    landscape: o.landscape,
+    prepare: o.prepare,
+    bus: o.bus,
+    links,
+    delivery: {
+      slackToken: o.slackToken,
+      mail: o.smtpUrl ? smtpMailer(o.smtpUrl) : undefined,
+      openSecret: o.openSecret,
+    },
+  });
+  return { activities, links };
+}

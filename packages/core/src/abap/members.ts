@@ -25,8 +25,19 @@ interface ClassInfo {
 const infoCache = new Map<string, ClassInfo[] | undefined>();
 const parser = new ABAPParser();
 
-function classInfos(source: string): ClassInfo[] | undefined {
-  if (infoCache.has(source)) return infoCache.get(source);
+/**
+ * A class's main file with an empty implementation: members are declared in the definition, and on
+ * real code the implementation is most of the file (ZCL_EXCEL_WORKSHEET has thousands of lines of it).
+ * abaplint needs both parts to recognise a global class.
+ */
+function declarations(source: string): string {
+  const m = /^[ \t]*CLASS[ \t]+([^\s.]+)[ \t]+IMPLEMENTATION\b/im.exec(source);
+  return m ? `${source.slice(0, m.index)}CLASS ${m[1]} IMPLEMENTATION.\nENDCLASS.\n` : source;
+}
+
+function classInfos(full: string): ClassInfo[] | undefined {
+  if (infoCache.has(full)) return infoCache.get(full);
+  const source = declarations(full);
   let out: ClassInfo[] | undefined;
   try {
     const file = parser.parse([new MemoryFile("zinfo.clas.abap", source)]).output[0];
@@ -68,7 +79,7 @@ function classInfos(source: string): ClassInfo[] | undefined {
     out = undefined;
   }
   if (infoCache.size > 20_000) infoCache.clear();
-  infoCache.set(source, out);
+  infoCache.set(full, out);
   return out;
 }
 
@@ -99,6 +110,17 @@ export function paramsFromComment(source: string): Set<string> | undefined {
     if (side && name && !/^-+$/.test(name)) out.add(`${side}:${name}`);
   }
   return out;
+}
+
+/**
+ * Parses a class's or interface's definitions ahead of time (a system's warm-up), so the first plan or
+ * review that resolves members doesn't parse hundreds of classes while a server waits.
+ */
+export function warmMembers(key: string, ver: ObjectVersion | undefined): void {
+  const type = objectType(key);
+  if ((type !== "CLAS" && type !== "INTF") || !ver || ver.deleted) return;
+  const src = sourceOf(ver);
+  if (src) classInfos(src);
 }
 
 export class MemberResolver {

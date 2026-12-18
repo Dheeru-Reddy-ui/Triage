@@ -1,6 +1,7 @@
 import { runGate } from "../gate";
 import { applyChange, LandscapeIndex } from "../model/landscape";
 import type { Decision, GateResult, ImportRc, Landscape, SystemState } from "../model/types";
+import { runSteps, runStepsAsync, type StepOptions, type Steps } from "./steps";
 
 /**
  * Simulator v2 (planner policy v1, docs/planner-policy.md): imports transports run by run into each
@@ -24,6 +25,12 @@ export interface SimulationRequest {
   skip?: string[] | undefined;
   /** What-if: component levels per system (an upgrade), merged over the landscape's. */
   components?: Record<string, Record<string, string>> | undefined;
+  /**
+   * Per system, transports it already has that the landscape's import history doesn't record
+   * (TRiage's own deploys), in the order they arrived. They are applied before the first run without
+   * a review: they were reviewed when they were deployed. Only `steps` are reviewed and reported.
+   */
+  applied?: Record<string, readonly string[]> | undefined;
 }
 
 export interface RestorePoint {
@@ -176,7 +183,11 @@ function stepsOf(req: SimulationRequest): string[][] {
   throw new Error("a simulation needs an order or steps");
 }
 
-export function simulateImports(landscape: Landscape, req: SimulationRequest): Simulation {
+/**
+ * The simulation, one review at a time: it yields after each gate review, so the async driver can let
+ * a server answer other requests in between. A review of real code can take a second.
+ */
+function* simulation(landscape: Landscape, req: SimulationRequest): Steps<Simulation> {
   const base = req.components ? withComponents(landscape, req.components) : landscape;
   const steps = stepsOf(req);
   const systems = req.systems ?? defaultRoute(base);
@@ -187,8 +198,15 @@ export function simulateImports(landscape: Landscape, req: SimulationRequest): S
     let idx = new LandscapeIndex(L);
     idx.system(sid);
     let seq = 0;
+    for (const id of req.applied?.[sid] ?? []) {
+      idx.transport(id);
+      if (skip.has(id) || idx.isImported(id, sid)) continue;
+      L = withImport(L, idx, sid, id, 0, seq++);
+      idx = new LandscapeIndex(L);
+    }
     const imports: SimulatedImport[] = [];
-    steps.forEach((step, run) => {
+    for (let run = 0; run < steps.length; run++) {
+      const step = steps[run] as string[];
       const results = new Map<string, SimulatedImport>();
       const empty = (id: string) => ({
         transport: id,
@@ -212,7 +230,8 @@ export function simulateImports(landscape: Landscape, req: SimulationRequest): S
         .filter((x) => !skip.has(x) && !idx.isImported(x, sid));
       // Review each member against the system with the run's other members already in it; the
       // members after it do not replace what it carries yet.
-      const reviews = pending.map((id, k) => {
+      const reviews: Array<{ id: string; gate: GateResult }> = [];
+      for (const [k, id] of pending.entries()) {
         const own = carriedBy(idx, id);
         let Lx = L;
         let ix = idx;
@@ -222,8 +241,9 @@ export function simulateImports(landscape: Landscape, req: SimulationRequest): S
           ix = new LandscapeIndex(Lx);
         });
         // The change is imported now, ahead of the rest of the order.
-        return { id, gate: runGate(ix, { change: id, target: sid, pipeline: [id, ...rest] }) };
-      });
+        reviews.push({ id, gate: runGate(ix, { change: id, target: sid, pipeline: [id, ...rest] }) });
+        yield;
+      }
       const before = { L, idx };
       for (const { id, gate } of reviews) {
         if (gate.rc === 12) {
@@ -236,10 +256,26 @@ export function simulateImports(landscape: Landscape, req: SimulationRequest): S
         results.set(id, { ...empty(id), status: "imported", ...summary(gate), restorePoint: point });
       }
       for (const id of step) imports.push(results.get(id) as SimulatedImport);
-    });
+    }
     runs.push({ system: sid, imports, maxRc: maxRc(imports.map((x) => x.rc)) });
   }
   return { order: steps.flat(), steps, systems: runs, maxRc: maxRc(runs.map((r) => r.maxRc)) };
+}
+
+export function simulateImports(landscape: Landscape, req: SimulationRequest): Simulation {
+  return runSteps(simulation(landscape, req));
+}
+
+/**
+ * `simulateImports` for a server: the event loop turns between reviews, so other requests are
+ * answered while a long simulation runs. An aborted `signal` stops it at the next review.
+ */
+export function simulateImportsAsync(
+  landscape: Landscape,
+  req: SimulationRequest,
+  opts: StepOptions = {},
+): Promise<Simulation> {
+  return runStepsAsync(simulation(landscape, req), opts);
 }
 
 export interface WhatIfChange {

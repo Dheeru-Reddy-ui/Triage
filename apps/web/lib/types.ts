@@ -194,3 +194,205 @@ export interface ReviewSummary {
   via: string;
   createdAt: string;
 }
+
+/** The shapes of /v1/releases and friends (apps/api/src/releases.ts, packages/services/src/releases). */
+export type ReleaseStatus =
+  | "draft"
+  | "running"
+  | "waiting"
+  | "blocked"
+  | "deployed"
+  | "done"
+  | "rejected"
+  | "cancelled"
+  | "rolled_back"
+  | "rollback_failed";
+
+export type StageStatus =
+  | "pending"
+  | "running"
+  | "waiting"
+  | "passed"
+  | "blocked"
+  | "overridden"
+  | "failed"
+  | "skipped"
+  | "rejected"
+  | "rolled_back"
+  | "cancelled";
+
+export interface ReleaseRow {
+  id: string;
+  name: string;
+  kind: "normal" | "urgent";
+  status: ReleaseStatus;
+  items: number;
+  current: { id: string; kind: string; status: StageStatus } | null;
+  plannedFor: string | null;
+  createdBy: string | null;
+  via: string;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export type StageSpec =
+  | { id: string; kind: "validate" }
+  | { id: string; kind: "review" | "plan"; target: string }
+  | { id: string; kind: "simulate" | "window" | "deploy" | "verify"; system: string }
+  | { id: string; kind: "approval"; role: string; slaHours: number; escalateTo: string }
+  | { id: string; kind: "post_review"; role: string; withinHours: number; escalateTo: string };
+
+export interface ReleaseStage {
+  id: string;
+  kind: StageSpec["kind"];
+  status: StageStatus;
+  detail: Record<string, unknown> | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  spec: StageSpec | null;
+  request: {
+    role: string;
+    dueAt: string | null;
+    afterDeploy: boolean;
+    escalations: number;
+    escalatedTo: string | null;
+    delegatedTo: string | null;
+    status: string;
+  } | null;
+}
+
+export interface ReleaseDetail {
+  id: string;
+  name: string;
+  kind: "normal" | "urgent";
+  status: ReleaseStatus;
+  route: { test: string; production: string };
+  manifestHash: string | null;
+  plannedFor: string | null;
+  createdBy: string | null;
+  createdById: string | null;
+  via: string;
+  createdAt: string | null;
+  submittedAt: string | null;
+  finishedAt: string | null;
+  items: Array<{ id: string; kind: string; ref: string; version: string | null; title: string | null }>;
+  stages: ReleaseStage[];
+  approvals: Array<{
+    id: string;
+    stageId: string;
+    decision: "approve" | "reject";
+    actor: string | null;
+    actorId: string;
+    role: string;
+    via: string;
+    manifestHash: string;
+    comment: string | null;
+    counted: boolean;
+    signed: boolean;
+    at: string | null;
+  }>;
+  overrides: Array<{
+    id: string;
+    stageId: string;
+    kind: string;
+    actor: string | null;
+    justification: string;
+    at: string | null;
+  }>;
+  deployments: Array<{
+    id: string;
+    itemId: string;
+    system: string;
+    kind: string;
+    ref: string;
+    version: string | null;
+    status: string;
+    rc: number | null;
+    message: string | null;
+    at: string | null;
+    rolledBackAt: string | null;
+  }>;
+  rollbacks: Array<{ id: string; deploymentId: string; at: string | null }>;
+  notifications: Array<{
+    channel: string;
+    recipient: string;
+    subject: string | null;
+    status: string;
+    error: string | null;
+    at: string | null;
+  }>;
+}
+
+export interface ApprovalAsk {
+  releaseId: string;
+  releaseName: string;
+  kind: string;
+  stageId: string;
+  role: string;
+  dueAt: string;
+  afterDeploy: boolean;
+  escalations: number;
+}
+
+export interface ReleaseProposal {
+  status: "ready";
+  route: { test: string; production: string };
+  window: {
+    opensAt: string;
+    closesAt: string | null;
+    openNow: boolean;
+    freeze: { reason: string; until: string } | null;
+  };
+  name: string;
+  items: Array<{ ref: string; description: string | null; decision: string; rc: number }>;
+  left: Array<{ ref: string; reason: string }>;
+  /** Waiting past the oldest the autopilot simulates: a later proposal looks at them. */
+  more: number;
+  notes: string[];
+  basis: string;
+}
+
+/** What `/v1/releases/proposal` answers: the proposal, or 202 while TRiage still simulates it. */
+export type ProposalAnswer = ReleaseProposal | { status: "preparing"; retryAfter: number };
+
+export interface CalendarView {
+  defaults: boolean;
+  windows: Array<{
+    id: string;
+    name: string;
+    systems: string[];
+    days: number[];
+    start: string;
+    durationMinutes: number;
+    timeZone: string;
+    createdBy: string | null;
+  }>;
+  freezes: Array<{
+    id: string;
+    systems: string[];
+    startsAt: string;
+    endsAt: string;
+    reason: string;
+    createdBy: string | null;
+  }>;
+}
+
+export interface IntegrationsView {
+  slack: {
+    enabled: boolean;
+    teamId: string;
+    channel: string;
+    people: Array<{ slackUserId: string; userId: string; name: string | null }>;
+  } | null;
+  teams: { enabled: boolean; host: string | null } | null;
+  email: { enabled: boolean; to: string[] } | null;
+  server: { slack: boolean; email: boolean };
+}
+
+export interface ApprovalLinkView {
+  claims: { stageId: string; expiresAt: string };
+  release: ReleaseDetail;
+  stage: ReleaseStage;
+  canDecide: boolean;
+  current: boolean;
+}

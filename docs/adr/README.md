@@ -3,7 +3,7 @@
 | ADR                                   | Decision                                                                          |
 | ------------------------------------- | --------------------------------------------------------------------------------- |
 | [001](001-monorepo.md)                | One monorepo with pnpm workspaces and Turborepo                                   |
-| [002](002-temporal.md)                | Temporal for release orchestration                                                |
+| [002](002-temporal.md)                | Temporal for release orchestration (amended by ADR-023)                           |
 | [003](003-llm-gateway.md)             | LiteLLM gateway, with roles and budgets owned by packages/ai                      |
 | [004](004-model-roles.md)             | Code names model roles, never models                                              |
 | [005](005-rls.md)                     | Tenant isolation with Postgres row-level security                                 |
@@ -24,3 +24,4 @@
 | [020](020-model-bakeoff.md)           | Model bake-off: protocol now, assignment once it runs                             |
 | [021](021-accounts-and-api-access.md) | Accounts, workspaces and API access: Better Auth in the API, tokens, quotas, BYOK |
 | [022](022-web-app-v2.md)              | Web app v2: data through the API, loading on demand, and what the budgets took    |
+| [023](023-workflow-engine.md)         | Release workflows on TRiage's own durable engine, and on Temporal by an adapter   |

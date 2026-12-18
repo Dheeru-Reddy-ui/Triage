@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Application services shared by api, worker, mcp and web (plan G.1): auth, workspaces, API tokens, quotas, BYOK keys, audit, demo workspaces.",
+  "description": "Application services shared by api, worker, mcp and web (plan G.1): auth, workspaces, API tokens, quotas, BYOK keys, audit, demo workspaces, releases and their workflow store.",
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts"
@@ -19,11 +19,15 @@
     "@triage/config": "workspace:*",
     "@triage/core": "workspace:*",
     "@triage/db": "workspace:*",
+    "@triage/workflows": "workspace:*",
     "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
-    "iovalkey": "0.4.0"
+    "iovalkey": "0.4.0",
+    "nodemailer": "10.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite-socket": "0.3.4",
+    "@triage/evals": "workspace:*",
     "@types/node": "^22.20.8",
     "tsx": "4.23.16",
     "typescript": "6.0.3",

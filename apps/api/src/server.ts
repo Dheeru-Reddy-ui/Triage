@@ -1,18 +1,26 @@
-import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { serve } from "@hono/node-server";
 import { aiFromEnv, KeyVault, loadRoles, parseKek, repoRoot, workspaceRouters } from "@triage/ai";
 import { standinRouter } from "@triage/ai/testing";
 import { loadDotEnv, loadEnv } from "@triage/config";
-import { warmTarget } from "@triage/core";
 import { ensurePartitions, openDatabase } from "@triage/db";
 import { demoLandscape } from "@triage/evals/demo";
 import { latestPublished } from "@triage/evals/published";
-import { prepareReview, realLandscape } from "@triage/ingest";
-import { createAuth, createBus, PgKeyStore, purgeExpiredDemos, WorkspaceRouters } from "@triage/services";
+import { landscapeSource, servedLandscape } from "@triage/ingest";
+import {
+  createAuth,
+  createBus,
+  PgKeyStore,
+  PgWorkflowStore,
+  purgeExpiredDemos,
+  releaseRuntime,
+  type WorkflowClient,
+  WorkspaceRouters,
+} from "@triage/services";
+import { Engine } from "@triage/workflows/engine";
+import { releaseWorkflows } from "@triage/workflows/release";
 import pino from "pino";
 import { createApp } from "./app";
-import type { ReviewDeps } from "./reviews";
 
 loadDotEnv();
 const env = loadEnv("api");
@@ -63,44 +71,47 @@ const auth = createAuth({
 
 // The landscape every workspace reads until it connects its own systems (P7): the Kestrel sample, plus
 // the replayed history of five open-source abapGit repositories when data/catalog has been built.
-const sample = demoLandscape();
-const catalog = join(repoRoot(), "data", "catalog", "abap.json");
-const useReal = env.TRIAGE_LANDSCAPE === "real" || (env.TRIAGE_LANDSCAPE === "auto" && existsSync(catalog));
-let landscape: ReviewDeps["landscape"] = () => sample;
-let prepare: ReviewDeps["prepare"];
-let about = "the Kestrel Retail sample landscape";
-if (useReal) {
-  const real = realLandscape(sample);
-  const repos = real.catalog.repos.length;
-  about = `the Kestrel Retail sample with the history of ${repos} open-source abapGit repositories replayed as ${real.catalog.transports.length.toLocaleString("en")} transports`;
-  landscape = () => real.landscape;
-  const loaded = new Map<string, Promise<void>>();
-  prepare = (target) => {
-    let p = loaded.get(target);
-    if (!p) {
-      p = prepareReview(real, target).then(async (n) => {
-        log.info({ target, versions: n }, "real code loaded");
-        // Parse the system once, yielding as it goes, so neither the first review nor a release
-        // simulation parses it while other requests wait.
-        const started = performance.now();
-        const files = await warmTarget(real.landscape, target);
-        log.info({ target, files, ms: Math.round(performance.now() - started) }, "code parsed for reviews");
-      });
-      loaded.set(target, p);
-    }
-    return p;
-  };
-  // Load QA's and production's code in the background, so the first review doesn't wait for it.
-  for (const s of real.landscape.systems)
-    if (s.role === "QAS" || s.role === "PRD")
-      void prepare(s.sid).catch((e) => log.error({ err: e }, "loading code failed"));
-  log.info(
-    { transports: real.landscape.transports.length },
-    "landscape: Kestrel sample plus replayed history",
-  );
-}
+const served = servedLandscape(demoLandscape(), {
+  mode: env.TRIAGE_LANDSCAPE,
+  root: repoRoot(),
+  log,
+  preload: true,
+});
+const { landscape, prepare, about } = served;
 
 const bus = createBus(env.VALKEY_URL, (e) => log.warn({ err: e }, "valkey"));
+
+// One landscape index for the routes and the release activities.
+const land = landscapeSource({ landscape, prepare, about });
+
+// Release workflows (P8, ADR-023). The API records starts and signals; TRiage's engine runs them here
+// (embedded, development) or on apps/worker (worker), or Temporal runs them (temporal).
+const runtime = releaseRuntime({
+  db,
+  landscape: () => land.index(),
+  prepare: (s) => land.prepare(s),
+  bus,
+  authSecret: env.AUTH_SECRET,
+  webUrl: env.TRIAGE_PUBLIC_URL,
+  slackToken: env.SLACK_BOT_TOKEN,
+  smtpUrl: env.SMTP_URL,
+  openSecret: (ws, label, sealed) => vault.openFor(ws, label, sealed),
+});
+const engine = new Engine({
+  store: new PgWorkflowStore(db),
+  workflows: releaseWorkflows,
+  activities: runtime.activities,
+  owner: `api-${process.pid}`,
+  log: (msg, data) => log.info(data ?? {}, msg),
+});
+const stopEngine = env.TRIAGE_WORKFLOWS === "embedded" ? engine.loop(1_000) : undefined;
+let workflows: WorkflowClient = engine;
+if (env.TRIAGE_WORKFLOWS === "temporal") {
+  const { connectTemporal, temporalWorkflows } = await import("@triage/workflows/temporal/client");
+  const client = await connectTemporal({ address: env.TEMPORAL_ADDRESS, namespace: env.TEMPORAL_NAMESPACE });
+  workflows = temporalWorkflows(client, env.TEMPORAL_TASK_QUEUE);
+}
+log.info({ workflows: env.TRIAGE_WORKFLOWS }, "release workflows");
 
 const app = createApp({
   aiMode: env.TRIAGE_AI_MODE,
@@ -125,10 +136,17 @@ const app = createApp({
     // Prompt Guard 2 only when apps/ml is deployed; the pattern screen runs either way.
     guardUrl: process.env.ML_URL ? env.ML_URL : undefined,
   },
+  land,
+  releases: {
+    workflows,
+    linkKey: runtime.links.key,
+    slackSigningSecret: env.SLACK_SIGNING_SECRET,
+    server: { slack: Boolean(env.SLACK_BOT_TOKEN), email: Boolean(env.SMTP_URL) },
+  },
   evals: () => latestPublished(),
 });
 
-// Hourly upkeep until the Temporal schedules of P8: next months' partitions, expired demo workspaces.
+// Hourly upkeep: next months' partitions, expired demo workspaces.
 async function upkeep() {
   try {
     await ensurePartitions(db);
@@ -151,7 +169,10 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     log.info({ signal }, "shutting down");
     clearInterval(timer);
     server.close(
-      () => void Promise.allSettled([bus.close(), database.close()]).finally(() => process.exit(0)),
+      () =>
+        void (stopEngine?.() ?? Promise.resolve())
+          .then(() => Promise.allSettled([bus.close(), database.close()]))
+          .finally(() => process.exit(0)),
     );
   });
 }

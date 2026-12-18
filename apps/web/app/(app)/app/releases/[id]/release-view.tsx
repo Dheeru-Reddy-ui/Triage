@@ -1,23 +1,27 @@
 "use client";
 
 import {
-  ApprovalSignature,
   Badge,
   Button,
   cn,
   EmptyState,
   ErrorState,
+  Field,
   Input,
   Panel,
   RC_MEANING,
+  Select,
   SkeletonLines,
   StatusPill,
 } from "@triage/ui";
 import { CheckCircle2, CircleDashed, Download, Lock, Plus, X, XCircle } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { parseAsArrayOf, parseAsString, useQueryStates } from "nuqs";
-import { useId, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
+import { FormError } from "@/components/auth-shell";
 import { PlanGraph } from "@/components/graphs";
+import { api } from "@/lib/client-api";
 import { DEMO_RELEASE } from "@/lib/nav";
 import { useReleasePreview } from "@/lib/queries";
 import type { ReleasePreview, SimulatedImport } from "@/lib/types";
@@ -44,7 +48,9 @@ type StageState = "done" | "blocked" | "waiting" | "later";
 function Stage({ title, state, detail }: { title: string; state: StageState; detail: string }) {
   const Icon =
     state === "done" ? CheckCircle2 : state === "blocked" ? XCircle : state === "later" ? Lock : CircleDashed;
-  const word = { done: "done", blocked: "blocked", waiting: "waiting", later: "from P8" }[state];
+  const word = { done: "done", blocked: "blocked", waiting: "waiting", later: "once the release exists" }[
+    state
+  ];
   return (
     <li className="flex min-w-40 flex-1 flex-col gap-1 rounded-md border border-border p-3">
       <span className="flex items-center gap-1.5 text-sm font-medium">
@@ -67,12 +73,78 @@ function Stage({ title, state, detail }: { title: string; state: StageState; det
   );
 }
 
+/** Turns the planned changes into a release: its workflow starts at once (P8). */
+function CreateRelease({ data, blocked }: { data: ReleasePreview; blocked: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await api<{ id: string }>("/releases", {
+        method: "POST",
+        body: {
+          name: String(f.get("name") ?? "").trim(),
+          kind: String(f.get("kind") ?? "normal"),
+          production: data.target,
+          items: data.plan.order.map((ref) => ({ kind: "transport", ref })),
+        },
+      });
+      router.push(`/app/releases/${r.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The release couldn't be created.");
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 text-sm">
+      <Field label="Name">
+        {(p) => (
+          <Input
+            {...p}
+            name="name"
+            required
+            maxLength={120}
+            defaultValue={`Release ${new Date().toISOString().slice(0, 10)}`}
+          />
+        )}
+      </Field>
+      <Field label="Route">
+        {(p) => (
+          <Select {...p} name="kind" defaultValue="normal">
+            <option value="normal">Normal: QA and the CAB approve, then the next change window</option>
+            <option value="urgent">
+              Urgent fix: the CAB alone, no window, a review within 24 hours after
+            </option>
+          </Select>
+        )}
+      </Field>
+      <p className="text-xs text-ink-muted">
+        {data.plan.order.length} transport{data.plan.order.length === 1 ? "" : "s"} in the planned order, into{" "}
+        {data.target}. The release reviews, plans and simulates them again before anything moves.
+      </p>
+      {blocked ? (
+        <p className="rounded-md bg-warn-soft px-3 py-2 text-xs text-warn">
+          The plan has blockers: the release will stop at them until someone with the right to deploy
+          overrides them with a reason.
+        </p>
+      ) : null}
+      <FormError message={error} />
+      <Button type="submit" size="sm" className="self-start" disabled={busy || data.plan.order.length === 0}>
+        {busy ? "Creating…" : "Create the release"}
+      </Button>
+    </form>
+  );
+}
+
 /**
- * A release preview (I.4 screen 5): the stages, the plan as a graph, the simulated imports along the
- * route, the approvals it will need and its evidence. Deploy and rollback come with the release
- * workflow (P8).
+ * Planning a release (I.4 screen 5): the stages, the plan as a graph, the simulated imports along the
+ * route and its evidence; then the release itself, a durable workflow (P8).
  */
-export function ReleaseView() {
+export function ReleaseView({ canCreate = false }: { canCreate?: boolean }) {
   const [f, setF] = useQueryStates(FILTERS, { history: "replace" });
   const asked = [...new Set(f.changes.map((c) => c.trim().toUpperCase()).filter(Boolean))].slice(0, 40);
   const { data, isPending, isError, error, refetch } = useReleasePreview(f.target, asked);
@@ -197,8 +269,8 @@ export function ReleaseView() {
                   detail={`RC ${s.maxRc}: ${RC_MEANING[s.maxRc] ?? ""}`}
                 />
               ))}
-              <Stage title="Approvals" state="later" detail="CAB, QA evidence, release manager" />
-              <Stage title={`Deploy to ${data.target}`} state="later" detail="in a booked window" />
+              <Stage title="Approvals" state="later" detail="QA, then the CAB" />
+              <Stage title={`Deploy to ${data.target}`} state="later" detail="in the next change window" />
             </ol>
           </section>
 
@@ -256,25 +328,14 @@ export function ReleaseView() {
             </Panel>
 
             <div className="flex flex-col gap-6">
-              <Panel id="approvals" title="Approvals">
-                <div className="flex flex-col gap-2">
-                  <ApprovalSignature
-                    state="pending"
-                    signature={{ signer: "Sara", role: "QA", method: "passkey" }}
-                  />
-                  <ApprovalSignature
-                    state="pending"
-                    signature={{ signer: "Arjun", role: "CAB approver", method: "passkey" }}
-                  />
-                  <ApprovalSignature
-                    state="pending"
-                    signature={{ signer: "Meera", role: "Release manager", method: "passkey" }}
-                  />
-                  <p className="text-xs text-ink-subtle">
-                    Approvals are signals to the release workflow, signed over the release manifest; they
-                    arrive with it in the next phase.
+              <Panel id="create" title="Create the release">
+                {canCreate ? (
+                  <CreateRelease data={data} blocked={planBlocked} />
+                ) : (
+                  <p className="text-sm text-ink-muted">
+                    Your role can plan releases but not create them: a release manager or an admin can.
                   </p>
-                </div>
+                )}
               </Panel>
               <Panel id="evidence" title="Evidence">
                 <div className="flex flex-col gap-3 text-sm">
@@ -285,17 +346,6 @@ export function ReleaseView() {
                     <Button size="sm" variant="secondary" onClick={() => download(data)}>
                       <Download aria-hidden="true" />
                       Download the evidence
-                    </Button>
-                    <Button size="sm" disabled title="Deploy arrives with the release workflow (P8)">
-                      Deploy
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled
-                      title="Rollback arrives with the release workflow (P8)"
-                    >
-                      Roll back
                     </Button>
                   </div>
                 </div>

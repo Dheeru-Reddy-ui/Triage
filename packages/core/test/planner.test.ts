@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { planImports, smallestSafeBundle } from "../src/planner/plan";
+import { nextTurn } from "../src/abap/workspace";
+import { planImports, planImportsAsync, smallestSafeBundle } from "../src/planner/plan";
 import {
   del,
   hero,
@@ -282,6 +283,21 @@ ENDCLASS.
     );
     // The unrelated hero transports in the queue are not added.
     expect(plan.order).not.toContain(T224);
+  });
+});
+
+describe("planImportsAsync", () => {
+  it("plans the same without holding the event loop", async () => {
+    const req = { target: "K4P", change: T231 };
+    const order: string[] = [];
+    const running = planImportsAsync(hero(), req).then((plan) => {
+      order.push("plan");
+      return plan;
+    });
+    await nextTurn();
+    order.push("another request");
+    expect(await running).toEqual(planImports(hero(), req));
+    expect(order).toEqual(["another request", "plan"]);
   });
 });
 

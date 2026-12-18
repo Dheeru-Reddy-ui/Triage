@@ -228,6 +228,46 @@ describe("states a few changes from a parsed one", () => {
     expect(introduced(r.before, r.after)).toEqual([]);
   });
 
+  it("checks only what the later import can alter, not what the earlier ones affected", () => {
+    const other = clas("zcl_other", "    CLASS-METHODS ping.", "  METHOD ping. ENDMETHOD.");
+    const otherUser = prog("zother_user", "zcl_other=>ping( ).");
+    const start = [...base, other, otherUser];
+    const ws = new AbapWorkspace(start, opts);
+    // The earlier import changes ZCL_OTHER, which ZOTHER_USER uses; the later one changes ZCALLER.
+    const changedOther = clas(
+      "zcl_other",
+      "    CLASS-METHODS ping.\n    CLASS-METHODS pong.",
+      "  METHOD ping. ENDMETHOD.\n  METHOD pong. ENDMETHOD.",
+    );
+    const prevState = [util, user, caller, changedOther, otherUser];
+    const nextState = [
+      util,
+      user,
+      prog("zcaller", "zcl_user=>go( ).\nzcl_util=>run( 2 )."),
+      changedOther,
+      otherUser,
+    ];
+    const r = ws.compareBetween(prevState, nextState);
+    // ZCALLER and ZCL_OTHER, not ZOTHER_USER: its issues are the same in both states.
+    expect(r.checked).toBe(2);
+    expect(introduced(r.before, r.after)).toEqual(
+      introduced(checkFiles(prevState, opts), checkFiles(nextState, opts)),
+    );
+  });
+
+  it("checks what an earlier import added against what the later one changes", () => {
+    const ws = new AbapWorkspace(base, opts);
+    // The earlier import adds a program that calls RUN; the later one takes RUN away.
+    const added = prog("zadded", "zcl_util=>run( 1 ).");
+    const r = ws.compareBetween([...base, added], [second, user, caller, added]);
+    const full = introduced(
+      checkFiles([...base, added], opts),
+      checkFiles([second, user, caller, added], opts),
+    );
+    expect(full.some((i) => i.includes("ZADDED"))).toBe(true);
+    expect(introduced(r.before, r.after)).toEqual(full);
+  });
+
   it("uses a parsed state close by instead of parsing another", () => {
     const parsed = workspaceFor(base, opts);
     const parses = statesParsed();

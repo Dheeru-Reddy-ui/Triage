@@ -112,6 +112,17 @@ describe("BYOK", () => {
     await expect(new KeyVault(kek(), store).reveal("w2", "groq")).rejects.toThrow();
   });
 
+  it("seals other workspace secrets under the workspace's data key, bound to their use", async () => {
+    const vault = new KeyVault(kek(), new MemoryKeyStore());
+    const url = "https://example.webhook.office.com/webhookb2/test-0000";
+    const sealed = await vault.sealFor("w1", "teams-webhook", url);
+    expect(sealed.toString("utf8")).not.toContain("webhook.office.com");
+    expect(await vault.openFor("w1", "teams-webhook", sealed)).toBe(url);
+    // Not as another use, not in another workspace.
+    await expect(vault.openFor("w1", "slack-token", sealed)).rejects.toThrow();
+    await expect(vault.openFor("w2", "teams-webhook", sealed)).rejects.toThrow();
+  });
+
   it("routes a workspace with its own key through that key, and others through the shared one", async () => {
     const { mock, registry, time } = await start();
     const shared = testKeys(registry);

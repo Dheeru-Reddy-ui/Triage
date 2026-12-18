@@ -1,6 +1,7 @@
 # ADR-002: Temporal for release orchestration
 
-- Status: accepted
+- Status: accepted; amended by [ADR-023](023-workflow-engine.md): the release workflow runs on TRiage's own
+  engine on Postgres by default, and on Temporal through an adapter
 - Date: 2026-12-15
 
 ## Context

@@ -38,6 +38,12 @@ export function LiveEvents() {
             },
           });
       });
+      es.addEventListener("release.updated", (ev) => {
+        const e = JSON.parse((ev as MessageEvent<string>).data) as { data?: { id?: string } };
+        if (e.data?.id) void client.invalidateQueries({ queryKey: ["release", e.data.id] });
+        // The list, the inbox and the autopilot's proposal are server-rendered.
+        if (window.location.pathname === "/app/releases") router.refresh();
+      });
       for (const type of SETTINGS_EVENTS) es.addEventListener(type, () => router.refresh());
       es.onerror = () => {
         es?.close();

@@ -545,15 +545,23 @@ export class AbapWorkspace {
 
   /** Objects whose files differ between this workspace's state and `target`. */
   private changedIn(target: ReadonlyMap<string, WorkspaceFile>): Set<string> {
+    return this.changedBetween(this.files, target);
+  }
+
+  /** Objects whose files differ between two states. */
+  private changedBetween(
+    a: ReadonlyMap<string, WorkspaceFile>,
+    b: ReadonlyMap<string, WorkspaceFile>,
+  ): Set<string> {
     const changed = new Set<string>();
-    for (const [name, f] of target) {
-      const was = this.files.get(name);
+    for (const [name, f] of b) {
+      const was = a.get(name);
       if (was?.content === f.content) continue;
       const id = this.ownerOf(was ?? f);
       if (id) changed.add(id);
     }
-    for (const [name, f] of this.files) {
-      if (target.has(name)) continue;
+    for (const [name, f] of a) {
+      if (b.has(name)) continue;
       const id = this.ownerOf(f);
       if (id) changed.add(id);
     }
@@ -571,17 +579,23 @@ export class AbapWorkspace {
 
   /**
    * `compare` for a state this workspace does not hold, `prev`, that is a few changes away from the one
-   * it does (a release simulation: the target after the release's earlier imports). Every object whose
-   * analysis can differ between the three states is checked in `prev` and in `next`; any other object
-   * has the same issues in all three, so `after` minus `before` is again what `next` introduces.
+   * it does (a release simulation: the target after the release's earlier imports). Everything either
+   * state changes is applied and its analysis invalidated, but only what can differ between `prev` and
+   * `next` is checked in both: what the step from one to the other changes and what depends on it, and
+   * the objects the earlier imports changed, whose uses this workspace's index doesn't know. The other
+   * objects the earlier imports affect have the same issues in both states, so `after` minus `before`
+   * is again what `next` introduces. A simulation's later imports no longer re-check its earlier ones'
+   * dependents.
    */
   compareBetween(prev: readonly WorkspaceFile[], next: readonly WorkspaceFile[]): Comparison {
     const from = byName(prev);
     const to = byName(next);
-    const changed = new Set([...this.changedIn(from), ...this.changedIn(to)]);
-    if (changed.size === 0) return { before: [], after: [], checked: 0 };
-    const { check, definitions } = this.affected(changed, new Map([...from, ...to]));
-    const ids = [...check].sort();
+    const step = this.changedBetween(from, to);
+    if (step.size === 0) return { before: [], after: [], checked: 0 };
+    const drift = this.changedIn(from);
+    const merged = new Map([...from, ...to]);
+    const { check, definitions } = this.affected(new Set([...drift, ...this.changedIn(to)]), merged);
+    const ids = [...new Set([...this.affected(step, merged).check, ...drift])].sort();
     let current: ReadonlyMap<string, WorkspaceFile> = this.files;
     try {
       this.apply(from, current);
@@ -592,7 +606,7 @@ export class AbapWorkspace {
       current = to;
       this.invalidate(check, definitions);
       const after = [...this.run(ids, to).values()].flat();
-      return { before, after, checked: check.size };
+      return { before, after, checked: ids.length };
     } finally {
       this.revert(current, check, definitions);
     }

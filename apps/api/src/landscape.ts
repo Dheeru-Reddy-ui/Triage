@@ -6,11 +6,10 @@ import {
   driftAlerts,
   importStats,
   type Landscape,
-  LandscapeIndex,
   pendingFor,
-  planImports,
+  planImportsAsync,
   routes,
-  simulateImports,
+  simulateImportsAsync,
 } from "@triage/core";
 import {
   findingsHeatmap,
@@ -30,41 +29,9 @@ import { type App, type Platform, principalOf } from "./platform";
  * its reviews stay its own.
  */
 
-export interface LandscapeSource {
-  index(): LandscapeIndex;
-  /** Loads what reviewing, planning or tracing against `target` reads (real code comes from git). */
-  prepare(target: string): Promise<void>;
-  /** Where the landscape comes from, for people. */
-  about: string;
-}
+import type { LandscapeSource } from "@triage/ingest";
 
-export function landscapeSource(o: {
-  landscape: () => Landscape;
-  prepare?: ((target: string) => Promise<void>) | undefined;
-  about?: string | undefined;
-}): LandscapeSource {
-  let idx: LandscapeIndex | undefined;
-  const prepared = new Map<string, Promise<void>>();
-  return {
-    index: () => {
-      idx ??= new LandscapeIndex(o.landscape());
-      return idx;
-    },
-    prepare: (target) => {
-      if (!o.prepare) return Promise.resolve();
-      let p = prepared.get(target);
-      if (!p) {
-        p = o.prepare(target).catch((e: unknown) => {
-          prepared.delete(target);
-          throw e;
-        });
-        prepared.set(target, p);
-      }
-      return p;
-    },
-    about: o.about ?? "the Kestrel Retail sample landscape",
-  };
-}
+export { type LandscapeSource, landscapeSource } from "@triage/ingest";
 
 const Problem = z.object({ error: z.string(), code: z.string().optional() });
 const errors = {
@@ -628,8 +595,8 @@ export function mountLandscape(app: App, land: LandscapeSource, platform: Platfo
       await land.prepare(target);
       const route = routeTo(L, target);
       for (const sid of route) if (sid !== target) await land.prepare(sid);
-      const plan = planImports(idx, { target, bundle: asked });
-      const simulation = simulateImports(L, { steps: plan.steps, systems: route });
+      const plan = await planImportsAsync(idx, { target, bundle: asked });
+      const simulation = await simulateImportsAsync(L, { steps: plan.steps, systems: route });
       const latest = new Map(
         (await latestReviews(platform.db, p.workspace.id, target)).map((r) => [r.change, r]),
       );

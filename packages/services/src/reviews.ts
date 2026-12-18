@@ -9,11 +9,11 @@ import { and, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { recordUsage } from "./quota";
 
 export type KeySource = "shared" | "byok" | "none";
-export type Via = "ui" | "api" | "demo" | "github" | "cli" | "mcp";
+export type Via = "ui" | "api" | "demo" | "github" | "cli" | "mcp" | "release";
 
 export interface ReviewMeta {
   via: Via;
-  actorType: "user" | "token" | "demo";
+  actorType: "user" | "token" | "demo" | "system";
   actorId: string | null;
   actorName?: string | null;
   keySource: KeySource;

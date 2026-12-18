@@ -3,21 +3,26 @@ import type { Workspace } from "@/lib/me";
 
 type Plan = Workspace["plan"];
 
-/** `phase`: the build plan phase that delivers it; none for what the plan names but doesn't schedule. */
+/** `phase`: the build plan phase that delivers it, or "live"; none for what the plan names but doesn't schedule. */
 const ITEMS: Array<{ name: string; what: string; plan: Plan; phase?: string }> = [
   {
     name: "Email approvals",
     what: "Approve or reject a release from a signed email link",
     plan: "free",
-    phase: "P8",
+    phase: "live",
   },
   {
     name: "Slack",
-    what: "Approvals as buttons in a channel, review results as messages",
+    what: "Approvals as buttons in a channel; review results as messages arrive in P15",
     plan: "team",
-    phase: "P8",
+    phase: "live",
   },
-  { name: "Microsoft Teams", what: "Approvals as adaptive cards", plan: "team", phase: "P8" },
+  {
+    name: "Microsoft Teams",
+    what: "Approvals as adaptive cards with a signed link",
+    plan: "team",
+    phase: "live",
+  },
   {
     name: "Webhooks",
     what: "Signed events with retries, a delivery log and replay",
@@ -47,7 +52,7 @@ const ITEMS: Array<{ name: string; what: string; plan: Plan; phase?: string }> =
 
 const RANK: Record<Plan, number> = { free: 0, team: 1, enterprise: 2 };
 
-/** What TRiage connects to (I.4 screen 9), by plan, and when each arrives. Nothing here is live yet. */
+/** What TRiage connects to (I.4 screen 9), by plan, and when each arrives. Approval channels are live (P8). */
 export function IntegrationsSection({ plan, demo }: { plan: Plan; demo: boolean }) {
   return (
     <Card>
@@ -67,7 +72,11 @@ export function IntegrationsSection({ plan, demo }: { plan: Plan; demo: boolean 
                 {included ? null : (
                   <Badge tone="outline">{i.plan === "team" ? "Team" : "Enterprise"} plan</Badge>
                 )}
-                <Badge tone="neutral">{i.phase ? `Arrives in ${i.phase}` : "Not scheduled yet"}</Badge>
+                {i.phase === "live" ? (
+                  <Badge tone="pass">Set up above</Badge>
+                ) : (
+                  <Badge tone="neutral">{i.phase ? `Arrives in ${i.phase}` : "Not scheduled yet"}</Badge>
+                )}
               </li>
             );
           })}

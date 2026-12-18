@@ -2,18 +2,19 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { CLIENT_ADDRESS_HEADER, MemoryBus, ServiceError } from "@triage/services";
 import { mountAccount } from "./account";
 import { mountEvents } from "./events";
-import { landscapeSource, mountLandscape } from "./landscape";
+import { type LandscapeSource, landscapeSource, mountLandscape } from "./landscape";
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
+import { mountReleases, type ReleaseApiDeps } from "./releases";
 import { mountReviews, type ReviewDeps } from "./reviews";
 
 /**
  * The public API (/v1, OpenAPI 3.1 generated from zod): health, service metadata, the OpenAPI
  * document, accounts and tokens (P6), reviews (P4, P6), the eval report (P5), and the landscape,
- * dashboard, release preview and workspace events (P7). Better Auth serves /api/auth. Later phases
- * mount releases, policies and the rest.
+ * dashboard, release preview and workspace events (P7), and releases, the calendar, approval channels
+ * and Slack's button presses (P8). Better Auth serves /api/auth. Later phases mount policies and the rest.
  */
 
-export const API_VERSION = "0.3.0";
+export const API_VERSION = "0.4.0";
 
 const Health = z
   .object({
@@ -46,6 +47,10 @@ export interface AppOptions {
   platform?: Platform | undefined;
   /** Mounts /v1/changes and /v1/reviews (P4, P6). */
   reviews?: ReviewDeps | undefined;
+  /** The landscape the routes read, when the server shares it with its workflow activities. */
+  land?: LandscapeSource | undefined;
+  /** Mounts /v1/releases, /v1/approvals, /v1/calendar and /v1/integrations (P8). Needs reviews. */
+  releases?: ReleaseApiDeps | undefined;
   /** Mounts /v1/evals/latest (P5): the latest published eval report, read on every request. */
   evals?: (() => Record<string, unknown> | undefined) | undefined;
 }
@@ -116,9 +121,10 @@ export function createApp(options: AppOptions = {}) {
   }
   if (options.reviews) {
     if (!platform) throw new Error("reviews need the platform: every review is authorized and stored");
-    const land = landscapeSource(options.reviews);
+    const land = options.land ?? landscapeSource(options.reviews);
     mountLandscape(app, land, platform);
     mountReviews(app, options.reviews, platform, land);
+    if (options.releases) mountReleases(app, platform, land, options.releases);
   }
 
   const evals = options.evals;

@@ -9,10 +9,16 @@
 import Valkey from "iovalkey";
 
 export type WorkspaceEventType =
-  "review.completed" | "tokens.changed" | "keys.changed" | "workspace.changed" | "members.changed";
+  | "review.completed"
+  | "release.updated"
+  | "tokens.changed"
+  | "keys.changed"
+  | "workspace.changed"
+  | "members.changed";
 
 export const EVENT_TYPES: readonly WorkspaceEventType[] = [
   "review.completed",
+  "release.updated",
   "tokens.changed",
   "keys.changed",
   "workspace.changed",

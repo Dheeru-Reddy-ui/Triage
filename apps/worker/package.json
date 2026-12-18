@@ -1,0 +1,33 @@
+{
+  "name": "@triage/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs TRiage's release workflows outside the API (plan P8, ADR-023): TRiage's engine on the shared Postgres, or a Temporal worker on its task queue.",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@temporalio/activity": "1.28.0",
+    "@temporalio/common": "1.28.0",
+    "@temporalio/worker": "1.28.0",
+    "@triage/ai": "workspace:*",
+    "@triage/config": "workspace:*",
+    "@triage/db": "workspace:*",
+    "@triage/evals": "workspace:*",
+    "@triage/ingest": "workspace:*",
+    "@triage/services": "workspace:*",
+    "@triage/workflows": "workspace:*",
+    "pino": "10.4.0",
+    "tsx": "4.23.16"
+  },
+  "devDependencies": {
+    "@temporalio/testing": "1.28.0",
+    "@types/node": "^22.15.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

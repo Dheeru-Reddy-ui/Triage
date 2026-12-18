@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { statesParsed } from "../src/abap/workspace";
+import { nextTurn, statesParsed } from "../src/abap/workspace";
 import { warmTarget } from "../src/gate";
-import { defaultRoute, rollbackTo, simulateImports, whatIf } from "../src/planner/simulate";
+import {
+  defaultRoute,
+  rollbackTo,
+  simulateImports,
+  simulateImportsAsync,
+  whatIf,
+} from "../src/planner/simulate";
 import { hero, heroWith, landscape, mod, obj, staticClass, T224, T231, tr } from "./support/build";
 
 const statusOf = (sim: ReturnType<typeof simulateImports>, sid: string) =>
@@ -147,6 +153,48 @@ describe("simulateImports", () => {
       ["K4DK900730", 0, 8],
       ["K4DK900731", 1, 0],
     ]);
+  });
+
+  it("applies what a system already has without reviewing it again", () => {
+    // TRiage deployed the method's class to K4P earlier; the report now imports cleanly on top of it.
+    const sim = simulateImports(hero(), { order: [T231], systems: ["K4P"], applied: { K4P: [T224] } });
+    expect(statusOf(sim, "K4P")).toEqual([[T231, "imported", 0]]);
+    expect(sim.order).toEqual([T231]);
+    // Its restore point covers the report alone: undoing it leaves the deployed class in place.
+    expect(sim.systems[0]?.imports[0]?.restorePoint?.objects).toEqual([
+      { key: "PROG:ZR_SD_PRICING", before: 1, after: 2 },
+    ]);
+    // Applied only where it was deployed: K4Q still lacks the method.
+    const q = simulateImports(hero(), { order: [T231], systems: ["K4Q", "K4P"], applied: { K4P: [T224] } });
+    expect(statusOf(q, "K4Q")).toEqual([[T231, "imported", 8]]);
+    expect(statusOf(q, "K4P")).toEqual([[T231, "imported", 0]]);
+  });
+
+  it("runs the same simulation without holding the event loop", async () => {
+    const req = { order: [T231, T224], systems: ["K4Q", "K4P"] };
+    const order: string[] = [];
+    const running = simulateImportsAsync(hero(), req).then((sim) => {
+      order.push("simulation");
+      return sim;
+    });
+    await nextTurn();
+    order.push("another request");
+    expect(await running).toEqual(simulateImports(hero(), req));
+    expect(order).toEqual(["another request", "simulation"]);
+    // At half duty it rests between reviews, with the same answer.
+    expect(await simulateImportsAsync(hero(), req, { duty: 0.5 })).toEqual(simulateImports(hero(), req));
+  });
+
+  it("stops at the next review once aborted", async () => {
+    const signal = {
+      aborted: false,
+      throwIfAborted() {
+        if (this.aborted) throw new Error("aborted");
+      },
+    };
+    const running = simulateImportsAsync(hero(), { order: [T231, T224] }, { signal });
+    signal.aborted = true;
+    await expect(running).rejects.toThrow(/abort/i);
   });
 
   it("needs an order or steps", () => {

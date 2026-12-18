@@ -130,8 +130,8 @@ export function QuotaMeter({
 export interface Signature {
   signer: string;
   role: string;
-  /** How it was given: a passkey assertion, a Slack or Teams button, or an email link. */
-  method: "passkey" | "slack" | "teams" | "email";
+  /** How it was given: a passkey assertion, a Slack or Teams button, an email link, in the app or a signed link. */
+  method: "passkey" | "slack" | "teams" | "email" | "app" | "link";
   at?: string | undefined;
   /** SHA-256 of the release manifest the signature covers. */
   manifestHash?: string | undefined;
@@ -139,7 +139,14 @@ export interface Signature {
   verified?: boolean | undefined;
 }
 
-const METHOD = { passkey: "passkey", slack: "Slack", teams: "Teams", email: "email link" } as const;
+const METHOD = {
+  passkey: "passkey",
+  slack: "Slack",
+  teams: "Teams",
+  email: "email link",
+  app: "in the app",
+  link: "signed link",
+} as const;
 
 /** One approval: who, as what, how, and whether the signature over the manifest verified. */
 export function ApprovalSignature({
@@ -148,7 +155,8 @@ export function ApprovalSignature({
   className,
 }: {
   signature: Signature;
-  state: "pending" | "signed" | "failed";
+  /** rejected: the signer said no. */
+  state: "pending" | "signed" | "failed" | "rejected";
   className?: string;
 }) {
   const s = signature;
@@ -156,7 +164,7 @@ export function ApprovalSignature({
     <div className={cn("flex items-start gap-3 rounded-sm border border-border p-3", className)}>
       {state === "pending" ? (
         <Clock aria-hidden="true" className="mt-0.5 size-4 text-ink-subtle" />
-      ) : state === "failed" ? (
+      ) : state === "failed" || state === "rejected" ? (
         <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 text-block" />
       ) : s.method === "passkey" ? (
         <Fingerprint aria-hidden="true" className="mt-0.5 size-4 text-pass" />
@@ -169,10 +177,10 @@ export function ApprovalSignature({
         </span>
         <span className="text-xs text-ink-muted">
           {state === "pending"
-            ? `Waiting for approval by ${METHOD[s.method]}`
+            ? `Waiting for approval ${s.method === "app" ? "" : "by "}${METHOD[s.method]}`
             : state === "failed"
               ? "The signature did not verify against the manifest"
-              : `Approved by ${METHOD[s.method]}${s.at ? ` at ${s.at}` : ""}${s.verified ? ", signature verified" : ""}`}
+              : `${state === "rejected" ? "Rejected" : "Approved"} ${s.method === "app" ? "" : "by "}${METHOD[s.method]}${s.at ? ` at ${s.at}` : ""}${s.verified ? ", signature verified" : ""}`}
         </span>
         {s.manifestHash ? (
           <span className="truncate font-mono text-xs text-ink-subtle" title={s.manifestHash}>

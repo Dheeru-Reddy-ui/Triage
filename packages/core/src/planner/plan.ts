@@ -6,6 +6,7 @@ import { isResolvable } from "../checks/dependency";
 import { GateContext } from "../gate/context";
 import { applyChange, LandscapeIndex } from "../model/landscape";
 import type { ChangeSet, Decision, Landscape } from "../model/types";
+import { runSteps, runStepsAsync, type StepOptions, type Steps } from "./steps";
 
 /**
  * Planner v2 (planner policy v1, docs/planner-policy.md): the import order of a bundle of
@@ -92,6 +93,11 @@ function describeRef(r: AbapRef): string {
 
 /** What a transport needs from other transports to work in the target. */
 export function needsOf(idx: LandscapeIndex, target: string, id: string): Need[] {
+  return runSteps(needsSteps(idx, target, id));
+}
+
+/** `needsOf` a step per object: a transport can carry hundreds, each a second's work on real code. */
+function* needsSteps(idx: LandscapeIndex, target: string, id: string): Steps<Need[]> {
   const ctx = new GateContext(idx, { change: id, target });
   const after = ctx.members("after");
   const before = ctx.members("before");
@@ -100,6 +106,7 @@ export function needsOf(idx: LandscapeIndex, target: string, id: string): Need[]
   const seen = new Set<string>();
   for (const item of ctx.change.items) {
     if (item.op !== "modify") continue;
+    yield;
     const ver = ctx.changeVersion(item.key);
     if (!ver || ver.deleted) continue;
     const old = ctx.version(item.key, "before");
@@ -116,11 +123,15 @@ export function needsOf(idx: LandscapeIndex, target: string, id: string): Need[]
       seen.add(`${item.key}|${what}`);
       let keys = candidateKeys(r.kind, r.name);
       if (r.memberKind === "field") keys = keys.filter((k) => /^(TABL|VIEW|DDLS):/.test(k));
-      const providers = inFlight.filter((t) => {
-        if (!t.items.some((i) => i.op === "modify" && keys.includes(i.key))) return false;
+      // Each transport that carries the object is checked in its own state, which can mean parsing
+      // its version of a large class: a step each.
+      const providers: typeof inFlight = [];
+      for (const t of inFlight) {
+        if (!t.items.some((i) => i.op === "modify" && keys.includes(i.key))) continue;
         const state = applyChange(ctx.after, t);
-        return resolveRef(r, state, new MemberResolver(idx, state)).status === "ok";
-      });
+        if (resolveRef(r, state, new MemberResolver(idx, state)).status === "ok") providers.push(t);
+        yield;
+      }
       const at = r.line > 0 ? ` (line ${r.line})` : "";
       out.push({ object: item.key, ref: r, detail: `${item.key}${at} uses ${what}`, providers });
     }
@@ -168,6 +179,22 @@ function carrierOrder(idx: LandscapeIndex) {
 }
 
 export function planImports(landscape: Landscape | LandscapeIndex, req: PlanRequest): ImportPlan {
+  return runSteps(planning(landscape, req));
+}
+
+/**
+ * `planImports` for a server: the event loop turns after each transport's needs are worked out, which
+ * on real code takes about a second each. An aborted `signal` stops it at the next transport.
+ */
+export function planImportsAsync(
+  landscape: Landscape | LandscapeIndex,
+  req: PlanRequest,
+  opts: StepOptions = {},
+): Promise<ImportPlan> {
+  return runStepsAsync(planning(landscape, req), opts);
+}
+
+function* planning(landscape: Landscape | LandscapeIndex, req: PlanRequest): Steps<ImportPlan> {
   const idx = landscape instanceof LandscapeIndex ? landscape : new LandscapeIndex(landscape);
   const target = idx.system(req.target).sid;
   const complete = req.complete ?? true;
@@ -191,7 +218,8 @@ export function planImports(landscape: Landscape | LandscapeIndex, req: PlanRequ
   while (queue.length > 0) {
     queue.sort(byExport);
     const id = queue.shift() as string;
-    for (const need of needsOf(idx, target, id)) {
+    const needs = yield* needsSteps(idx, target, id);
+    for (const need of needs) {
       const inBundle = need.providers.find((p) => work.has(p.id));
       const released = need.providers.find((p) => p.status === "released");
       const chosen = inBundle ?? (complete ? released : undefined);

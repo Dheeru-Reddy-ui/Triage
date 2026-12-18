@@ -35,6 +35,10 @@ const temporal = z.object({
   TEMPORAL_ADDRESS: z.string().default("localhost:7240"),
   TEMPORAL_NAMESPACE: z.string().default("default"),
   TEMPORAL_TASK_QUEUE: z.string().default("triage"),
+  // Where release workflows run (ADR-023): TRiage's engine in the API process (embedded, development)
+  // or on apps/worker (worker), or a Temporal cluster with apps/worker polling its task queue
+  // (temporal); off runs none (a replica that only serves reads).
+  TRIAGE_WORKFLOWS: z.enum(["embedded", "worker", "temporal", "off"]).default("embedded"),
 });
 
 const crypto = z.object({
@@ -104,6 +108,8 @@ export const appEnvSchemas = {
     GITHUB_WEBHOOK_SECRET: optionalSecret,
     SLACK_SIGNING_SECRET: optionalSecret,
     SLACK_BOT_TOKEN: optionalSecret,
+    // With workflows embedded, the API sends the approval emails.
+    SMTP_URL: optionalSecret,
   }),
   worker: base.extend({
     ...database.shape,
@@ -114,6 +120,9 @@ export const appEnvSchemas = {
     ML_URL: z.url().default("http://localhost:8042"),
     REKOR_URL: z.url().default("https://rekor.sigstore.dev"),
     TRIAGE_REKOR_ENABLED: z.enum(["true", "false"]).default("false"),
+    // The release activities sign approval links and send approval requests.
+    AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
+    SLACK_BOT_TOKEN: optionalSecret,
     SMTP_URL: optionalSecret,
   }),
   web: base.extend({

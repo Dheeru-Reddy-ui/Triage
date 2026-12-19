@@ -6,6 +6,7 @@ import type { LandscapeIndex } from "@triage/core";
 import type { Db } from "@triage/db";
 import type { ActivityFn } from "@triage/workflows/engine";
 import type { EventBus } from "../bus";
+import type { PolicyEngine } from "../policy/engine";
 import { releaseActivities } from "./activities";
 import { linkKey } from "./links";
 import { smtpMailer } from "./mail";
@@ -23,6 +24,8 @@ export interface ReleaseRuntimeOptions {
   smtpUrl?: string | undefined;
   /** Opens a workspace's sealed Teams webhook. */
   openSecret?: ((workspaceId: string, label: string, sealed: Buffer) => Promise<string>) | undefined;
+  /** The release policy (P9); the API shares its engine (and so its compiled packs) with the routes. */
+  policy?: PolicyEngine | undefined;
 }
 
 export interface ReleaseRuntime {
@@ -38,6 +41,7 @@ export function releaseRuntime(o: ReleaseRuntimeOptions): ReleaseRuntime {
     prepare: o.prepare,
     bus: o.bus,
     links,
+    policy: o.policy,
     delivery: {
       slackToken: o.slackToken,
       mail: o.smtpUrl ? smtpMailer(o.smtpUrl) : undefined,

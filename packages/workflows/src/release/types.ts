@@ -23,6 +23,8 @@ export type StageSpec =
   | { id: string; kind: "simulate"; system: string }
   | { id: string; kind: "approval"; role: string; slaHours: number; escalateTo: string }
   | { id: string; kind: "window"; system: string }
+  /** The release policy (P9) decides whether the release may go to `system`. */
+  | { id: string; kind: "policy"; system: string }
   | { id: string; kind: "deploy"; system: string }
   | { id: string; kind: "verify"; system: string }
   | { id: string; kind: "post_review"; role: string; withinHours: number; escalateTo: string };
@@ -163,6 +165,24 @@ export interface WindowResult {
   /** The freeze that holds the release back, if one does. */
   freeze?: { reason: string; until: number } | undefined;
 }
+export interface PolicyStageInput {
+  releaseId: string;
+  stageId: string;
+  system: string;
+}
+export interface PolicyFindingView {
+  control: string;
+  rule: string;
+  message: string;
+  subject?: string | undefined;
+}
+export interface PolicyStageResult {
+  allow: boolean;
+  deny: PolicyFindingView[];
+  warn: PolicyFindingView[];
+  /** The recorded decision. */
+  decisionId?: string | undefined;
+}
 export interface DeployInput {
   releaseId: string;
   item: ReleaseItem;
@@ -199,6 +219,7 @@ export const ACTIVITIES = {
   escalate: "release.escalate",
   delegate: "release.delegate",
   window: "release.window",
+  policy: "release.policy",
   verify: "release.verify",
   deploy: (k: ItemKind) => `deploy.${k}`,
   undeploy: (k: ItemKind) => `undeploy.${k}`,

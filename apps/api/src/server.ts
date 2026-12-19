@@ -8,14 +8,18 @@ import { demoLandscape } from "@triage/evals/demo";
 import { latestPublished } from "@triage/evals/published";
 import { landscapeSource, servedLandscape } from "@triage/ingest";
 import {
+  anchorAll,
+  auditVaultFrom,
   createAuth,
   createBus,
+  createPolicyEngine,
   PgKeyStore,
   PgWorkflowStore,
   purgeExpiredDemos,
   releaseRuntime,
   type WorkflowClient,
   WorkspaceRouters,
+  webAuthnFor,
 } from "@triage/services";
 import { Engine } from "@triage/workflows/engine";
 import { releaseWorkflows } from "@triage/workflows/release";
@@ -84,6 +88,10 @@ const bus = createBus(env.VALKEY_URL, (e) => log.warn({ err: e }, "valkey"));
 // One landscape index for the routes and the release activities.
 const land = landscapeSource({ landscape, prepare, about });
 
+// The release policy (P9, ADR-025): one engine for the routes and the policy stage, so a workspace's
+// pack compiles once.
+const policy = createPolicyEngine();
+
 // Release workflows (P8, ADR-023). The API records starts and signals; TRiage's engine runs them here
 // (embedded, development) or on apps/worker (worker), or Temporal runs them (temporal).
 const runtime = releaseRuntime({
@@ -96,6 +104,7 @@ const runtime = releaseRuntime({
   slackToken: env.SLACK_BOT_TOKEN,
   smtpUrl: env.SMTP_URL,
   openSecret: (ws, label, sealed) => vault.openFor(ws, label, sealed),
+  policy,
 });
 const engine = new Engine({
   store: new PgWorkflowStore(db),
@@ -112,6 +121,17 @@ if (env.TRIAGE_WORKFLOWS === "temporal") {
   workflows = temporalWorkflows(client, env.TEMPORAL_TASK_QUEUE);
 }
 log.info({ workflows: env.TRIAGE_WORKFLOWS }, "release workflows");
+
+// TRiage's Ed25519 key signs the audit anchors and evidence packs (P9, ADR-024). Rekor only when
+// TRIAGE_REKOR_ENABLED is true.
+const auditVault = await auditVaultFrom({
+  seed: env.TRIAGE_SIGNING_SEED,
+  trusted: env.TRIAGE_TRUSTED_KEYS,
+  rekorEnabled: env.TRIAGE_REKOR_ENABLED === "true",
+  rekorUrl: env.REKOR_URL,
+  rekorPublicKey: env.TRIAGE_REKOR_PUBLIC_KEY,
+});
+log.info({ key: auditVault.key.id, rekor: auditVault.rekor?.url ?? "off" }, "audit signing key");
 
 const app = createApp({
   aiMode: env.TRIAGE_AI_MODE,
@@ -142,16 +162,25 @@ const app = createApp({
     linkKey: runtime.links.key,
     slackSigningSecret: env.SLACK_SIGNING_SECRET,
     server: { slack: Boolean(env.SLACK_BOT_TOKEN), email: Boolean(env.SMTP_URL) },
+    policy,
+    // Passkeys are registered for the web app's host (Better Auth's relying party): approvals too.
+    webauthn: webAuthnFor(env.TRIAGE_PUBLIC_URL),
+    vault: auditVault,
   },
+  audit: { vault: auditVault, router },
+  policies: { engine: policy },
   evals: () => latestPublished(),
 });
 
-// Hourly upkeep: next months' partitions, expired demo workspaces.
+// Hourly upkeep: next months' partitions, expired demo workspaces, and each workspace's daily audit
+// anchor (P9: once a day, for the events since the last one).
 async function upkeep() {
   try {
     await ensurePartitions(db);
     const purged = await purgeExpiredDemos(db);
     if (purged.workspaces + purged.users > 0) log.info(purged, "expired demo workspaces purged");
+    const anchors = await anchorAll(db, auditVault);
+    if (anchors.anchored + anchors.failed > 0) log.info(anchors, "audit anchors");
   } catch (e) {
     log.error({ err: e }, "upkeep failed");
   }
@@ -163,6 +192,14 @@ timer.unref();
 const server = serve({ fetch: app.fetch, port: env.API_PORT, hostname: env.HOST }, (info) => {
   log.info({ port: info.port, host: env.HOST }, `api listening on http://${env.HOST}:${info.port}`);
 });
+// The web app's proxy keeps connections to the API open between calls and drops an idle one after
+// about 5 s, as Node does here by default: a call that reuses one just as the API closes it fails
+// (ECONNRESET), more often while the API is busy. Keeping idle connections longer here leaves the
+// closing to the client.
+if ("keepAliveTimeout" in server) {
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {

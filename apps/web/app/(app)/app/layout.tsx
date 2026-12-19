@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app-shell";
 import { LiveEvents } from "@/components/live-events";
 import { PaletteLoader } from "@/components/palette-loader";
 import { Providers } from "@/components/providers";
+import { RetryingNotice } from "@/components/retrying-notice";
 import { Shortcuts } from "@/components/shortcuts";
 import { Tour } from "@/components/tour";
 import type { Persona } from "@/lib/me";
@@ -17,8 +18,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (me === null) redirect("/sign-in");
   if (!me)
     return (
-      <main className="mx-auto max-w-3xl px-6 py-16 text-sm text-ink-muted">
-        The TRiage API is not reachable right now. Try again in a moment.
+      <main>
+        <RetryingNotice>The TRiage API isn't answering right now.</RetryingNotice>
       </main>
     );
   if (!me.workspace) redirect("/onboarding");

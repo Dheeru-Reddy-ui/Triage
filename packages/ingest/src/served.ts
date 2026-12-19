@@ -13,6 +13,11 @@ export interface LandscapeSource {
   index(): LandscapeIndex;
   /** Loads what reviewing, planning or tracing against `target` reads (real code comes from git). */
   prepare(target: string): Promise<void>;
+  /**
+   * Whether `target`'s code has loaded within `ms`: true at once when it already has, false when it is
+   * still loading after that (or failed). Asking starts the load, or joins the one under way.
+   */
+  readyWithin(target: string, ms: number): Promise<boolean>;
   /** Where the landscape comes from, for people. */
   about: string;
 }
@@ -25,22 +30,39 @@ export function landscapeSource(o: {
 }): LandscapeSource {
   let idx: LandscapeIndex | undefined;
   const prepared = new Map<string, Promise<void>>();
+  const prepare = (target: string): Promise<void> => {
+    if (!o.prepare) return Promise.resolve();
+    let p = prepared.get(target);
+    if (!p) {
+      p = o.prepare(target).catch((e: unknown) => {
+        prepared.delete(target);
+        throw e;
+      });
+      prepared.set(target, p);
+    }
+    return p;
+  };
   return {
     index: () => {
       idx ??= new LandscapeIndex(o.landscape());
       return idx;
     },
-    prepare: (target) => {
-      if (!o.prepare) return Promise.resolve();
-      let p = prepared.get(target);
-      if (!p) {
-        p = o.prepare(target).catch((e: unknown) => {
-          prepared.delete(target);
-          throw e;
-        });
-        prepared.set(target, p);
+    prepare,
+    readyWithin: async (target, ms) => {
+      if (!o.prepare) return true;
+      const loaded = prepare(target).then(
+        () => true,
+        () => false,
+      );
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), ms);
+      });
+      try {
+        return await Promise.race([loaded, late]);
+      } finally {
+        clearTimeout(timer);
       }
-      return p;
     },
     about: o.about ?? "the Kestrel Retail sample landscape",
   };

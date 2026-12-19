@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { waitForVerdict } from "../helpers";
+import { asPersona, waitForVerdict } from "../helpers";
 
 /**
  * Visual snapshots of the screens in light and dark (plan P7). What changes from run to run (times,
@@ -74,6 +74,36 @@ for (const scheme of ["light", "dark"] as const) {
           page.getByText(/\d+ of \d+ used|used, no limit/),
         ],
       });
+    });
+
+    test("audit copilot", async ({ page }) => {
+      // The trail itself grows with every run; the copilot's panel before a question doesn't.
+      await asPersona(page, "daniel");
+      await page.goto("/app/audit");
+      const copilot = page.getByRole("region", { name: "Ask the audit trail" });
+      await expect(copilot.getByRole("button", { name: "What happened in the last 7 days?" })).toBeVisible();
+      await expect(copilot).toHaveScreenshot(`audit-copilot-${scheme}.png`);
+    });
+
+    test("policy editor", async ({ page }) => {
+      // A control the runs never change, as shipped, in the editor.
+      await asPersona(page, "kiran");
+      await page.goto("/app/policies");
+      await page
+        .getByRole("navigation", { name: "Policy files" })
+        .getByRole("button", { name: /^controls\/freeze\.rego\b/ })
+        .click();
+      const editor = page.getByRole("region", { name: "triage/controls/freeze.rego" });
+      await expect(editor.locator(".monaco-editor .view-lines")).toContainText(
+        "package triage.controls.freeze",
+        {
+          timeout: 30_000,
+        },
+      );
+      // Monaco shows its scrollbar and folding marks while the pointer rests on it: move it off.
+      await page.mouse.move(0, 0);
+      await expect(editor.locator(".monaco-scrollable-element > .scrollbar.vertical.visible")).toHaveCount(0);
+      await expect(editor).toHaveScreenshot(`policy-editor-${scheme}.png`);
     });
 
     test("landscape", async ({ page }) => {

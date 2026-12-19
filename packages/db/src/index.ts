@@ -3,6 +3,7 @@ export {
   type AuditVerification,
   appendAudit,
   canonical,
+  eventHash,
   GENESIS,
   verifyAudit,
 } from "./audit";
@@ -18,4 +19,4 @@ export {
   type Schema,
 } from "./client";
 export * as schema from "./schema/index";
-export { rowsOf, type Tx, withWorkspace } from "./workspace";
+export { COPILOT_ROLE, rowsOf, type Tx, withCopilot, withWorkspace } from "./workspace";

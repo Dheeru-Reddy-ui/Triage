@@ -8,6 +8,7 @@ import {
   ensurePartitions,
   rowsOf,
   verifyAudit,
+  withCopilot,
   withWorkspace,
 } from "../src/index";
 import {
@@ -261,6 +262,37 @@ describe("audit chain (ADR-007)", () => {
     );
     expect(await dbError(update)).toMatch(/permission denied/);
     expect(await dbError(remove)).toMatch(/permission denied/);
+  });
+});
+
+describe("the audit copilot's role (ADR-026)", () => {
+  const ask = (workspaceId: string, query: string) =>
+    withCopilot(db, workspaceId, async (tx) =>
+      rowsOf<Record<string, unknown>>(await tx.execute(sql.raw(query))),
+    );
+
+  it("reads its own workspace through the copilot views, and nothing of another's", async () => {
+    const reviewsA = await ask(ws.a, "SELECT change, decision FROM copilot_reviews");
+    expect(reviewsA).toEqual([{ change: "a", decision: "BLOCK" }]);
+    const log = await ask(ws.b, "SELECT action, data FROM copilot_audit_log ORDER BY seq");
+    expect(log.map((r) => (r.data as { tag?: string }).tag).filter(Boolean)).toEqual(["b"]);
+    expect(await ask(randomUUID(), "SELECT count(*)::int AS n FROM copilot_audit_log")).toEqual([{ n: 0 }]);
+  });
+
+  it("can't read the tables outside its views: tokens, keys, workspaces", async () => {
+    for (const table of ["api_tokens", "provider_keys", "workspace_keys", "workspaces", "users"])
+      expect(await dbError(ask(ws.a, `SELECT * FROM ${table}`))).toMatch(/permission denied/);
+  });
+
+  it("can't write, not even to the tables it reads", async () => {
+    expect(await dbError(ask(ws.a, "UPDATE reviews SET decision = 'PASS'"))).toMatch(/read-only transaction/);
+    expect(await dbError(ask(ws.a, "DELETE FROM releases"))).toMatch(/read-only transaction/);
+    const [{ n }] = (await withWorkspace(db, ws.a, async (tx) =>
+      rowsOf<{ n: number }>(
+        await tx.execute(sql`SELECT count(*)::int AS n FROM reviews WHERE decision = 'BLOCK'`),
+      ),
+    )) as [{ n: number }];
+    expect(n).toBe(1);
   });
 });
 

@@ -10,7 +10,8 @@ RUN pnpm --filter @triage/api build
 FROM node:22-alpine
 ENV NODE_ENV=production HOST=0.0.0.0 API_PORT=8040
 WORKDIR /app
-COPY --from=build /repo/apps/api/dist/server.mjs ./server.mjs
+# The bundle, and the data files it reads beside itself (scripts/copy-assets.mjs).
+COPY --from=build /repo/apps/api/dist/ ./
 USER node
 EXPOSE 8040
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8040/healthz || exit 1

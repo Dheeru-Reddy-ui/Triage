@@ -50,6 +50,25 @@ function format(timeZone: string): Intl.DateTimeFormat {
   return f;
 }
 
+/**
+ * The freeze holding `system` at `now`, if one does, with the end of the last freeze that touches it.
+ */
+export function freezeAt(
+  cal: Calendar,
+  system: string,
+  now: number,
+): { reason: string; until: number } | undefined {
+  const holding = (t: number) =>
+    cal.freezes.find(
+      (f) => (f.systems.length === 0 || f.systems.includes(system)) && f.startsAt <= t && t < f.endsAt,
+    );
+  const f = holding(now);
+  if (!f) return undefined;
+  let until = f.endsAt;
+  for (let g = holding(until); g; g = holding(until)) until = g.endsAt;
+  return { reason: f.reason, until };
+}
+
 /** Local calendar fields of an instant in a time zone. */
 export function zoned(
   t: number,

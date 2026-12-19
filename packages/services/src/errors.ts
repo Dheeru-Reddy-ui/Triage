@@ -4,6 +4,8 @@ export class ServiceError extends Error {
     readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 429,
     message: string,
     readonly code = "refused",
+    /** More for the client: a policy denial's findings, say. */
+    readonly details?: Record<string, unknown> | undefined,
   ) {
     super(message);
     this.name = "ServiceError";

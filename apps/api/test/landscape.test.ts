@@ -6,6 +6,13 @@ import { type Harness, harness, type Session } from "./helpers";
 
 const landscape = demoLandscape();
 
+// Loading a system's code: K4Q's waits until the blast-radius test opens this gate, as a freshly
+// started server's would while it parses the replayed history.
+let openK4Q: () => void = () => {};
+const k4qLoaded = new Promise<void>((resolve) => {
+  openK4Q = resolve;
+});
+
 /** Reads server-sent events from a streaming response until `done` says stop. */
 async function readEvents(
   res: Response,
@@ -51,7 +58,11 @@ describe("the landscape the screens read", () => {
 
   beforeAll(async () => {
     h = await harness({
-      reviews: { landscape: () => landscape, offlineReason: "no model provider is configured" },
+      reviews: {
+        landscape: () => landscape,
+        prepare: (sid) => (sid === "K4Q" ? k4qLoaded : Promise.resolve()),
+        offlineReason: "no model provider is configured",
+      },
     });
     priya = await h.t.signUp("priya@acme.test");
     ws = await h.t.createOrg(priya, "Acme SAP");
@@ -90,6 +101,22 @@ describe("the landscape the screens read", () => {
     expect(body.blast).toMatchObject({ system: "K4P", roots: ["PROG:ZR_SD_PRICING"], usageSynthetic: true });
     expect((await h.req("GET", "/v1/changes/K4DK999999", { as: priya })).status).toBe(404);
     expect((await h.req("GET", "/v1/changes/K4DK900231?target=XYZ", { as: priya })).status).toBe(404);
+  });
+
+  it("answers a change while the target's code loads, and gives its blast radius once it has", async () => {
+    type Detail = {
+      target: string;
+      blast: { system: string; roots: string[] } | null;
+      blastPending?: boolean;
+    };
+    const read = async () =>
+      (await (await h.req("GET", "/v1/changes/K4DK900231?target=K4Q", { as: priya })).json()) as Detail;
+    expect(await read()).toMatchObject({ target: "K4Q", blast: null, blastPending: true });
+    openK4Q();
+    await new Promise((r) => setTimeout(r, 0));
+    const loaded = await read();
+    expect(loaded.blastPending).toBeUndefined();
+    expect(loaded.blast).toMatchObject({ system: "K4Q", roots: ["PROG:ZR_SD_PRICING"] });
   });
 
   it("plans a release: the report pulls in the method it calls, and the simulation imports cleanly", async () => {

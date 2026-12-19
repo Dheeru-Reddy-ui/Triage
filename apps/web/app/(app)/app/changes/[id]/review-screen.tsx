@@ -242,7 +242,12 @@ export function ReviewScreen({
           {outcome?.diffs.map((d) => (
             <ObjectDiff key={d.object} outcome={outcome} diff={d} onSelect={setFinding} />
           ))}
-          <BlastRadius blast={detail.blast} />
+          <BlastRadius
+            blast={detail.blast}
+            pending={Boolean(detail.blastPending)}
+            change={detail.id}
+            target={detail.target}
+          />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <Trace items={trace} state={state} />

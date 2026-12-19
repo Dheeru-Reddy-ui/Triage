@@ -13,6 +13,8 @@ import {
   type EscalateInput,
   ITEM_KINDS,
   type PlanResult,
+  type PolicyStageInput,
+  type PolicyStageResult,
   type ReleaseItem,
   type ReviewInput,
   type ReviewResult,
@@ -26,6 +28,8 @@ import {
 } from "@triage/workflows/release";
 import { and, asc, eq } from "drizzle-orm";
 import { type EventBus, event } from "../bus";
+import { createPolicyEngine, decideAndRecord, type PolicyEngine } from "../policy/engine";
+import { buildInput } from "../policy/input";
 import { latestReviews, saveReview } from "../reviews";
 import { calendarOf } from "./calendar";
 import { signLink } from "./links";
@@ -58,6 +62,8 @@ export interface ReleaseActivityDeps {
   delivery?: Delivery | undefined;
   /** Signed approval links: their key and the web app's address. */
   links: { key: Buffer; webUrl: string };
+  /** The release policy (P9); the built-in pack with each workspace's versions when not given. */
+  policy?: PolicyEngine | undefined;
   /** Tests only: run around a deploy's effect. The crash test stops the worker in them. */
   hooks?: {
     beforeDeploy?: ((key: string) => Promise<void>) | undefined;
@@ -110,6 +116,8 @@ export function stageTitle(s: StageSpec): string {
         : s.role === "cab"
           ? "CAB approval"
           : `${s.role.replace("_", " ")} approval`;
+    case "policy":
+      return `Release policy for ${s.system}`;
     case "window":
       return `Change window in ${s.system}`;
     case "deploy":
@@ -581,6 +589,38 @@ export function releaseActivities(d: ReleaseActivityDeps): Record<string, Activi
         "Delegated to you.",
       );
       return null;
+    },
+
+    // The release policy before production (P9): the deploy point, with the release's creator as the
+    // one who deploys it. The decision is recorded and audited; a denial blocks the stage.
+    "release.policy": async (i: PolicyStageInput, info): Promise<PolicyStageResult> => {
+      const idx = d.landscape();
+      d.policy ??= createPolicyEngine();
+      const engine = d.policy;
+      return inWs(info, async (tx) => {
+        const input = await buildInput(tx, {
+          workspaceId: ws(info),
+          releaseId: i.releaseId,
+          idx,
+          now: new Date(info.now),
+          point: "deploy",
+          system: i.system,
+        });
+        const r = await decideAndRecord(tx, engine, {
+          workspaceId: ws(info),
+          releaseId: i.releaseId,
+          stageId: i.stageId,
+          actor: { type: "system", id: "release-workflow", name: "Release workflow" },
+          input,
+        });
+        const view = (f: (typeof r.deny)[number]) => ({
+          control: f.control,
+          rule: f.rule,
+          message: f.message,
+          ...(f.subject !== undefined ? { subject: f.subject } : {}),
+        });
+        return { allow: r.allow, deny: r.deny.map(view), warn: r.warn.map(view), decisionId: r.id };
+      });
     },
 
     "release.window": async (i: { system: string }, info) => {

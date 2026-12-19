@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/server.ts",
-    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs --banner:js=\"import { createRequire as __bannerRequire } from 'node:module'; const require = __bannerRequire(import.meta.url);\" && node scripts/copy-assets.mjs",
     "start": "node dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
@@ -22,6 +22,7 @@
     "@triage/db": "workspace:*",
     "@triage/evals": "workspace:*",
     "@triage/ingest": "workspace:*",
+    "@triage/policies": "workspace:*",
     "@triage/services": "workspace:*",
     "@triage/workflows": "workspace:*",
     "hono": "5.0.3",

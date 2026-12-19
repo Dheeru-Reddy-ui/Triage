@@ -5,6 +5,10 @@
  * check who may do what, record it, and signal the workflow.
  */
 import { createHash } from "node:crypto";
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/server";
 import { type Landscape, type LandscapeIndex, routes } from "@triage/core";
 import { appendAudit, canonical, type Db, schema, type Tx, withWorkspace } from "@triage/db";
 import type { RunRef } from "@triage/workflows/engine";
@@ -20,8 +24,18 @@ import {
 } from "@triage/workflows/release";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { ServiceError } from "../errors";
+import { decideAndRecord, denialMessage, type PolicyEngine, type RecordedDecision } from "../policy/engine";
+import { buildInput } from "../policy/input";
+import { personOf } from "../policy/people";
 import { type LinkClaims, readLink } from "./links";
 import { manifestHash, manifestOf } from "./manifest";
+import {
+  type StoredSignature,
+  signingOptions,
+  storedSignature,
+  verifySigned,
+  type WebAuthnSettings,
+} from "./passkeys";
 import { artifactOf } from "./targets";
 
 const {
@@ -34,6 +48,7 @@ const {
   deployments,
   rollbacks,
   notifications,
+  policyDecisions,
 } = schema;
 
 /** What starts and signals workflows: TRiage's engine, or a Temporal client behind the same calls. */
@@ -48,6 +63,13 @@ export interface ReleaseContext {
   workflows: WorkflowClient;
   landscape: () => LandscapeIndex;
   now?: (() => Date) | undefined;
+  /**
+   * The release policy (P9, ADR-025). With it, approvals and overrides are decided by the
+   * workspace's pack, and new releases get a policy stage before production.
+   */
+  policy?: PolicyEngine | undefined;
+  /** Passkey-signed approvals (P9): the web app's relying party. Without it, approvals aren't signed. */
+  webauthn?: WebAuthnSettings | undefined;
 }
 
 export interface Actor {
@@ -127,7 +149,7 @@ export async function createRelease(
     throw new ServiceError(400, "name the release in 1 to 120 characters", "bad_request");
   const route = releaseRoute(idx.landscape, input.production ?? "K4P");
   const items = checkItems(idx, input.items);
-  const stages = input.stages ?? defaultStages(input.kind, route);
+  const stages = input.stages ?? defaultStages(input.kind, route, { policy: c.policy !== undefined });
   if (stages.length > 30) throw new ServiceError(400, "a release has at most 30 stages", "bad_request");
   const problems = checkStages(stages);
   for (const st of stages) {
@@ -400,6 +422,22 @@ export async function getRelease(db: Db, workspaceId: string, releaseId: string)
       .where(eq(notifications.releaseId, releaseId))
       .orderBy(desc(notifications.createdAt))
       .limit(50);
+    const policy = await tx
+      .select({
+        id: policyDecisions.id,
+        point: policyDecisions.point,
+        stageId: policyDecisions.stageId,
+        actor: policyDecisions.actorName,
+        allow: policyDecisions.allow,
+        deny: policyDecisions.deny,
+        warn: policyDecisions.warn,
+        packHash: policyDecisions.packHash,
+        createdAt: policyDecisions.createdAt,
+      })
+      .from(policyDecisions)
+      .where(eq(policyDecisions.releaseId, releaseId))
+      .orderBy(desc(policyDecisions.createdAt))
+      .limit(50);
     const specs = r.stages as StageSpec[];
     return {
       id: r.id,
@@ -452,7 +490,19 @@ export async function getRelease(db: Db, workspaceId: string, releaseId: string)
         comment: a.comment,
         counted: a.counted,
         signed: a.assertion !== null,
+        evidence: (a.evidence as ApprovalEvidence | null) ?? null,
         at: iso(a.createdAt),
+      })),
+      policy: policy.map((d) => ({
+        id: d.id,
+        point: d.point,
+        stageId: d.stageId,
+        actor: d.actor,
+        allow: d.allow,
+        deny: d.deny as PolicyFindingView[],
+        warn: d.warn as PolicyFindingView[],
+        packHash: d.packHash,
+        at: iso(d.createdAt),
       })),
       overrides: overs.map((o) => ({
         id: o.id,
@@ -524,12 +574,65 @@ export async function openApprovals(db: Db, workspaceId: string, actor: Actor) {
   });
 }
 
+/** A finding as the release page and the API show it. */
+export interface PolicyFindingView {
+  control: string;
+  rule: string;
+  level?: string | undefined;
+  message: string;
+  subject?: string | undefined;
+}
+
+/** What an approver attaches for the test-evidence control: test runs and their results, a link. */
+export interface ApprovalEvidence {
+  runs?: Array<{ test: string; result: "passed" | "failed" | "skipped" }> | undefined;
+  link?: string | undefined;
+}
+
 export interface Decision {
   stageId: string;
   decision: "approve" | "reject";
   manifestHash: string;
   comment?: string | undefined;
   via: "ui" | "phone" | "slack" | "teams" | "email" | "api";
+  evidence?: ApprovalEvidence | undefined;
+  /** The approver's passkey assertion over the manifest (see signingOptions). */
+  assertion?: AuthenticationResponseJSON | undefined;
+}
+
+/** Evidence as stored: trimmed, checked, at most 200 runs. */
+export function checkEvidence(e: ApprovalEvidence | undefined): ApprovalEvidence | null {
+  if (!e) return null;
+  const runs = (e.runs ?? []).map((r) => ({ test: r.test.trim(), result: r.result }));
+  if (runs.length > 200) throw new ServiceError(400, "attach at most 200 test runs", "bad_request");
+  if (runs.some((r) => !r.test || r.test.length > 200))
+    throw new ServiceError(400, "name each test run's test in 1 to 200 characters", "bad_request");
+  const link = e.link?.trim();
+  if (link) {
+    let url: URL | undefined;
+    try {
+      url = new URL(link);
+    } catch {
+      url = undefined;
+    }
+    if (!url || (url.protocol !== "https:" && url.protocol !== "http:") || link.length > 500)
+      throw new ServiceError(
+        400,
+        "the evidence link is an http(s) address of at most 500 characters",
+        "bad_request",
+      );
+  }
+  if (runs.length === 0 && !link) return null;
+  return { ...(runs.length ? { runs } : {}), ...(link ? { link } : {}) };
+}
+
+/** Throws a policy denial, with its findings, once the transaction that recorded it has committed. */
+function refuse(d: RecordedDecision): never {
+  throw new ServiceError(403, denialMessage(d), "policy_denied", {
+    decision: d.id,
+    deny: d.deny,
+    warn: d.warn,
+  });
 }
 
 /** Records an approval or a rejection and hands it to the workflow. */
@@ -539,8 +642,9 @@ export async function decide(
   actor: Actor,
   releaseId: string,
   d: Decision,
-): Promise<{ approvalId: string }> {
-  const approvalId = await withWorkspace(c.db, workspaceId, async (tx) => {
+): Promise<{ approvalId: string; policy?: { decision: string; warn: PolicyFindingView[] } | undefined }> {
+  const evidence = checkEvidence(d.evidence);
+  const done = await withWorkspace(c.db, workspaceId, async (tx) => {
     const r = await mustLoad(tx, releaseId);
     if (TERMINAL.has(r.status) || r.status === "draft")
       throw new ServiceError(409, `the release is ${r.status}`, "conflict");
@@ -577,6 +681,52 @@ export async function decide(
         "the release changed since you looked at it: reload it before deciding",
         "conflict",
       );
+    const at = c.now?.() ?? new Date();
+    let signature: StoredSignature | undefined;
+    if (d.assertion) {
+      if (!c.webauthn)
+        throw new ServiceError(400, "this server doesn't take passkey-signed approvals", "bad_request");
+      if (actor.type === "token")
+        throw new ServiceError(403, "an API token can't sign an approval", "forbidden");
+      signature = await verifySigned(tx, c.webauthn, {
+        userId: actor.id,
+        releaseId,
+        manifestHash: d.manifestHash,
+        response: d.assertion,
+      });
+    }
+    // The policy decides approvals; a rejection stops the release, and stopping is always allowed.
+    let policy: RecordedDecision | undefined;
+    if (c.policy && d.decision === "approve") {
+      const by = personOf({ ...actor, role: actor.role ?? spec.role });
+      const input = await buildInput(tx, {
+        workspaceId,
+        releaseId,
+        idx: c.landscape(),
+        now: at,
+        point: "approve",
+        actor: by,
+        approval: {
+          stage: d.stageId,
+          role: spec.role,
+          decision: "approve",
+          by,
+          at: at.toISOString(),
+          signed: signature
+            ? { verified: true, manifest_hash: signature.manifestHash, credential: signature.credential }
+            : null,
+          evidence,
+        },
+      });
+      policy = await decideAndRecord(tx, c.policy, {
+        workspaceId,
+        releaseId,
+        stageId: d.stageId,
+        actor: { type: actor.type, id: actor.id, name: actor.name },
+        input,
+      });
+      if (!policy.allow) return { ok: false as const, denied: policy };
+    }
     const [a] = await tx
       .insert(approvals)
       .values({
@@ -590,19 +740,96 @@ export async function decide(
         via: d.via,
         manifestHash: d.manifestHash,
         comment: d.comment?.trim() || null,
+        evidence,
+        assertion: signature ? storedSignature(signature) : null,
+        createdAt: at,
       })
       .returning({ id: approvals.id });
     if (!a) throw new Error("approval insert returned nothing");
-    return a.id;
+    return { ok: true as const, approvalId: a.id, policy };
   });
+  if (!done.ok) refuse(done.denied);
   await c.workflows.signal(runOf(workspaceId, releaseId), "approve", {
     stageId: d.stageId,
-    approvalId,
+    approvalId: done.approvalId,
     decision: d.decision,
     actor: actor.id,
     manifestHash: d.manifestHash,
   });
-  return { approvalId };
+  return {
+    approvalId: done.approvalId,
+    ...(done.policy ? { policy: { decision: done.policy.id, warn: done.policy.warn } } : {}),
+  };
+}
+
+/** The browser's passkey ceremony for an approval: the approver's passkeys, the manifest as challenge. */
+export async function approvalOptions(
+  c: ReleaseContext,
+  workspaceId: string,
+  actor: Actor,
+  releaseId: string,
+  stageId: string,
+): Promise<{ options: PublicKeyCredentialRequestOptionsJSON; manifestHash: string }> {
+  const settings = c.webauthn;
+  if (!settings)
+    throw new ServiceError(404, "this server doesn't take passkey-signed approvals", "not_found");
+  if (actor.type === "token") throw new ServiceError(403, "an API token can't sign an approval", "forbidden");
+  return withWorkspace(c.db, workspaceId, async (tx) => {
+    const r = await mustLoad(tx, releaseId);
+    const [stage] = await tx
+      .select({ status: releaseStages.status, kind: releaseStages.kind })
+      .from(releaseStages)
+      .where(and(eq(releaseStages.releaseId, releaseId), eq(releaseStages.stageId, stageId)));
+    if (!stage || (stage.kind !== "approval" && stage.kind !== "post_review"))
+      throw new ServiceError(404, `no approval stage ${stageId}`, "not_found");
+    if (stage.status !== "waiting")
+      throw new ServiceError(
+        409,
+        `${stageId} isn't waiting for a decision (it is ${stage.status})`,
+        "conflict",
+      );
+    const manifestHash = r.manifestHash ?? "";
+    return { options: await signingOptions(tx, settings, actor.id, manifestHash), manifestHash };
+  });
+}
+
+export type Need = "required" | "recommended" | null;
+
+/**
+ * What the release policy asks of each approval stage's approvers: a passkey signature, test
+ * evidence. Required when the control denies without it, recommended when it warns.
+ */
+export async function approvalNeeds(
+  c: ReleaseContext,
+  workspaceId: string,
+  stages: StageSpec[],
+): Promise<Record<string, { signature: Need; evidence: Need }>> {
+  const engine = c.policy;
+  if (!engine) return {};
+  let config: Record<string, unknown>;
+  try {
+    config = (await withWorkspace(c.db, workspaceId, (tx) => engine.load(tx, workspaceId))).policy.config();
+  } catch {
+    // A pack that doesn't compile denies everything; the stage says why when someone decides.
+    return {};
+  }
+  const modes = (config.controls ?? {}) as Record<string, string>;
+  const level = (control: string): Need =>
+    (modes[control] ?? "deny") === "deny" ? "required" : modes[control] === "warn" ? "recommended" : null;
+  const roles = (section: string) => {
+    const v = (config[section] as { roles?: unknown } | undefined)?.roles;
+    return Array.isArray(v) ? v.map(String) : [];
+  };
+  const signers = roles("signatures");
+  const testers = roles("evidence");
+  const out: Record<string, { signature: Need; evidence: Need }> = {};
+  for (const s of stages)
+    if (s.kind === "approval" || s.kind === "post_review")
+      out[s.id] = {
+        signature: signers.includes(s.role) ? level("signatures") : null,
+        evidence: testers.includes(s.role) ? level("evidence") : null,
+      };
+  return out;
 }
 
 /** A release manager goes past a block or a window, with a reason that goes into the evidence. */
@@ -620,7 +847,7 @@ export async function overrideStage(
       "say why, in at least 10 characters: it goes into the release's evidence",
       "bad_request",
     );
-  const overrideId = await withWorkspace(c.db, workspaceId, async (tx) => {
+  const done = await withWorkspace(c.db, workspaceId, async (tx) => {
     const r = await mustLoad(tx, releaseId);
     if (TERMINAL.has(r.status) || r.status === "draft")
       throw new ServiceError(409, `the release is ${r.status}`, "conflict");
@@ -641,6 +868,29 @@ export async function overrideStage(
         `${o.stageId} is ${stage.status}: only a blocked stage or a release waiting for its window can be overridden`,
         "conflict",
       );
+    if (c.policy) {
+      const spec = (r.stages as StageSpec[]).find((x) => x.id === o.stageId);
+      const system =
+        spec && "system" in spec ? spec.system : spec && "target" in spec ? spec.target : undefined;
+      const input = await buildInput(tx, {
+        workspaceId,
+        releaseId,
+        idx: c.landscape(),
+        now: c.now?.() ?? new Date(),
+        point: "override",
+        actor: personOf(actor),
+        override: { stage: o.stageId, kind, reason: justification },
+        system,
+      });
+      const policy = await decideAndRecord(tx, c.policy, {
+        workspaceId,
+        releaseId,
+        stageId: o.stageId,
+        actor: { type: actor.type, id: actor.id, name: actor.name },
+        input,
+      });
+      if (!policy.allow) return { ok: false as const, denied: policy };
+    }
     const [row] = await tx
       .insert(overrides)
       .values({
@@ -663,14 +913,15 @@ export async function overrideStage(
       subjectId: releaseId,
       data: { stage: o.stageId, kind, justification },
     });
-    return row.id;
+    return { ok: true as const, overrideId: row.id };
   });
+  if (!done.ok) refuse(done.denied);
   await c.workflows.signal(runOf(workspaceId, releaseId), "override", {
     stageId: o.stageId,
-    overrideId,
+    overrideId: done.overrideId,
     actor: actor.id,
   });
-  return { overrideId };
+  return { overrideId: done.overrideId };
 }
 
 export async function delegateApproval(
@@ -839,6 +1090,7 @@ export async function releaseEvidence(c: ReleaseContext, workspaceId: string, re
     },
     manifest,
     manifestHash: detail.manifestHash,
+    items: detail.items,
     stages: detail.stages.map((s) => ({
       id: s.id,
       kind: s.kind,

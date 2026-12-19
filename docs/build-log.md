@@ -442,3 +442,78 @@ Deviations:
   logs a warning. Locally the engine runs in the API (`embedded`).
 - The local development database (`data/pglite`) had empty release tables from an earlier draft of
   migrations 0002 and 0003. They were dropped and migrated again; no rows were lost.
+
+## P9: Compliance vault
+
+| Item                                                                               | State                                         | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1's audit chain, and a daily Merkle root signed with Ed25519                      | Verified                                      | 15 tests in `packages/services/test/vault.test.ts`: RFC 6962's reference tree heads and audit paths, every leaf of every tree up to 33 leaves proven and nothing else, RFC 8032's first Ed25519 vector, each day's new events anchored once and linked to the day before, every event proven. A statement checks with OpenSSL and the PEM key ([ADR-024](adr/024-audit-anchors.md))                                                                                                                                                                               |
+| Anchors recorded in Rekor                                                          | Built; recording off until you approve it     | the adapter uploads each day's signed statement as a `rekord` entry and checks the entry's inclusion proof up to the log's signed checkpoint. That check is verified on a real entry (log index 100,000,000), read from rekor.sigstore.dev with GET requests and kept as a fixture; changing one hash, the index, the checkpoint or its key fails it. Nothing has been posted: `TRIAGE_REKOR_ENABLED` stays `false`, and demo workspaces never post                                                                                                               |
+| The verify page shows the inclusion proof                                          | Verified in the browser and by Playwright     | `/app/audit`: the chain's check (where it breaks, if it does), each anchor's signature and root, and for every event a proof that opens under it with its leaf, path and whether it leads to the signed root (`e2e/app/vault.spec.ts`)                                                                                                                                                                                                                                                                                                                            |
+| Rego: the six controls, separation of duties, freeze windows and a required ticket | Verified                                      | `packages/policies/rego/triage`: template, critical, urgent, conditional, signatures, evidence, sod, freeze, ticket, and override (so one override can't undo the pack). 109 tests in `packages/policies` run every Rego test through the interpreter; a mutation check (one condition flipped in each control) failed the pack's tests every time. 21 tests in `packages/services/test/policy.test.ts` decide real releases: QA's sign-off without evidence, an unsigned CAB approval, a builder approving their own release, a freeze, a pack that can't decide |
+| Monaco policy editor                                                               | Verified in the browser and by Playwright     | `/app/policies`: the pack's files in Monaco with Rego highlighting, self-hosted. A change is saved as a draft with the pack's tests run, its problems marked at their line; it activates only while the tests pass. The browser test saves a comment, backtests it, activates it, then saves broken Rego and sees activation refused                                                                                                                                                                                                                              |
+| `opa test` in CI                                                                   | Written, not run                              | CI's `policies` job runs `opa check` and `opa test`; nothing has been pushed, and the `opa` binary isn't installed here ([ADR-025](adr/025-policy-engine.md))                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Backtesting over the last 90 days                                                  | Verified                                      | 9,000 decisions over 90 days replayed in 2.4–2.6 s while every package tested at once (3.2 s in an earlier run). Under the shipped pack nothing changes; with signatures made a warning, exactly the 3,000 decisions denied only for an unsigned approval would pass                                                                                                                                                                                                                                                                                              |
+| Passkey-signed approvals                                                           | Verified, with Chrome's virtual authenticator | the challenge is the SHA-256 of the release manifest. 7 tests in `passkeys.test.ts` refuse a signature over another manifest, from another site, without the person verified, or replayed. The release flow in the browser registers a passkey and signs the CAB's approval ([ADR-027](adr/027-signed-approvals-and-evidence-packs.md))                                                                                                                                                                                                                           |
+| Evidence pack v2 and the auditor's bundle                                          | Verified                                      | a signed pack: the record (JSON), the PDF (pdfkit, with the plan's footer and glyph fixes), a manifest of every file's SHA-256, its Ed25519 signature, the key, and `verify.mjs`, which checks all of it with plain Node. 7 tests in `evidence.test.ts`: every check passes, and each kind of tampering fails the check meant to catch it. "Auditor bundle (ZIP)" on a release downloads it in one click (browser test); the bundled API renders the PDF                                                                                                          |
+| Auditor portal (read-only role)                                                    | Verified                                      | every permission of the auditor role is a read (`access.test.ts`); in the browser, Daniel reads the trail and asks the copilot, and the policy editor is read-only for him                                                                                                                                                                                                                                                                                                                                                                                        |
+| Audit copilot                                                                      | Verified                                      | a question becomes one read-only query over eight allowlisted views, as a database role that can't write and under RLS; the answer cites rows ([ADR-026](adr/026-audit-copilot.md)). 17 tests in `copilot.test.ts` (the checker, every template on two seeded workspaces, a scripted model whose refused and failing queries are fed back, citations checked), the role's tests in `packages/db/test/rls.test.ts`, 7 API tests, and the browser test                                                                                                              |
+| Repository checks                                                                  | Verified                                      | Biome clean on 570 files; typecheck passes in all 13 packages; 987 unit tests pass in 13 packages, one skipped (the Temporal run, which needs Temporal's test server); `next build` passes; 62 Playwright tests pass in one run (the golden path on a freshly started API, the release and vault flows, every app screen with axe in light and dark, the visual baselines and the stories). The gate's G set stays at 170/170 (blocker recall 100%, no false blocks) and the M set (1,180 cases) meets every threshold                                            |
+| Design review                                                                      | Done                                          | [`docs/design/p9-review.md`](design/p9-review.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+Done-when check:
+
+- "Editing one audit row makes verification fail at that row": met (`vault.test.ts`). An edit to one
+  event's data makes verification fail at that event. An edit hidden by re-hashing the chain after
+  it still fails, at the anchor that covers it.
+- "The Rekor entry verifies with `rekor-cli`": not met. Installing `rekor-cli` and posting to the
+  public log both need your approval. TRiage's own check of an entry, the one `rekor-cli verify`
+  makes (the inclusion proof up to the signed checkpoint), passes on a real entry.
+- "A 90-day backtest runs in under 5 seconds": met. 9,000 decisions in 2.4–3.2 s across runs,
+  database reads included.
+
+Fixed during the checks:
+
+- The full browser run failed once on the golden path: a freshly started API spends its first minute
+  loading and parsing the replayed history's code, pausing for 2–4 s at a time (4.2 s at most, with a
+  health check every 200 ms), and the change page, which waited for that code, read nothing in 20 s
+  and answered "not found". Now the change answers at once and its blast radius follows once the
+  code has loaded (the page asks for it), only the API's own 404 means "not found", a busy or
+  unreachable API gets a page that tries again by itself, and server-side reads wait up to 15 s (the
+  landing's 5 s). By hand on a cold API: the change opens in about 3 s, its review finishes in about
+  25 s, and the blast radius follows.
+- The same run showed the web app's proxy failing calls with `ECONNRESET`: it reused a kept-alive
+  connection just as the busy API closed it. The API now keeps idle connections for 65 s, so the
+  client always closes first.
+- The light-mode policy editor baseline failed once: Monaco shows its scrollbar and folding marks
+  while the pointer rests on it. The test moves the pointer away first.
+
+Deviations:
+
+- Rego is evaluated by TRiage's own interpreter of the Rego v1 subset the pack uses, not OPA compiled
+  to WASM: compiling needs the `opa` binary, which needs your approval ([ADR-025](adr/025-policy-engine.md)).
+  The sources are plain Rego v1, and CI runs them under OPA once the repository is pushed.
+- By default the policy requires test evidence for QA's sign-off and a passkey signature for the
+  CAB's approval. A workspace changes either in the policy's configuration (deny, warn or off).
+- Questions the templates don't cover need a model: the workspace's own key, or one of its shared AI
+  runs for the day. Locally the stand-in answers a few keyword questions and refuses the rest.
+- The copilot's database role can read the eight tables under its views (a `security_invoker` view
+  needs that); the SQL checker keeps queries to the views' columns ([ADR-026](adr/026-audit-copilot.md)).
+- The API's bundle now copies a data file of pdfkit's (`data.trie`) beside `server.mjs`, and the
+  container copies the whole `dist/` folder.
+- The services and API test suites allow 30 seconds a test and 60 a hook (`vitest.config.ts`): with
+  every package testing at once, the first test of a release chain and one file's set-up ran past
+  vitest's defaults (5 and 10 seconds) and failed the tests after them.
+
+## Checkpoint B
+
+The plan's day-40 stopping point: "a multi-tenant SaaS. Strangers can sign up, add a free model key,
+run reviews and ship releases with approvals and evidence."
+
+| Item                                      | State        | What's missing                                                                                                                                           |
+| ----------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign up                                   | Runs locally | email and password, passkeys and TOTP work; GitHub and Google sign-in need OAuth apps that only you can create                                           |
+| Add a free model key                      | Runs locally | keys are stored encrypted and checked with fake keys in tests; no real provider key has been tried                                                       |
+| Run reviews                               | Runs locally | on the stand-in models; free models need an NVIDIA or Groq key in `.env`                                                                                 |
+| Ship releases with approvals and evidence | Runs locally | the browser test takes a release from plan to production with QA's evidence and a passkey-signed CAB approval, then downloads the signed evidence bundle |
+| Strangers                                 | Not started  | a public deploy (plan: k3s on a free Oracle VM) needs your approval and accounts                                                                         |

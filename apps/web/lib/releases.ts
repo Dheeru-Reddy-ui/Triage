@@ -68,6 +68,8 @@ export function stageTitle(s: ReleaseStage): string {
       return `${roleName((s.spec as { role?: string } | null)?.role)} approval`;
     case "window":
       return `Window in ${sys(s)}`;
+    case "policy":
+      return `Policy for ${sys(s)}`;
     case "deploy":
       return `Deploy to ${sys(s)}`;
     case "verify":
@@ -126,6 +128,14 @@ export function stageNote(s: ReleaseStage): { text: string; at?: string | undefi
   if (s.kind === "review" && Array.isArray(d.reviews)) {
     const r = d.reviews as Array<{ decision?: string }>;
     return { text: `${r.length} reviewed, ${r.filter((x) => x.decision === "BLOCK").length} blocked` };
+  }
+  if (s.kind === "policy" && s.status === "passed") {
+    const warn = (Array.isArray(d.warn) ? d.warn : []) as Array<{ message?: string }>;
+    if (warn.length)
+      return {
+        text: `Allowed, ${warn.length} warning${warn.length === 1 ? "" : "s"}: ${warn[0]?.message ?? ""}`,
+      };
+    return { text: "Allowed" };
   }
   if (s.status === "overridden") return { text: "Overridden with a justification" };
   if (s.status === "skipped" && typeof d.reason === "string") return { text: `Skipped: ${d.reason}` };

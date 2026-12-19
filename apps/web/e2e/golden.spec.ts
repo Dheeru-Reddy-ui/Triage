@@ -27,8 +27,11 @@ test("landing → demo as Priya → the review streams → a finding → its evi
   await expect(page.getByLabel("Acting as")).toHaveValue("priya");
 
   // A change nobody has reviewed yet is reviewed on opening, and the trace streams. The checks answer
-  // first: their decision shows while the agent is still reading.
-  await expect(page.getByRole("region", { name: "Live trace" })).toContainText("14 checks: BLOCK");
+  // first: their decision shows while the agent is still reading. The first test of a run meets a
+  // freshly started API, whose first read of the landscape's code takes a while.
+  await expect(page.getByRole("region", { name: "Live trace" })).toContainText("14 checks: BLOCK", {
+    timeout: 90_000,
+  });
   await expectHeroBlocked(page);
 
   const findings = page.getByRole("region", { name: "Findings" });

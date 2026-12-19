@@ -7,6 +7,7 @@ export * from "./mail";
 export * from "./manifest";
 export * from "./messages";
 export * from "./notify";
+export * from "./passkeys";
 export * from "./runtime";
 export * from "./service";
 export * from "./targets";

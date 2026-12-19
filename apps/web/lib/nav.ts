@@ -1,4 +1,14 @@
-import { FlaskConical, History, LayoutDashboard, ListChecks, Network, Rocket, Settings } from "lucide-react";
+import {
+  FlaskConical,
+  History,
+  LayoutDashboard,
+  ListChecks,
+  Network,
+  Rocket,
+  Scale,
+  Settings,
+  ShieldCheck,
+} from "lucide-react";
 
 /** The app's screens (I.4), with the key that follows "g" to jump to each. */
 export const NAV = [
@@ -7,6 +17,8 @@ export const NAV = [
   { href: "/app/releases", label: "Releases", key: "r", icon: Rocket },
   { href: "/app/landscape", label: "Landscape", key: "l", icon: Network },
   { href: "/app/reviews", label: "Reviews", key: "v", icon: History },
+  { href: "/app/policies", label: "Policies", key: "p", icon: Scale },
+  { href: "/app/audit", label: "Audit", key: "a", icon: ShieldCheck },
   { href: "/app/evals", label: "Evals", key: "e", icon: FlaskConical },
   { href: "/app/settings", label: "Settings", key: "s", icon: Settings },
 ] as const;

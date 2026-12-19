@@ -205,11 +205,89 @@ function judge(body: ChatBody) {
   };
 }
 
+const systemStarts = (body: ChatBody, text: string) =>
+  body.messages.some((m) => m.role === "system" && m.content.startsWith(text));
+const userText = (body: ChatBody) =>
+  body.messages
+    .filter((m) => m.role === "user")
+    .map((m) => m.content)
+    .join("\n");
+
+/**
+ * The audit copilot's query, by keyword: the stand-in can't read a question, so it lists the view the
+ * question names. The copilot's own templates answer the example questions before it is asked.
+ */
+const COPILOT_PICKS: Array<[RegExp, string]> = [
+  [
+    /overrid|overrode|bypass/,
+    "SELECT o.release_id, o.stage_id, o.kind, o.actor_name, o.justification, o.at FROM copilot_overrides o ORDER BY o.at DESC",
+  ],
+  [
+    /approv|sign/,
+    "SELECT a.release_id, a.stage_id, a.decision, a.approver, a.role, a.signed, a.has_evidence, a.via, a.at FROM copilot_approvals a ORDER BY a.at DESC",
+  ],
+  [
+    /polic|den(y|ied)|control/,
+    "SELECT d.release_id, d.point, d.stage_id, d.actor_name, d.allow, d.at FROM copilot_policy_decisions d ORDER BY d.at DESC",
+  ],
+  [
+    /deploy|transport|rollback|system/,
+    "SELECT d.release_id, d.system, d.ref, d.status, d.deployed_at, d.rolled_back_at FROM copilot_deployments d ORDER BY d.created_at DESC",
+  ],
+  [
+    /review|change|risk/,
+    "SELECT v.id, v.change, v.system, v.decision, v.risk, v.at FROM copilot_reviews v ORDER BY v.at DESC",
+  ],
+  [
+    /release/,
+    "SELECT r.id AS release_id, r.name, r.kind, r.status, r.created_by_name, r.created_at FROM copilot_releases r ORDER BY r.created_at DESC",
+  ],
+  [
+    /audit|event|log|happen|who|activity/,
+    "SELECT l.seq, l.at, l.actor_name, l.action, l.subject_type, l.subject_id FROM copilot_audit_log l ORDER BY l.seq DESC LIMIT 50",
+  ],
+];
+
+function copilotQuery(body: ChatBody) {
+  const q = (/<untrusted>\n?([\s\S]*?)\n?<\/untrusted>/.exec(userText(body))?.[1] ?? "").toLowerCase();
+  const hit = COPILOT_PICKS.find(([re]) => re.test(q));
+  return hit
+    ? {
+        type: "sql",
+        sql: hit[1],
+        explanation: "The stand-in listed the view the question names; a model writes a query for it.",
+      }
+    : {
+        type: "refuse",
+        reason:
+          "the stand-in only reads keywords (approvals, overrides, policy, deployments, reviews, releases, the audit log); a model answers the rest",
+      };
+}
+
+function copilotAnswer(body: ChatBody) {
+  const rows = userText(body).match(/^\[\d+\] /gm)?.length ?? 0;
+  if (rows === 0) return { answer: "No rows match the question.", citations: [] };
+  return {
+    answer:
+      rows === 1
+        ? "The query returned one row [1]."
+        : `The query returned ${rows} rows: the first is [1] and the last [${rows}].`,
+    citations: rows === 1 ? [1] : [1, rows],
+  };
+}
+
 export const standinResponder: Responder = (_provider, body) => {
   if (isJudge(body)) return { content: JSON.stringify(judge(body)) };
   if (isVerifier(body)) return { content: JSON.stringify(verify(body)) };
   if (isAgent(body)) return { content: JSON.stringify(agentStep(body)) };
-  return { status: 400, content: "the stand-in only plays the review agent and the verifier" };
+  if (systemStarts(body, "You turn an auditor's question"))
+    return { content: JSON.stringify(copilotQuery(body)) };
+  if (systemStarts(body, "You answer an auditor's question"))
+    return { content: JSON.stringify(copilotAnswer(body)) };
+  return {
+    status: 400,
+    content: "the stand-in only plays the review agent, the verifier and the audit copilot",
+  };
 };
 
 /** A router whose only provider is the stand-in, served on a local port until `stop`. */

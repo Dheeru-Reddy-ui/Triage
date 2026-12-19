@@ -146,6 +146,8 @@ const ChangeDetail = z
     target: z.string(),
     latest: Latest.optional(),
     blast: BlastView.nullable(),
+    /** The target's code is still loading: ask again for the blast radius. */
+    blastPending: z.boolean().optional(),
   })
   .openapi("ChangeDetail");
 
@@ -399,29 +401,33 @@ export function mountLandscape(app: App, land: LandscapeSource, platform: Platfo
       const t = idx.transports.get(id) as ChangeSet | undefined;
       if (!t) throw new ServiceError(404, `unknown change ${id}`, "not_found");
       const target = targetOf(L, c.req.valid("query").target);
-      await land.prepare(target);
+      // The blast radius reads the target's code, which a freshly started server is still loading
+      // (up to a minute for the replayed history). The change itself doesn't wait for it: it answers
+      // within a quarter of a second, says the blast radius is pending, and the page asks again.
+      const codeReady = await land.readyWithin(target, 250);
       const latest = (await latestReviews(platform.db, p.workspace.id, target)).find((r) => r.change === id);
       let blast: z.infer<typeof BlastView> | null = null;
-      try {
-        const b = blastRadius(idx, { system: target, change: id, maxDepth: 4 });
-        blast = {
-          system: b.system,
-          roots: b.roots,
-          affected: b.affected.slice(0, 40).map((n) => ({
-            key: n.key,
-            depth: n.depth,
-            path: n.path,
-            ...(n.entry ? { entry: n.entry } : {}),
-            ...(n.usage30d !== undefined ? { usage30d: n.usage30d } : {}),
-          })),
-          total: b.affected.length,
-          entryPoints: Object.fromEntries(Object.entries(b.entryPoints).map(([k, v]) => [k, v.length])),
-          usage30d: b.usage30d,
-          usageSynthetic: b.usageSynthetic,
-        };
-      } catch {
-        // A change whose objects can't be traced (no source loaded) has no blast radius to show.
-      }
+      if (codeReady)
+        try {
+          const b = blastRadius(idx, { system: target, change: id, maxDepth: 4 });
+          blast = {
+            system: b.system,
+            roots: b.roots,
+            affected: b.affected.slice(0, 40).map((n) => ({
+              key: n.key,
+              depth: n.depth,
+              path: n.path,
+              ...(n.entry ? { entry: n.entry } : {}),
+              ...(n.usage30d !== undefined ? { usage30d: n.usage30d } : {}),
+            })),
+            total: b.affected.length,
+            entryPoints: Object.fromEntries(Object.entries(b.entryPoints).map(([k, v]) => [k, v.length])),
+            usage30d: b.usage30d,
+            usageSynthetic: b.usageSynthetic,
+          };
+        } catch {
+          // A change whose objects can't be traced (no source loaded) has no blast radius to show.
+        }
       const pkg = new Map(L.objects.map((o) => [o.key, o.package]));
       return c.json(
         {
@@ -449,6 +455,7 @@ export function mountLandscape(app: App, land: LandscapeSource, platform: Platfo
           target,
           ...(latest ? { latest: latestView(latest) } : {}),
           blast,
+          ...(codeReady ? {} : { blastPending: true }),
         },
         200,
       );

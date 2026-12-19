@@ -29,6 +29,20 @@
       "when": 1797543816337,
       "tag": "0003_release_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797570667558,
+      "tag": "0004_vault",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797570676323,
+      "tag": "0005_vault_rls",
+      "breakpoints": true
     }
   ]
 }

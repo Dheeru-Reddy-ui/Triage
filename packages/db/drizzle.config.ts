@@ -8,6 +8,7 @@ export default defineConfig({
     "./src/schema/tenancy.ts",
     "./src/schema/reviews.ts",
     "./src/schema/releases.ts",
+    "./src/schema/vault.ts",
   ],
   out: "./drizzle",
   strict: true,

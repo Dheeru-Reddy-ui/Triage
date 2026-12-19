@@ -20,6 +20,7 @@ import {
   type DeployResult,
   type OverrideSignal,
   type PlanResult,
+  type PolicyStageResult,
   type ReleaseInput,
   type ReleaseItem,
   type ReleaseOutcome,
@@ -261,6 +262,24 @@ export async function releaseWorkflow(ctx: WorkflowContext, input: ReleaseInput)
         if (d === "rolled_back") return rollBack(stage, [...deployed], { requested: rollback?.reason });
         if (d !== "approve") return finish(d);
         await update(stage, "passed", undefined, "running");
+        break;
+      }
+      case "policy": {
+        const r = await ctx.activity<PolicyStageResult>(ACTIVITIES.policy, {
+          releaseId,
+          stageId: stage.id,
+          system: stage.system,
+        });
+        const detail = {
+          decisionId: r.decisionId,
+          deny: r.deny,
+          warn: r.warn,
+          problems: r.deny.map((f) => f.message),
+        };
+        if (!r.allow) {
+          const stop = await blocked(stage, detail);
+          if (stop) return finish(stop);
+        } else await update(stage, "passed", detail);
         break;
       }
       case "window": {

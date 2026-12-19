@@ -1,19 +1,28 @@
 "use client";
 
 import { EmptyState, type GraphEdge, type GraphNode } from "@triage/ui";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FlowGraph } from "@/components/graphs";
-import type { BlastRadius } from "@/lib/types";
+import { api } from "@/lib/client-api";
+import type { BlastRadius, ChangeDetail } from "@/lib/types";
+
+const ASK_EVERY_MS = 3000;
+const ASKS = 60;
 
 const SHOWN = 14;
 
-const ENTRY: Record<string, string> = {
-  program: "programs",
-  transaction: "transactions",
-  service: "services",
-  job: "jobs",
-  report: "reports",
-  function: "remote functions",
+const ENTRY: Record<string, [one: string, many: string]> = {
+  program: ["program", "programs"],
+  transaction: ["transaction", "transactions"],
+  service: ["service", "services"],
+  job: ["job", "jobs"],
+  report: ["report", "reports"],
+  function: ["remote function", "remote functions"],
+};
+
+const entryText = (kind: string, n: number) => {
+  const [one, many] = ENTRY[kind] ?? [kind, kind];
+  return `${n} ${n === 1 ? one : many}`;
 };
 
 /**
@@ -21,7 +30,55 @@ const ENTRY: Record<string, string> = {
  * calls away, as a small graph from the changed objects out. The nearest few are drawn; the counts
  * cover all of them.
  */
-export function BlastRadiusPanel({ blast }: { blast: BlastRadius | null }) {
+export function BlastRadiusPanel({
+  blast: first,
+  pending: firstPending = false,
+  change,
+  target,
+}: {
+  blast: BlastRadius | null;
+  /** The target's code was still loading when the page was read: ask again until it has loaded. */
+  pending?: boolean;
+  change?: string;
+  target?: string;
+}) {
+  const [blast, setBlast] = useState(first);
+  const [pending, setPending] = useState(firstPending);
+  useEffect(() => {
+    setBlast(first);
+    setPending(firstPending);
+  }, [first, firstPending]);
+  useEffect(() => {
+    if (!pending || !change || !target) return;
+    let asks = 0;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      if (stop) return;
+      asks++;
+      try {
+        const d = await api<ChangeDetail>(
+          `/changes/${encodeURIComponent(change)}?target=${encodeURIComponent(target)}`,
+        );
+        if (stop) return;
+        if (!d.blastPending) {
+          setBlast(d.blast);
+          setPending(false);
+          return;
+        }
+      } catch {
+        // A busy or restarting API: ask again.
+      }
+      if (asks < ASKS && !stop) timer = setTimeout(ask, ASK_EVERY_MS);
+      else if (!stop) setPending(false);
+    };
+    timer = setTimeout(ask, ASK_EVERY_MS);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [pending, change, target]);
+
   const graph = useMemo(() => {
     if (!blast) return undefined;
     const shown = blast.affected.slice(0, SHOWN);
@@ -70,7 +127,12 @@ export function BlastRadiusPanel({ blast }: { blast: BlastRadius | null }) {
         ) : null}
       </div>
       <div className="flex flex-col gap-3 px-5 py-4">
-        {!blast || !graph ? (
+        {pending ? (
+          <p role="status" className="text-sm text-ink-muted">
+            Tracing what uses these objects: {target ?? "the target"}'s code is still loading, which takes
+            about a minute after TRiage starts.
+          </p>
+        ) : !blast || !graph ? (
           <EmptyState title="No blast radius to show">
             The target's code for these objects isn't loaded, so their callers can't be traced.
           </EmptyState>
@@ -82,7 +144,7 @@ export function BlastRadiusPanel({ blast }: { blast: BlastRadius | null }) {
           <>
             <p className="text-sm text-ink-muted">
               {entries.length > 0
-                ? `Reaches ${entries.map(([k, n]) => `${n} ${ENTRY[k] ?? k}`).join(", ")}.`
+                ? `Reaches ${entries.map(([k, n]) => entryText(k, n)).join(", ")}.`
                 : "Reaches no entry point that users start directly."}{" "}
               {blast.usage30d > 0
                 ? `${blast.usage30d.toLocaleString()} runs in the last 30 days${blast.usageSynthetic ? " (sample usage data)" : ""}.`

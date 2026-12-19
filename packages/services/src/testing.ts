@@ -99,3 +99,5 @@ export async function testPlatform(): Promise<TestPlatform> {
     },
   };
 }
+
+export { type FakePasskey, fakePasskey, registerPasskey } from "./testing-passkey";

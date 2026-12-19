@@ -3,3 +3,4 @@ export * from "./partitioned";
 export * from "./releases";
 export * from "./reviews";
 export * from "./tenancy";
+export * from "./vault";

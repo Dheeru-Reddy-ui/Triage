@@ -69,6 +69,25 @@ export const Ping = z.object({ ok: z.boolean() });
 /** The health watcher's canary: a yes/no question with a known answer. */
 export const CanaryAnswer = z.object({ answer: z.enum(["yes", "no"]) });
 
+/**
+ * The audit copilot's query (plan P9): one SELECT over its views, or a refusal. The SQL is checked
+ * against the copilot's allowlist and runs read-only under RLS; this only shapes the reply.
+ */
+export const CopilotQuery = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("sql"),
+    sql: z.string().min(1).max(4000),
+    explanation: z.string().max(400).optional(),
+  }),
+  z.object({ type: z.literal("refuse"), reason: z.string().min(1).max(400) }),
+]);
+
+/** The copilot's answer from the rows a query returned: every claim cites rows as [n]. */
+export const CopilotAnswer = z.object({
+  answer: z.string().min(1).max(1500),
+  citations: z.array(z.int().positive()).max(50),
+});
+
 export const SCHEMAS = {
   review: ReviewAnswer,
   verification: Verification,
@@ -76,6 +95,8 @@ export const SCHEMAS = {
   canary: CanaryAnswer,
   agent_step: AgentStep,
   judgement: Judgement,
+  copilot_query: CopilotQuery,
+  copilot_answer: CopilotAnswer,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;
@@ -84,6 +105,8 @@ export type VerificationT = z.infer<typeof Verification>;
 export type AgentStepT = z.infer<typeof AgentStep>;
 export type AiFindingT = z.infer<typeof AiFinding>;
 export type JudgementT = z.infer<typeof Judgement>;
+export type CopilotQueryT = z.infer<typeof CopilotQuery>;
+export type CopilotAnswerT = z.infer<typeof CopilotAnswer>;
 
 export function schemaOf(name: string): z.ZodType {
   const s = (SCHEMAS as Record<string, z.ZodType>)[name];

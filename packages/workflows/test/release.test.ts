@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { type ActivityInfo, Engine, MemoryStore, TestClock } from "../src/engine";
 import {
   type Calendar,
+  checkStages,
   type DeployInput,
   defaultStages,
   type EscalateInput,
+  type PolicyStageInput,
+  type PolicyStageResult,
   type ReleaseInput,
   type ReleaseItem,
   type ReviewInput,
@@ -47,6 +50,8 @@ function harness(
     gate?: Record<string, "PASS" | "WARN" | "BLOCK">;
     failDeploy?: (ref: string, system: string) => boolean;
     failVerify?: string;
+    /** The release policy: adds the policy stage before production. */
+    policy?: (i: PolicyStageInput, at: number) => PolicyStageResult;
   } = {},
 ) {
   const kind = o.kind ?? "normal";
@@ -72,6 +77,7 @@ function harness(
     escalations: [] as Array<EscalateInput & { at: number }>,
     delegated: [] as Array<{ stageId: string; to: string }>,
     reviews: [] as string[],
+    policy: [] as Array<PolicyStageInput & { at: number; after: string[] }>,
   };
   const deploy = async (i: DeployInput, info: ActivityInfo) => {
     const fail = o.failDeploy?.(i.item.ref, i.system) ?? false;
@@ -134,6 +140,10 @@ function harness(
     },
     "release.window": async (i: { system: string }, info: ActivityInfo) =>
       windowAt(calendar, i.system, info.now),
+    "release.policy": async (i: PolicyStageInput, info: ActivityInfo) => {
+      s.policy.push({ ...i, at: info.now, after: [...s.accepted] });
+      return o.policy ? o.policy(i, info.now) : { allow: false, deny: [], warn: [] };
+    },
     "release.verify": async (i: { system: string }) =>
       i.system === o.failVerify
         ? { ok: false, problems: ["smoke test: /sap/opu/odata/ORDERS returns 500"] }
@@ -152,7 +162,7 @@ function harness(
     name: "December release",
     kind,
     items,
-    stages: defaultStages(kind, { test: "K4Q", production: "K4P" }),
+    stages: defaultStages(kind, { test: "K4Q", production: "K4P" }, { policy: o.policy !== undefined }),
     manifestHash: "manifest-1",
   };
   const settle = () => engine.runUntilIdle();
@@ -373,6 +383,93 @@ describe("the release workflow", () => {
     await h.signal("override", { stageId: "review", overrideId: "ov-2", actor: "meera" });
     expect(h.stage("review")).toBe("overridden");
     expect(h.s.deploys.filter((d) => d.system === "K4Q")).toHaveLength(3);
+  });
+
+  describe("with the release policy", () => {
+    const sod = {
+      control: "sod",
+      rule: "author",
+      message: "Meera wrote K4DK900231, so can't deploy this release",
+      subject: "K4DK900231",
+    };
+    const waits = { control: "freeze", rule: "waits", message: "K4P is frozen until 5 January" };
+
+    it("asks it once the approvals are in, before the window, and goes on when it allows", async () => {
+      const h = harness({ policy: () => ({ allow: true, deny: [], warn: [waits], decisionId: "pd-1" }) });
+      await h.start();
+      await h.approve("approve-qa");
+      expect(h.s.policy).toEqual([]);
+      await h.approve("approve-cab");
+      expect(h.s.policy).toEqual([
+        expect.objectContaining({
+          releaseId: "rel-1",
+          stageId: "policy-K4P",
+          system: "K4P",
+          after: ["ap-approve-qa", "ap-approve-cab"],
+        }),
+      ]);
+      expect(h.stage("policy-K4P")).toBe("passed");
+      expect(h.stages.get("policy-K4P")?.detail).toMatchObject({
+        decisionId: "pd-1",
+        warn: [waits],
+        problems: [],
+      });
+      h.clock.set(Date.UTC(2026, 11, 18, 1, 0));
+      await h.settle();
+      expect(h.s.deploys.filter((d) => d.system === "K4P")).toHaveLength(3);
+    });
+
+    it("holds the release on a denial until someone overrides it, and deploys nothing meanwhile", async () => {
+      const h = harness({ policy: () => ({ allow: false, deny: [sod], warn: [], decisionId: "pd-2" }) });
+      await h.start();
+      await h.approve("approve-qa");
+      await h.approve("approve-cab");
+      expect(h.stage("policy-K4P")).toBe("blocked");
+      expect(h.s.status).toBe("blocked");
+      expect(h.stages.get("policy-K4P")?.detail).toMatchObject({
+        decisionId: "pd-2",
+        deny: [sod],
+        problems: [sod.message],
+      });
+      h.clock.set(Date.UTC(2026, 11, 18, 1, 0));
+      await h.settle();
+      expect(h.s.deploys.filter((d) => d.system === "K4P")).toEqual([]);
+      await h.signal("override", { stageId: "policy-K4P", overrideId: "ov-9", actor: "kiran" });
+      expect(h.stage("policy-K4P")).toBe("overridden");
+      expect(h.stage("window-K4P")).toBe("passed");
+      expect(h.s.deploys.filter((d) => d.system === "K4P")).toHaveLength(3);
+    });
+
+    it("decides an urgent fix after its one approval, right before production", async () => {
+      const h = harness({ kind: "urgent", policy: () => ({ allow: true, deny: [], warn: [] }) });
+      await h.start();
+      expect(h.s.policy).toEqual([]);
+      await h.approve("approve-cab");
+      expect(h.s.policy.map((p) => p.stageId)).toEqual(["policy-K4P"]);
+      expect(h.s.deploys.filter((d) => d.system === "K4P")).toHaveLength(3);
+    });
+
+    it("is placed before production by the templates, and refused after a deploy", () => {
+      const ids = (k: "normal" | "urgent") =>
+        defaultStages(k, { test: "K4Q", production: "K4P" }, { policy: true }).map((x) => x.id);
+      expect(ids("normal").slice(-5)).toEqual([
+        "simulate-K4P",
+        "policy-K4P",
+        "window-K4P",
+        "deploy-K4P",
+        "verify-K4P",
+      ]);
+      expect(ids("urgent").slice(-4)).toEqual(["policy-K4P", "deploy-K4P", "verify-K4P", "post-review"]);
+      expect(
+        defaultStages("normal", { test: "K4Q", production: "K4P" }).some((x) => x.kind === "policy"),
+      ).toBe(false);
+      expect(
+        checkStages([
+          { id: "deploy-K4P", kind: "deploy", system: "K4P" },
+          { id: "policy-K4P", kind: "policy", system: "K4P" },
+        ]),
+      ).toEqual(["policy-K4P decides on K4P after the release is deployed there"]);
+    });
   });
 
   it("deploys each kind of item with its own activity", async () => {

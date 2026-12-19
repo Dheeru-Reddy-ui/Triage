@@ -356,10 +356,12 @@ describe("schemas", () => {
 describe("prompts", () => {
   const prompts = PromptRegistry.load();
 
-  it("loads agent, review, verify and canary with their roles and schemas", () => {
+  it("loads every prompt with its role and schema", () => {
     expect(prompts.list().map((p) => [p.id, p.role, p.schema, p.version, p.temperature])).toEqual([
       ["agent", "reviewer", "agent_step", 2, 0],
       ["canary", "cheap", "canary", 1, 0],
+      ["copilot-answer", "cheap", "copilot_answer", 1, 0],
+      ["copilot-sql", "reasoner", "copilot_query", 1, 0],
       ["judge", "judge", "judgement", 1, 0],
       ["review", "reviewer", "review", 2, 0],
       ["verify", "verifier", "verification", 1, 0],

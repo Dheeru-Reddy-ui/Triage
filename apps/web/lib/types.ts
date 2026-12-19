@@ -69,6 +69,8 @@ export interface ChangeDetail {
   target: string;
   latest?: LatestReview;
   blast: BlastRadius | null;
+  /** The target's code is still loading: the blast radius comes on a later read. */
+  blastPending?: boolean;
 }
 
 export interface Delivery {
@@ -235,10 +237,45 @@ export interface ReleaseRow {
   finishedAt: string | null;
 }
 
+/** A finding of the release policy (P9): a control, its rule, and why. */
+export interface PolicyFinding {
+  control: string;
+  rule: string;
+  level?: string | undefined;
+  message: string;
+  subject?: string | undefined;
+}
+
+export interface PolicyDecisionSummary {
+  id: string;
+  point: "approve" | "override" | "deploy" | string;
+  stageId: string | null;
+  actor: string | null;
+  allow: boolean;
+  deny: PolicyFinding[];
+  warn: PolicyFinding[];
+  packHash: string;
+  at: string | null;
+}
+
+/** What an approver attaches for the test-evidence control. */
+/** Required when the policy denies without it, recommended when it only warns. */
+export type Need = "required" | "recommended" | null;
+
+export interface ApprovalNeeds {
+  signature: Need;
+  evidence: Need;
+}
+
+export interface ApprovalEvidence {
+  runs?: Array<{ test: string; result: "passed" | "failed" | "skipped" }> | undefined;
+  link?: string | undefined;
+}
+
 export type StageSpec =
   | { id: string; kind: "validate" }
   | { id: string; kind: "review" | "plan"; target: string }
-  | { id: string; kind: "simulate" | "window" | "deploy" | "verify"; system: string }
+  | { id: string; kind: "simulate" | "window" | "deploy" | "verify" | "policy"; system: string }
   | { id: string; kind: "approval"; role: string; slaHours: number; escalateTo: string }
   | { id: string; kind: "post_review"; role: string; withinHours: number; escalateTo: string };
 
@@ -289,8 +326,13 @@ export interface ReleaseDetail {
     comment: string | null;
     counted: boolean;
     signed: boolean;
+    evidence: ApprovalEvidence | null;
     at: string | null;
   }>;
+  /** The release policy's decisions about this release, newest first (P9). */
+  policy: PolicyDecisionSummary[];
+  /** What the policy asks of each approval stage: a passkey signature, test evidence (P9). */
+  needs?: Record<string, ApprovalNeeds> | undefined;
   overrides: Array<{
     id: string;
     stageId: string;
@@ -395,4 +437,192 @@ export interface ApprovalLinkView {
   stage: ReleaseStage;
   canDecide: boolean;
   current: boolean;
+  /** What the policy asks of this stage's approvers (P9). */
+  needs?: ApprovalNeeds | null | undefined;
+}
+
+/** The audit log (GET /v1/audit), its verification, anchors, proofs and the copilot (P9). */
+export interface AuditEvent {
+  seq: number;
+  at: string;
+  actorType: string;
+  actorName: string | null;
+  action: string;
+  subjectType: string | null;
+  subjectId: string | null;
+  data: Record<string, unknown>;
+  hash: string;
+  prevHash: string;
+}
+
+export interface RekorCheck {
+  uuid: string;
+  logIndex: number;
+  matches: boolean;
+  included: boolean;
+  checkpoint: "verified" | "unchecked" | "failed";
+  set: "verified" | "unchecked" | "failed";
+  reasons: string[];
+  url: string | null;
+  integratedTime: string | null;
+}
+
+export interface AnchorCheck {
+  id: string;
+  day: string;
+  from: number;
+  to: number;
+  count: number;
+  root: string;
+  keyId: string;
+  createdAt: string;
+  eventsMatch: boolean;
+  statementMatches: boolean;
+  signatureValid: boolean;
+  linked: boolean;
+  rekor: RekorCheck | null;
+  rekorError: string | null;
+  ok: boolean;
+  problems: string[];
+}
+
+export interface AuditVerification {
+  ok: boolean;
+  chain: { ok: boolean; events: number; brokenAt?: number; reason?: string };
+  anchors: AnchorCheck[];
+  unanchored: { from: number; to: number; count: number } | null;
+  key: { id: string; publicKeyPem: string };
+  checkedAt: string;
+}
+
+export interface EventProof {
+  seq: number;
+  hash: string;
+  anchored: boolean;
+  anchor?: { id: string; day: string; from: number; to: number; root: string; rekorUuid: string | null };
+  index?: number;
+  size?: number;
+  path?: string[];
+  holds?: boolean;
+}
+
+export interface AuditKeys {
+  current: string;
+  keys: Array<{ id: string; algorithm: "Ed25519"; publicKeyPem: string }>;
+  rekor: { enabled: boolean; url: string | null; checkpointsChecked: boolean };
+}
+
+export interface CopilotExamples {
+  examples: Array<{ id: string; question: string }>;
+  model: "own" | "shared" | "none";
+}
+
+export type CopilotResult =
+  | {
+      status: "answered";
+      question: string;
+      via: "template" | "model";
+      template?: string;
+      sql: string;
+      explanation?: string;
+      views: string[];
+      columns: string[];
+      rows: Array<Record<string, unknown>>;
+      truncated: boolean;
+      answer: { text: string; citations: number[]; by: "template" | "model" | "rows" };
+      refs: Array<{ n: number; release?: string; seq?: number }>;
+      model?: { provider: string; model: string; promptVersion: number };
+      ms: number;
+    }
+  | { status: "refused"; question: string; reason: string; sql?: string; examples: string[] };
+
+/** The release policy (GET /v1/policies and friends, P9, ADR-025). */
+export interface PolicyProblem {
+  file?: string;
+  line?: number;
+  col?: number;
+  message: string;
+}
+
+export interface PolicyTests {
+  ok: boolean;
+  passed: number;
+  failed: number;
+  skipped: number;
+  durationMs: number;
+  problems: PolicyProblem[];
+  failures?: Array<{ name: string; file: string; line: number; error?: string }>;
+}
+
+export interface PolicyVersion {
+  id: string;
+  path: string;
+  version: number;
+  status: "draft" | "active" | "retired";
+  sourceHash: string;
+  message: string | null;
+  tests: PolicyTests | null;
+  createdBy: string | null;
+  createdAt: string;
+  source?: string;
+}
+
+export interface PolicyPack {
+  hash: string | null;
+  problem: string | null;
+  controls: Record<string, string>;
+  files: Array<{
+    path: string;
+    test: boolean;
+    builtin: boolean;
+    policyId: string | null;
+    version: number | null;
+    source: string;
+  }>;
+  drafts: Array<{ id: string; path: string; version: number }>;
+}
+
+export interface PolicyFinding {
+  control: string;
+  rule: string;
+  message: string;
+  subject?: string;
+}
+
+export interface PolicyDecisionRow {
+  id: string;
+  releaseId: string | null;
+  point: string;
+  stageId: string | null;
+  actor: string | null;
+  allow: boolean;
+  deny: PolicyFinding[];
+  warn: PolicyFinding[];
+  packHash: string;
+  createdAt: string;
+}
+
+export interface PolicyBacktest {
+  id: string;
+  fromAt: string;
+  toAt: string;
+  packHash: string;
+  decisions: number;
+  denied: number;
+  newlyDenied: number;
+  newlyAllowed: number;
+  errors: number;
+  durationMs: number;
+  byRule: Record<string, { deny: number; warn: number }>;
+  samples: Array<{
+    decisionId: string;
+    releaseId: string | null;
+    point: string;
+    at: string;
+    before: { allow: boolean; deny: string[] };
+    after: { allow: boolean; deny: string[]; messages: string[] };
+    error?: string;
+  }>;
+  createdBy?: string | null;
+  createdAt?: string;
 }

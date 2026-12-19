@@ -1,13 +1,23 @@
 "use client";
 
 import { Button } from "@triage/ui";
+import { Fingerprint } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { FormError } from "@/components/auth-shell";
-import { setPreference } from "@/lib/client-api";
-import { STAGE_STATUS } from "@/lib/releases";
-import type { ApprovalLinkView } from "@/lib/types";
+import {
+  addPasskey,
+  EvidenceFields,
+  evidenceOf,
+  NeedsNote,
+  type Problem,
+  ProblemNote,
+  problemOf,
+  signManifest,
+} from "@/components/approval-proof";
+import { api, setPreference } from "@/lib/client-api";
+import { roleName, STAGE_STATUS } from "@/lib/releases";
+import type { ApprovalEvidence, ApprovalLinkView } from "@/lib/types";
 
 export function SwitchWorkspace({ id, name }: { id: string; name: string }) {
   const router = useRouter();
@@ -36,10 +46,13 @@ export function ApproveForm({
   view: ApprovalLinkView;
   viewerRole: string;
 }) {
+  const needs = view.needs ?? undefined;
   const [comment, setComment] = useState("");
-  const [busy, setBusy] = useState<"approve" | "reject">();
+  const [link, setLink] = useState("");
+  const [runs, setRuns] = useState("");
+  const [busy, setBusy] = useState<"approve" | "reject" | "passkey">();
   const [done, setDone] = useState<"approve" | "reject">();
-  const [error, setError] = useState<string>();
+  const [problem, setProblem] = useState<Problem>();
   const id = useId();
 
   if (done)
@@ -60,29 +73,49 @@ export function ApproveForm({
           : `This approval is for another role; you're ${viewerRole || "a member without it"}.`;
     return <p className="rounded-md bg-surface-muted px-3 py-2">{why}</p>;
   }
-  const decide = async (decision: "approve" | "reject") => {
+  const path = `/approval-links/${encodeURIComponent(token)}`;
+  const decide = async (decision: "approve" | "reject", sign = false) => {
+    setProblem(undefined);
+    let evidence: ApprovalEvidence | undefined;
+    if (decision === "approve" && needs?.evidence) {
+      const e = evidenceOf(link, runs);
+      if (e.error) return setProblem({ message: e.error });
+      evidence = e.evidence;
+    }
     setBusy(decision);
-    setError(undefined);
     try {
-      const res = await fetch(`/v1/approval-links/${encodeURIComponent(token)}`, {
+      const assertion = sign ? await signManifest(`${path}/options`) : undefined;
+      await api(path, {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ decision, comment: comment.trim() || undefined }),
+        body: { decision, comment: comment.trim() || undefined, evidence, assertion },
       });
-      if (!res.ok)
-        throw new Error(
-          ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `failed (${res.status})`,
-        );
       setDone(decision);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Your decision wasn't recorded.");
+      setProblem(problemOf(e));
     } finally {
       setBusy(undefined);
     }
   };
+  const register = async () => {
+    setBusy("passkey");
+    setProblem(undefined);
+    try {
+      await addPasskey();
+    } catch (e) {
+      setBusy(undefined);
+      return setProblem(problemOf(e, "The passkey wasn't added."));
+    }
+    setBusy(undefined);
+    await decide("approve", true);
+  };
+  const signs = needs?.signature != null;
+  const role = roleName((view.stage.spec as { role?: string } | null)?.role);
   return (
     <div className="flex flex-col gap-2">
+      <NeedsNote needs={needs} role={role} />
+      {needs?.evidence ? (
+        <EvidenceFields id={id} link={link} runs={runs} onLink={setLink} onRuns={setRuns} />
+      ) : null}
       <label htmlFor={id} className="text-xs font-medium">
         Comment (optional)
       </label>
@@ -94,10 +127,17 @@ export function ApproveForm({
         maxLength={500}
         className="rounded-md border border-control-border bg-surface px-2 py-1.5 text-sm"
       />
-      <FormError message={error} />
+      <ProblemNote problem={problem} />
+      {problem?.noPasskey ? (
+        <Button variant="secondary" disabled={busy !== undefined} onClick={() => void register()}>
+          <Fingerprint aria-hidden="true" />
+          {busy === "passkey" ? "Adding your passkey…" : "Add a passkey and sign"}
+        </Button>
+      ) : null}
       <div className="grid grid-cols-2 gap-2">
-        <Button size="lg" disabled={busy !== undefined} onClick={() => void decide("approve")}>
-          {busy === "approve" ? "Approving…" : "Approve"}
+        <Button size="lg" disabled={busy !== undefined} onClick={() => void decide("approve", signs)}>
+          {signs ? <Fingerprint aria-hidden="true" /> : null}
+          {busy === "approve" ? "Approving…" : signs ? "Approve with passkey" : "Approve"}
         </Button>
         <Button
           size="lg"
@@ -108,6 +148,11 @@ export function ApproveForm({
           {busy === "reject" ? "Rejecting…" : "Reject"}
         </Button>
       </div>
+      {needs?.signature === "recommended" ? (
+        <Button variant="ghost" disabled={busy !== undefined} onClick={() => void decide("approve")}>
+          Approve without signing
+        </Button>
+      ) : null}
     </div>
   );
 }

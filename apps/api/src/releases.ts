@@ -1,26 +1,37 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   type Actor,
+  type AuditVault,
   acceptProposal,
   actorOf,
   addFreeze,
   addItems,
   addWindow,
+  approvalNeeds,
+  approvalOptions,
+  buildEvidencePack,
   type CalendarContext,
   calendarChanged,
   cancelRelease,
+  checkEvidencePack,
   createRelease,
   decide,
   delegateApproval,
+  evidenceBundle,
+  evidenceDocument,
+  evidenceFile,
+  getEvidencePack,
   getRelease,
   hasFeature,
   type IntegrationsContext,
   linkSlackUser,
   listCalendar,
+  listEvidencePacks,
   listIntegrations,
   listReleases,
   openApprovals,
   overrideStage,
+  type PolicyEngine,
   type Principal,
   proposalWithin,
   type ReleaseContext,
@@ -40,9 +51,11 @@ import {
   submitRelease,
   unlinkSlackUser,
   verifySlack,
+  type WebAuthnSettings,
   type WorkflowClient,
   type WorkspaceContext,
 } from "@triage/services";
+import type { StageSpec } from "@triage/workflows/release";
 import type { LandscapeSource } from "./landscape";
 import { type App, type Platform, principalOf } from "./platform";
 
@@ -65,6 +78,15 @@ export interface ReleaseApiDeps {
   slackSigningSecret?: string | undefined;
   /** What the server can send with: TRiage's Slack app, a mail server. */
   server?: { slack: boolean; email: boolean } | undefined;
+  /**
+   * The release policy (P9): approvals and overrides go through it, and new releases get a policy
+   * stage before production.
+   */
+  policy?: PolicyEngine | undefined;
+  /** Passkey-signed approvals (P9): the web app's relying party id and origins. */
+  webauthn?: WebAuthnSettings | undefined;
+  /** TRiage's signing key: evidence packs (P9). */
+  vault?: AuditVault | undefined;
 }
 
 const Problem = z.object({ error: z.string(), code: z.string().optional() });
@@ -163,11 +185,83 @@ const Detail = z
     description: "A release: its items, stages, approvals, overrides, deploys and the messages sent",
   });
 const Evidence = z
-  .looseObject({ kind: z.literal("triage.release-evidence/v1"), manifestHash: z.string().nullable() })
+  .looseObject({
+    kind: z.enum(["triage.release-evidence/v1", "triage.release-evidence/v2"]),
+    manifestHash: z.string().nullable(),
+  })
   .openapi("ReleaseEvidence");
+const PackFile = z.object({ path: z.string(), sha256: z.string(), bytes: z.number().int() });
+const Pack = z
+  .object({
+    id: z.string(),
+    releaseId: z.string(),
+    manifestHash: z.string().nullable(),
+    packHash: z
+      .string()
+      .openapi({ description: "SHA-256 of the pack's manifest.json, the document TRiage signs" }),
+    keyId: z.string(),
+    files: z.array(PackFile),
+    bytes: z.number().int(),
+    createdBy: z.string().nullable(),
+    at: z.string(),
+  })
+  .openapi("EvidencePack");
+const PackCheck = z
+  .object({
+    ok: z.boolean(),
+    keyId: z.string(),
+    trusted: z.boolean(),
+    signatureValid: z.boolean(),
+    packHashMatches: z.boolean(),
+    files: z.array(z.object({ path: z.string(), ok: z.boolean() })),
+  })
+  .openapi("EvidencePackCheck");
+const PACK_FILES = [
+  "evidence.json",
+  "evidence.pdf",
+  "verify.mjs",
+  "VERIFY.md",
+  "public-key.pem",
+  "manifest.json",
+  "manifest.sig",
+] as const;
+const binary = (type: string, description: string) => ({
+  content: { [type]: { schema: z.string().openapi({ type: "string", format: "binary" }) } },
+  description,
+});
 const Accepted = z.object({ id: z.string() });
 const Done = z.object({ ok: z.literal(true) });
 const IdParam = z.object({ id: z.uuid() });
+
+/** A WebAuthn assertion as @simplewebauthn/browser returns it. */
+const Assertion = z
+  .object({
+    id: z.string().min(1).max(1024),
+    rawId: z.string().min(1).max(1024),
+    type: z.literal("public-key"),
+    response: z.object({
+      clientDataJSON: z.string().max(8192),
+      authenticatorData: z.string().max(8192),
+      signature: z.string().max(2048),
+      userHandle: z.string().max(1024).optional(),
+    }),
+    clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
+    authenticatorAttachment: z.enum(["platform", "cross-platform"]).optional(),
+  })
+  .openapi("PasskeyAssertion", {
+    description: "The approver's passkey assertion; its challenge is the manifest's SHA-256",
+  });
+const ApprovalEvidenceBody = z
+  .object({
+    runs: z
+      .array(z.object({ test: z.string().min(1).max(200), result: z.enum(["passed", "failed", "skipped"]) }))
+      .max(200)
+      .optional(),
+    link: z.url().max(500).optional(),
+  })
+  .openapi("ApprovalEvidence", {
+    description: "Test evidence: the runs and their results, or a link to them",
+  });
 
 /** The actor a principal acts as; tokens have no role here, so they can't decide approvals. */
 function actorFrom(p: Principal): Actor {
@@ -197,6 +291,8 @@ export function mountReleases(
     landscape: () => land.index(),
     now,
     prepare: (s) => land.prepare(s),
+    policy: deps.policy,
+    webauthn: deps.webauthn,
   };
   const cal: CalendarContext = {
     db: platform.db,
@@ -354,7 +450,47 @@ export function mountReleases(
     async (c) => {
       const p = principalOf(c);
       requirePermission(p, "releases:read");
-      return c.json(await getRelease(platform.db, p.workspace.id, c.req.valid("param").id), 200);
+      const r = await getRelease(platform.db, p.workspace.id, c.req.valid("param").id);
+      const needs = await approvalNeeds(
+        ctx,
+        p.workspace.id,
+        r.stages.flatMap((s) => (s.spec ? [s.spec] : [])),
+      );
+      return c.json({ ...r, needs }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/releases/{id}/approvals/options",
+      tags: ["releases"],
+      summary: "Start signing an approval with your passkey: the options for the browser's ceremony",
+      description:
+        "The challenge is the release manifest's SHA-256, so the signature covers exactly what you approve.",
+      request: { params: IdParam, ...body(z.object({ stageId })) },
+      responses: {
+        200: json(
+          z.object({ options: z.looseObject({ challenge: z.string() }), manifestHash: z.string() }),
+          "WebAuthn request options",
+        ),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "releases:read");
+      humansOnly(p);
+      return c.json(
+        await approvalOptions(
+          ctx,
+          p.workspace.id,
+          actorFrom(p),
+          c.req.valid("param").id,
+          c.req.valid("json").stageId,
+        ),
+        200,
+      );
     },
   );
 
@@ -407,11 +543,24 @@ export function mountReleases(
               decision: z.enum(["approve", "reject"]),
               manifestHash: z.string().regex(/^[0-9a-f]{64}$/),
               comment: z.string().max(500).optional(),
+              evidence: ApprovalEvidenceBody.optional(),
+              assertion: Assertion.optional(),
             })
             .openapi("ReleaseDecision"),
         ),
       },
-      responses: { 201: json(z.object({ approvalId: z.string() }), "Recorded and signalled"), ...errors },
+      responses: {
+        201: json(
+          z.object({
+            approvalId: z.string(),
+            policy: z
+              .object({ decision: z.string(), warn: z.array(z.looseObject({ message: z.string() })) })
+              .optional(),
+          }),
+          "Recorded and signalled",
+        ),
+        ...errors,
+      },
     }),
     async (c) => {
       const p = principalOf(c);
@@ -556,15 +705,141 @@ export function mountReleases(
       summary:
         "The release's evidence: manifest and hash, approvals, overrides, deploys, rollbacks, messages, the workflow's history digest",
       request: { params: IdParam },
-      responses: { 200: json(Evidence, "Evidence (JSON; P9 adds the signed PDF)"), ...errors },
+      responses: {
+        200: json(Evidence, "Evidence (JSON, v2 with the signatures, policy decisions and audit proofs)"),
+        ...errors,
+      },
     }),
     async (c) => {
       const p = principalOf(c);
       requirePermission(p, "releases:read");
       const id = c.req.valid("param").id;
-      const e = await releaseEvidence(ctx, p.workspace.id, id);
+      const e = deps.vault
+        ? await evidenceDocument(ctx, deps.vault, p.workspace.id, id)
+        : await releaseEvidence(ctx, p.workspace.id, id);
       c.header("content-disposition", `attachment; filename="release-${id}-evidence.json"`);
       return c.json(e, 200);
+    },
+  );
+
+  // --- Evidence packs (P9): the signed bundle for auditors ---------------------------------------
+
+  const vaultOf = () => {
+    if (!deps.vault) throw new ServiceError(404, "this server doesn't sign evidence packs", "not_found");
+    return deps.vault;
+  };
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/releases/{id}/evidence-packs",
+      tags: ["releases", "audit"],
+      summary: "Build the auditor's bundle: the evidence, its PDF, a verifier, all signed by TRiage",
+      description:
+        "A zip of evidence.json, evidence.pdf, verify.mjs, VERIFY.md and public-key.pem, with manifest.json listing " +
+        "each file's SHA-256 and manifest.sig, TRiage's Ed25519 signature over it. Stored and recorded in the audit log.",
+      request: { params: IdParam },
+      responses: { 201: json(Pack, "Built and stored"), ...errors },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "audit:read");
+      const pack = await buildEvidencePack(
+        { releases: ctx, vault: vaultOf() },
+        p.workspace.id,
+        actorFrom(p),
+        c.req.valid("param").id,
+      );
+      return c.json(pack, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/releases/{id}/evidence-packs",
+      tags: ["releases", "audit"],
+      summary: "The release's evidence packs, newest first",
+      request: { params: IdParam },
+      responses: { 200: json(z.object({ packs: z.array(Pack) }), "Packs"), ...errors },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "audit:read");
+      return c.json(
+        { packs: await listEvidencePacks(platform.db, p.workspace.id, c.req.valid("param").id) },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/evidence-packs/{id}",
+      tags: ["audit"],
+      summary:
+        "An evidence pack, checked again: TRiage's signature with a key it trusts, and every file's hash",
+      request: { params: IdParam },
+      responses: {
+        200: json(z.object({ pack: Pack, check: PackCheck }), "The pack and its check"),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "audit:read");
+      const id = c.req.valid("param").id;
+      const [pack, check] = await Promise.all([
+        getEvidencePack(platform.db, p.workspace.id, id),
+        checkEvidencePack(platform.db, vaultOf(), p.workspace.id, id),
+      ]);
+      return c.json({ pack, check }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/evidence-packs/{id}/bundle",
+      tags: ["audit"],
+      summary: "Download an evidence pack's zip",
+      request: { params: IdParam },
+      responses: { 200: binary("application/zip", "The bundle"), ...errors },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "audit:read");
+      const b = await evidenceBundle(platform.db, p.workspace.id, c.req.valid("param").id);
+      return c.body(new Uint8Array(b.data), 200, {
+        "content-type": "application/zip",
+        "content-disposition": `attachment; filename="${b.name}"`,
+        "cache-control": "private, no-store",
+      });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/evidence-packs/{id}/files/{name}",
+      tags: ["audit"],
+      summary:
+        "One file of an evidence pack: the PDF, the JSON, the verifier, the key or the signed manifest",
+      request: { params: z.object({ id: z.uuid(), name: z.enum(PACK_FILES) }) },
+      responses: { 200: binary("application/octet-stream", "The file"), ...errors },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "audit:read");
+      const { id, name } = c.req.valid("param");
+      const f = await evidenceFile(platform.db, p.workspace.id, id, name);
+      return c.body(new Uint8Array(f.data), 200, {
+        "content-type": f.type,
+        "content-disposition": `${name === "evidence.pdf" ? "inline" : "attachment"}; filename="release-${f.releaseId.slice(0, 8)}-${name}"`,
+        "x-content-type-options": "nosniff",
+        "cache-control": "private, no-store",
+      });
     },
   );
 
@@ -879,6 +1154,8 @@ export function mountReleases(
       const p = principalOf(c);
       requirePermission(p, "releases:read");
       const v = await linkView(p, c.req.valid("param").token);
+      const spec = v.stage.spec as StageSpec | null;
+      const needs = spec ? (await approvalNeeds(ctx, p.workspace.id, [spec]))[spec.id] : undefined;
       return c.json(
         {
           claims: { stageId: v.claims.s, expiresAt: new Date(v.claims.e * 1000).toISOString() },
@@ -886,6 +1163,7 @@ export function mountReleases(
           stage: v.stage,
           canDecide: v.canDecide,
           current: v.current,
+          needs: needs ?? null,
         },
         200,
       );
@@ -901,7 +1179,12 @@ export function mountReleases(
       request: {
         params: z.object({ token: z.string().min(10).max(2000) }),
         ...body(
-          z.object({ decision: z.enum(["approve", "reject"]), comment: z.string().max(500).optional() }),
+          z.object({
+            decision: z.enum(["approve", "reject"]),
+            comment: z.string().max(500).optional(),
+            evidence: ApprovalEvidenceBody.optional(),
+            assertion: Assertion.optional(),
+          }),
         ),
       },
       responses: {
@@ -922,10 +1205,43 @@ export function mountReleases(
           decision: b.decision,
           manifestHash: v.claims.h,
           comment: b.comment,
+          evidence: b.evidence,
+          assertion: b.assertion,
           via: "phone",
         }),
         201,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/approval-links/{token}/options",
+      tags: ["releases"],
+      summary: "Start signing through a signed link: the options for the phone's passkey ceremony",
+      request: { params: z.object({ token: z.string().min(10).max(2000) }) },
+      responses: {
+        200: json(
+          z.object({ options: z.looseObject({ challenge: z.string() }), manifestHash: z.string() }),
+          "WebAuthn request options",
+        ),
+        410: problem("Expired"),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "releases:read");
+      humansOnly(p);
+      const v = await linkView(p, c.req.valid("param").token);
+      if (!v.current)
+        throw new ServiceError(
+          409,
+          "the release changed since this link was sent: open it in TRiage",
+          "conflict",
+        );
+      return c.json(await approvalOptions(ctx, p.workspace.id, actorFrom(p), v.claims.r, v.claims.s), 200);
     },
   );
 }

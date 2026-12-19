@@ -9,9 +9,27 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     credentials: "same-origin",
   });
   if (res.status === 204) return undefined as T;
-  const json = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(json.error ?? `request failed (${res.status})`);
+  const json = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    code?: string;
+    details?: Record<string, unknown>;
+  };
+  if (!res.ok)
+    throw new ApiError(json.error ?? `request failed (${res.status})`, res.status, json.code, json.details);
   return json as T;
+}
+
+/** A refused call: the API's message, its status and code, and any details (a policy's findings). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string | undefined,
+    readonly details?: Record<string, unknown> | undefined,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
 }
 
 /** Sets a cookie the API reads (workspace, persona) for a year, on this origin only. */

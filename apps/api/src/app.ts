@@ -1,17 +1,20 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { CLIENT_ADDRESS_HEADER, MemoryBus, ServiceError } from "@triage/services";
 import { mountAccount } from "./account";
+import { type AuditApiDeps, mountAudit } from "./audit";
 import { mountEvents } from "./events";
 import { type LandscapeSource, landscapeSource, mountLandscape } from "./landscape";
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
+import { mountPolicies, type PolicyApiDeps } from "./policies";
 import { mountReleases, type ReleaseApiDeps } from "./releases";
 import { mountReviews, type ReviewDeps } from "./reviews";
 
 /**
  * The public API (/v1, OpenAPI 3.1 generated from zod): health, service metadata, the OpenAPI
  * document, accounts and tokens (P6), reviews (P4, P6), the eval report (P5), and the landscape,
- * dashboard, release preview and workspace events (P7), and releases, the calendar, approval channels
- * and Slack's button presses (P8). Better Auth serves /api/auth. Later phases mount policies and the rest.
+ * dashboard, release preview and workspace events (P7), releases, the calendar, approval channels
+ * and Slack's button presses (P8), and the audit log with its anchors (P9). Better Auth serves
+ * /api/auth.
  */
 
 export const API_VERSION = "0.4.0";
@@ -51,6 +54,10 @@ export interface AppOptions {
   land?: LandscapeSource | undefined;
   /** Mounts /v1/releases, /v1/approvals, /v1/calendar and /v1/integrations (P8). Needs reviews. */
   releases?: ReleaseApiDeps | undefined;
+  /** Mounts /v1/audit (P9): the log, its verification, anchors, proofs and keys. */
+  audit?: AuditApiDeps | undefined;
+  /** Mounts /v1/policies (P9): the release policy's pack, versions, tests, backtests and decisions. */
+  policies?: PolicyApiDeps | undefined;
   /** Mounts /v1/evals/latest (P5): the latest published eval report, read on every request. */
   evals?: (() => Record<string, unknown> | undefined) | undefined;
 }
@@ -60,7 +67,11 @@ export function createApp(options: AppOptions = {}) {
   const platform = options.platform;
 
   app.onError((err, c) => {
-    if (err instanceof ServiceError) return c.json({ error: err.message, code: err.code }, err.status);
+    if (err instanceof ServiceError)
+      return c.json(
+        { error: err.message, code: err.code, ...(err.details ? { details: err.details } : {}) },
+        err.status,
+      );
     // The client closed the request (499, as proxies log it): nobody reads the answer.
     if (err instanceof Error && err.name === "AbortError" && c.req.raw.signal.aborted)
       return new Response(null, { status: 499 });
@@ -118,6 +129,8 @@ export function createApp(options: AppOptions = {}) {
     platform.bus ??= new MemoryBus();
     mountAccount(app, platform);
     mountEvents(app, platform.bus);
+    if (options.audit) mountAudit(app, platform, options.audit);
+    if (options.policies) mountPolicies(app, platform, options.policies);
   }
   if (options.reviews) {
     if (!platform) throw new Error("reviews need the platform: every review is authorized and stored");

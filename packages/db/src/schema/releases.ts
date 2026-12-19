@@ -146,6 +146,8 @@ export const approvals = pgTable(
     comment: text("comment"),
     /** WebAuthn assertion whose challenge is the manifest hash (P9). */
     assertion: jsonb("assertion"),
+    /** What the approver attached: test runs, results, a link (P9's test-evidence control). */
+    evidence: jsonb("evidence"),
     /** Set when the workflow took the decision; an approval for a stage already decided stays false. */
     counted: boolean("counted").notNull().default(false),
     createdAt: at("created_at").notNull().defaultNow(),

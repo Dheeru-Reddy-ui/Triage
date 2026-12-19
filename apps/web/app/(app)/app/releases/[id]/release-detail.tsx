@@ -15,7 +15,9 @@ import {
   CheckCircle2,
   CircleDashed,
   Download,
+  Fingerprint,
   Loader2,
+  PackageCheck,
   PauseCircle,
   RotateCcw,
   ShieldAlert,
@@ -24,6 +26,16 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useId, useState } from "react";
+import {
+  addPasskey,
+  EvidenceFields,
+  evidenceOf,
+  NeedsNote,
+  type Problem,
+  ProblemNote,
+  problemOf,
+  signManifest,
+} from "@/components/approval-proof";
 import { FormError } from "@/components/auth-shell";
 import { PlanGraph } from "@/components/graphs";
 import { LocalTime } from "@/components/local-time";
@@ -38,7 +50,7 @@ import {
   stageNote,
   stageTitle,
 } from "@/lib/releases";
-import type { ReleaseDetail, ReleaseStage, StageStatus } from "@/lib/types";
+import type { ApprovalEvidence, ReleaseDetail, ReleaseStage, StageStatus } from "@/lib/types";
 
 export interface Viewer {
   permissions: string[];
@@ -70,6 +82,63 @@ const COLOR: Partial<Record<StageStatus, string>> = {
   rejected: "text-block",
   running: "text-accent-text",
 };
+
+/**
+ * The auditor's bundle (P9): TRiage signs a pack of the evidence as it is now (JSON, PDF, a verifier
+ * and its public key) and the browser downloads it; the PDF opens on its own too.
+ */
+function EvidencePack({ releaseId }: { releaseId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [made, setMade] = useState<{ id: string; packHash: string }>();
+  const build = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const pack = await api<{ id: string; packHash: string }>(`/releases/${releaseId}/evidence-packs`, {
+        method: "POST",
+      });
+      setMade(pack);
+      window.location.assign(`/v1/evidence-packs/${pack.id}/bundle`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The evidence pack wasn't built.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void build()}>
+        <PackageCheck aria-hidden="true" />
+        {busy ? "Signing the pack…" : "Auditor bundle (ZIP)"}
+      </Button>
+      {made ? (
+        <a
+          href={`/v1/evidence-packs/${made.id}/files/evidence.pdf`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
+        >
+          Evidence (PDF)
+        </a>
+      ) : null}
+      <span role="status" className="text-xs text-ink-muted">
+        {made
+          ? `Signed pack ${made.packHash.slice(0, 12)}…: unzip it and run node verify.mjs to check it.`
+          : ""}
+      </span>
+      <FormError message={error} />
+    </>
+  );
+}
+
+/** "3 tests: 2 passed, 1 failed". */
+function runsSummary(runs: NonNullable<ApprovalEvidence["runs"]>) {
+  const by = new Map<string, number>();
+  for (const x of runs) by.set(x.result, (by.get(x.result) ?? 0) + 1);
+  const parts = ["passed", "failed", "skipped"].flatMap((k) => (by.get(k) ? [`${by.get(k)} ${k}`] : []));
+  return `${runs.length} test${runs.length === 1 ? "" : "s"}: ${parts.join(", ")}`;
+}
 
 /** A stable UTC stamp: server and browser render the same text. */
 const utc = (iso: string | null) => (iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : undefined);
@@ -196,15 +265,27 @@ function WhyAction({
 }
 
 function DecisionForm({ r, stage, onDone }: { r: ReleaseDetail; stage: ReleaseStage; onDone: () => void }) {
+  const needs = r.needs?.[stage.id];
   const [comment, setComment] = useState("");
-  const [busy, setBusy] = useState<"approve" | "reject">();
-  const [error, setError] = useState<string>();
+  const [link, setLink] = useState("");
+  const [runs, setRuns] = useState("");
+  const [busy, setBusy] = useState<"approve" | "reject" | "passkey">();
+  const [problem, setProblem] = useState<Problem>();
   const id = useId();
   const role = roleName((stage.spec as { role?: string } | null)?.role);
-  const decide = async (decision: "approve" | "reject") => {
+  const decide = async (decision: "approve" | "reject", sign = false) => {
+    setProblem(undefined);
+    let evidence: ApprovalEvidence | undefined;
+    if (decision === "approve" && needs?.evidence) {
+      const e = evidenceOf(link, runs);
+      if (e.error) return setProblem({ message: e.error });
+      evidence = e.evidence;
+    }
     setBusy(decision);
-    setError(undefined);
     try {
+      const assertion = sign
+        ? await signManifest(`/releases/${r.id}/approvals/options`, { stageId: stage.id })
+        : undefined;
       await api(`/releases/${r.id}/approvals`, {
         method: "POST",
         body: {
@@ -212,15 +293,30 @@ function DecisionForm({ r, stage, onDone }: { r: ReleaseDetail; stage: ReleaseSt
           decision,
           manifestHash: r.manifestHash,
           comment: comment.trim() || undefined,
+          evidence,
+          assertion,
         },
       });
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The decision wasn't recorded.");
+      setProblem(problemOf(e));
     } finally {
       setBusy(undefined);
     }
   };
+  const register = async () => {
+    setBusy("passkey");
+    setProblem(undefined);
+    try {
+      await addPasskey();
+    } catch (e) {
+      setBusy(undefined);
+      return setProblem(problemOf(e, "The passkey wasn't added."));
+    }
+    setBusy(undefined);
+    await decide("approve", true);
+  };
+  const signs = needs?.signature != null;
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -233,6 +329,10 @@ function DecisionForm({ r, stage, onDone }: { r: ReleaseDetail; stage: ReleaseSt
         You decide for manifest <span className="font-mono">{r.manifestHash?.slice(0, 16)}…</span>: the items
         below, in this order. If the release changes, your decision no longer counts.
       </p>
+      <NeedsNote needs={needs} role={role} />
+      {needs?.evidence ? (
+        <EvidenceFields id={id} link={link} runs={runs} onLink={setLink} onRuns={setRuns} />
+      ) : null}
       <label htmlFor={id} className="text-xs font-medium">
         Comment (optional)
       </label>
@@ -244,11 +344,34 @@ function DecisionForm({ r, stage, onDone }: { r: ReleaseDetail; stage: ReleaseSt
         maxLength={500}
         className="rounded-md border border-control-border bg-surface px-2 py-1.5 text-sm"
       />
-      <FormError message={error} />
-      <div className="flex gap-2">
-        <Button size="sm" disabled={busy !== undefined} onClick={() => void decide("approve")}>
-          {busy === "approve" ? "Approving…" : "Approve"}
+      <ProblemNote problem={problem} />
+      {problem?.noPasskey ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="self-start"
+          disabled={busy !== undefined}
+          onClick={() => void register()}
+        >
+          <Fingerprint aria-hidden="true" />
+          {busy === "passkey" ? "Adding your passkey…" : "Add a passkey and sign"}
         </Button>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy !== undefined} onClick={() => void decide("approve", signs)}>
+          {signs ? <Fingerprint aria-hidden="true" /> : null}
+          {busy === "approve" ? "Approving…" : signs ? "Approve with passkey" : "Approve"}
+        </Button>
+        {needs?.signature === "recommended" ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy !== undefined}
+            onClick={() => void decide("approve")}
+          >
+            Approve without signing
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="danger"
@@ -387,6 +510,7 @@ export function ReleaseDetailView({
           <Download aria-hidden="true" />
           Evidence (JSON)
         </a>
+        {can("audit:read") && r.manifestHash ? <EvidencePack releaseId={r.id} /> : null}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -518,7 +642,7 @@ export function ReleaseDetailView({
                         signature={{
                           signer: s.status === "waiting" ? `Waiting for ${role}` : stageTitle(s),
                           role,
-                          method: "app",
+                          method: r.needs?.[s.id]?.signature === "required" ? "passkey" : "app",
                         }}
                       />
                     );
@@ -529,9 +653,10 @@ export function ReleaseDetailView({
                       signature={{
                         signer: a.actor ?? "Someone",
                         role: roleName(a.role),
-                        method: methodOf(a.via),
+                        method: a.signed ? "passkey" : methodOf(a.via),
                         at: utc(a.at),
                         manifestHash: a.manifestHash,
+                        verified: a.signed,
                       }}
                     />
                   ));
@@ -547,9 +672,32 @@ export function ReleaseDetailView({
                     ))}
                 </ul>
               ) : null}
+              {r.approvals.some((a) => a.evidence) ? (
+                <ul aria-label="Test evidence" className="flex flex-col gap-1 text-xs text-ink-muted">
+                  {r.approvals
+                    .filter((a) => a.evidence)
+                    .map((a) => (
+                      <li key={a.id} className="break-words">
+                        <span className="font-medium text-ink">{a.actor}'s evidence:</span>{" "}
+                        {a.evidence?.link ? (
+                          <a
+                            href={a.evidence.link}
+                            className="underline"
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            {a.evidence.link}
+                          </a>
+                        ) : null}
+                        {a.evidence?.link && a.evidence.runs?.length ? "; " : null}
+                        {a.evidence?.runs?.length ? runsSummary(a.evidence.runs) : null}
+                      </li>
+                    ))}
+                </ul>
+              ) : null}
               <p className="text-xs text-ink-subtle">
-                Each decision names the manifest it was given for. Passkey signatures over the manifest arrive
-                in P9.
+                Each decision names the manifest it was given for. A passkey signature covers that manifest's
+                hash: the evidence pack carries it with the passkey's public key, so it checks without TRiage.
               </p>
             </div>
           </Panel>

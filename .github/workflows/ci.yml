@@ -52,8 +52,22 @@ jobs:
         env:
           HF_HUB_OFFLINE: "1"
 
+  # The release policy pack under OPA itself. TRiage evaluates it with its own interpreter of the
+  # Rego v1 subset the pack uses (ADR-025), and `pnpm test` runs the same Rego tests through it;
+  # this job keeps the pack valid Rego and its tests passing in OPA, so swapping in OPA (or its
+  # WASM build) changes no decision.
+  policies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+      - run: opa check packages/policies/rego
+      - run: opa test packages/policies/rego -v
+
   images:
-    needs: [check, ml]
+    needs: [check, ml, policies]
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:

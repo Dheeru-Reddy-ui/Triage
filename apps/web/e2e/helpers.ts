@@ -41,3 +41,10 @@ export async function waitForVerdict(page: Page) {
   await expect(verdict.getByRole("status", { name: /Decision: / }).first()).toBeVisible();
   return verdict;
 }
+
+/** Acts as one of the demo's personas from the first page this context opens (the switcher's cookie). */
+export async function asPersona(page: Page, persona: string) {
+  await page
+    .context()
+    .addCookies([{ name: "triage_persona", value: persona, domain: "localhost", path: "/" }]);
+}

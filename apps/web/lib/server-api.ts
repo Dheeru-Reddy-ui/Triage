@@ -17,7 +17,9 @@ export async function apiFetch(
     .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
     .join("; ");
   if (cookie) headers.set("cookie", cookie);
-  const { timeoutMs = 5000, ...rest } = init;
+  // A freshly started API parses the replayed history's code for about a minute and can pause for a
+  // few seconds at a time meanwhile, so a read waits up to 15 seconds before it counts as unanswered.
+  const { timeoutMs = 15_000, ...rest } = init;
   return fetch(`${apiBase()}${path}`, {
     cache: "no-store",
     signal: AbortSignal.timeout(timeoutMs),
@@ -33,6 +35,23 @@ export async function apiJson<T>(path: string, timeoutMs?: number): Promise<T | 
     return res.ok ? ((await res.json()) as T) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** A read that says why it failed: the API's status, or that it didn't answer in time, or at all. */
+export type ApiRead<T> = { ok: true; data: T } | { ok: false; status: number | "timeout" | "unreachable" };
+
+export async function apiRead<T>(path: string, timeoutMs?: number): Promise<ApiRead<T>> {
+  try {
+    const res = await apiFetch(path, timeoutMs ? { timeoutMs } : {});
+    if (!res.ok) return { ok: false, status: res.status };
+    return { ok: true, data: (await res.json()) as T };
+  } catch (e) {
+    const name = (e as { name?: unknown } | null)?.name;
+    return {
+      ok: false,
+      status: name === "TimeoutError" || name === "AbortError" ? "timeout" : "unreachable",
+    };
   }
 }
 

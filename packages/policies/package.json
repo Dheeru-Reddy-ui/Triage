@@ -1,0 +1,20 @@
+{
+  "name": "@triage/policies",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TRiage's release policy pack in Rego, and the Rego v1 interpreter that evaluates, tests and backtests it (ADR-025).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "embed": "node scripts/embed.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -7,10 +7,17 @@ import { DEMO_RELEASE, HERO } from "@/lib/nav";
 
 type ApiStatus = { ok: true; version: string; aiMode: string } | { ok: false };
 
+// A stopped API fails these reads at once; a busy one (the first minute after it starts, while it
+// parses the replayed history) can pause for a few seconds, so the page waits up to five.
+const API_WAIT_MS = 5000;
+
 async function apiStatus(): Promise<ApiStatus> {
   const base = process.env.TRIAGE_API_URL ?? "http://localhost:8040";
   try {
-    const res = await fetch(`${base}/v1/meta`, { cache: "no-store", signal: AbortSignal.timeout(1500) });
+    const res = await fetch(`${base}/v1/meta`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(API_WAIT_MS),
+    });
     if (!res.ok) return { ok: false };
     const meta = (await res.json()) as { version: string; aiMode: string };
     return { ok: true, version: meta.version, aiMode: meta.aiMode };
@@ -65,7 +72,7 @@ async function personas(): Promise<Persona[]> {
   try {
     const res = await fetch(`${base}/v1/demo/personas`, {
       cache: "no-store",
-      signal: AbortSignal.timeout(1500),
+      signal: AbortSignal.timeout(API_WAIT_MS),
     });
     return res.ok ? ((await res.json()) as { personas: Persona[] }).personas : [];
   } catch {

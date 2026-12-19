@@ -63,6 +63,19 @@ const crypto = z.object({
     ),
 });
 
+const vault = z.object({
+  // Sigstore Rekor (P9): off until you turn it on. Then each day's signed audit anchor is also
+  // recorded in that public log.
+  REKOR_URL: z.url().default("https://rekor.sigstore.dev"),
+  TRIAGE_REKOR_ENABLED: z.enum(["true", "false"]).default("false"),
+  // The log's public key (PEM, or its base64) to check its signed checkpoints; unset, they show as
+  // unchecked.
+  TRIAGE_REKOR_PUBLIC_KEY: optionalSecret,
+  // Public keys of earlier signing seeds (base64, comma-separated): anchors signed before a rotation
+  // still verify.
+  TRIAGE_TRUSTED_KEYS: optionalSecret,
+});
+
 const providers = z.object({
   // All optional: with none set, the deterministic gate still decides and explanations are templated.
   NVIDIA_API_KEY: optionalSecret,
@@ -90,6 +103,7 @@ export const appEnvSchemas = {
     ...database.shape,
     ...temporal.shape,
     ...crypto.shape,
+    ...vault.shape,
     ...providers.shape,
     ...cache.shape,
     API_PORT: port(8040),
@@ -115,11 +129,10 @@ export const appEnvSchemas = {
     ...database.shape,
     ...temporal.shape,
     ...crypto.shape,
+    ...vault.shape,
     ...providers.shape,
     ...cache.shape,
     ML_URL: z.url().default("http://localhost:8042"),
-    REKOR_URL: z.url().default("https://rekor.sigstore.dev"),
-    TRIAGE_REKOR_ENABLED: z.enum(["true", "false"]).default("false"),
     // The release activities sign approval links and send approval requests.
     AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
     SLACK_BOT_TOKEN: optionalSecret,

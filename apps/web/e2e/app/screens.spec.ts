@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { expectAccessible } from "../helpers";
+import { asPersona, expectAccessible } from "../helpers";
 
 /**
  * Every screen (plan I.4) through axe, in light and in dark: no serious or critical violation (WCAG 2.2
@@ -7,7 +7,12 @@ import { expectAccessible } from "../helpers";
  */
 const RELEASE = "/app/releases/next?changes=K4DK900224,K4DK900231,K4DK900240";
 
-const SCREENS: Array<{ name: string; path: string; ready: (page: Page) => Promise<void> }> = [
+const SCREENS: Array<{
+  name: string;
+  path: string;
+  persona?: string;
+  ready: (page: Page) => Promise<void>;
+}> = [
   {
     name: "dashboard",
     path: "/app",
@@ -49,6 +54,18 @@ const SCREENS: Array<{ name: string; path: string; ready: (page: Page) => Promis
     ready: (p) => expect(p.getByRole("heading", { level: 1 })).toBeVisible(),
   },
   {
+    name: "audit",
+    path: "/app/audit",
+    persona: "daniel",
+    ready: (p) => expect(p.getByRole("region", { name: "Ask the audit trail" })).toBeVisible(),
+  },
+  {
+    name: "policies",
+    path: "/app/policies",
+    persona: "kiran",
+    ready: (p) => expect(p.locator(".monaco-editor .view-lines").first()).toBeVisible({ timeout: 30_000 }),
+  },
+  {
     name: "settings",
     path: "/app/settings",
     ready: (p) => expect(p.getByRole("heading", { name: "Integrations" })).toBeVisible(),
@@ -60,6 +77,7 @@ for (const scheme of ["light", "dark"] as const) {
     test.use({ colorScheme: scheme });
     for (const s of SCREENS) {
       test(`${s.name} has no serious accessibility violation`, async ({ page }) => {
+        if (s.persona) await asPersona(page, s.persona);
         await page.goto(s.path);
         await s.ready(page);
         await expectAccessible(page);

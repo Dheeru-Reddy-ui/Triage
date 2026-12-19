@@ -27,7 +27,8 @@ function workspaceOf(token: string): string | undefined {
 /**
  * Approve on a phone (I.4): the link in an approval request opens the release's summary and risk, and
  * its approver decides here. The link only finds the release: deciding still takes a signed-in
- * member with the stage's role. Passkey signatures over the manifest arrive in P9.
+ * member with the stage's role. Where the release policy asks for it, the approver signs the
+ * manifest's hash with their passkey and attaches test evidence (P9).
  */
 export default async function ApprovePage({ params }: { params: Promise<{ token: string }> }) {
   await connection();

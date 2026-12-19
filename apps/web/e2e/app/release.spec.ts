@@ -3,8 +3,12 @@ import { expectAccessible } from "../helpers";
 
 /**
  * A release from plan to production (plan P8, B.2), with the demo's personas: Meera builds it, Sara
- * signs off as QA, Arjun approves as the CAB, Meera deploys it outside the window with a reason, the
- * evidence downloads, and she rolls it back. v1 couldn't act as Sara before QA's approval; this can.
+ * signs off as QA with test evidence, Arjun approves as the CAB with his passkey, the release policy
+ * allows production, Meera deploys it outside the window with a reason, the evidence downloads, and
+ * she rolls it back. v1 couldn't act as Sara before QA's approval; this can.
+ *
+ * The passkey is Chrome's virtual authenticator (DevTools' WebAuthn domain): it registers and signs
+ * like a platform authenticator with the person verified, without a device.
  */
 
 const actAs = async (page: Page, persona: string) => {
@@ -16,6 +20,18 @@ const stage = (page: Page, title: string) =>
 
 test("a release goes from plan to production and back", async ({ page }) => {
   test.setTimeout(300_000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
   await page.goto("/app/releases/next?changes=K4DK900224,K4DK900231,K4DK900240");
   await actAs(page, "meera");
   await page.getByLabel("Name").fill("Campaign pricing (e2e)");
@@ -32,16 +48,27 @@ test("a release goes from plan to production and back", async ({ page }) => {
 
   await actAs(page, "sara");
   await expect(page.getByRole("heading", { name: /Your decision as QA/ })).toBeVisible();
+  // QA approvals attach test evidence: the release policy refuses one without it, and says why.
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "The release policy refused this approval" }),
+  ).toContainText("qa approvals attach test evidence");
+  await page.getByLabel("Link to the test run").fill("https://ci.acme.test/runs/4711");
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(stage(page, "QA approval")).toContainText("Passed", { timeout: 60_000 });
   await expect(stage(page, "CAB approval")).toContainText("Waiting", { timeout: 60_000 });
 
+  // CAB approvals are signed: Arjun has no passkey yet, adds one, and signs the manifest with it.
   await actAs(page, "arjun");
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: "Approve with passkey" }).click();
+  await page.getByRole("button", { name: "Add a passkey and sign" }).click();
   await expect(stage(page, "CAB approval")).toContainText("Passed", { timeout: 60_000 });
   const approvals = page.getByRole("region", { name: "Approvals" });
   await expect(approvals).toContainText("Sara");
-  await expect(approvals).toContainText("Arjun");
+  await expect(approvals).toContainText("https://ci.acme.test/runs/4711");
+  await expect(approvals).toContainText(/Arjun.*Approved by passkey.*signature verified/s);
+  // With the approvals in, the release policy decides on production before the window.
+  await expect(stage(page, "Policy for K4P")).toContainText("Passed", { timeout: 120_000 });
 
   // Production's window: open now, or deploy outside it with a reason.
   await actAs(page, "meera");
@@ -64,6 +91,11 @@ test("a release goes from plan to production and back", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Evidence (JSON)" }).click();
   expect((await download).suggestedFilename()).toMatch(/^release-[0-9a-f-]{36}-evidence\.json$/);
+  // The auditor's bundle: TRiage signs a pack of the evidence, and the browser downloads it.
+  const bundle = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Auditor bundle (ZIP)" }).click();
+  expect((await bundle).suggestedFilename()).toMatch(/^triage-evidence-[0-9a-f]{8}-[0-9a-f]{12}\.zip$/);
+  await expect(page.getByRole("status").filter({ hasText: "Signed pack" })).toContainText("node verify.mjs");
 
   await page.getByRole("button", { name: /^Roll back/ }).click();
   await page.getByLabel("Why roll this release back?").fill("Pricing errors reported by two stores");

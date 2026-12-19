@@ -1,0 +1,58 @@
+{
+  "controls": {
+    "template": "deny",
+    "critical": "deny",
+    "urgent": "deny",
+    "conditional": "deny",
+    "signatures": "deny",
+    "evidence": "deny",
+    "sod": "deny",
+    "freeze": "deny",
+    "ticket": "deny",
+    "override": "deny"
+  },
+  "people": {},
+  "critical": {
+    "objects": [],
+    "tables": [],
+    "standard_objects": true,
+    "approvers": ["cab"]
+  },
+  "urgent": {
+    "max_items": 3,
+    "approvers": ["cab"]
+  },
+  "conditional": {
+    "rules": [
+      {
+        "name": "ddic",
+        "label": "DDIC objects",
+        "types": ["TABL", "DTEL", "DOMA", "VIEW", "TTYP", "SHLP", "ENQU"],
+        "approvers": ["qa"]
+      },
+      {
+        "name": "authorizations",
+        "label": "authorization objects and roles",
+        "types": ["SUSO", "SUSC", "ACGR", "PFCG"],
+        "approvers": ["admin"]
+      }
+    ]
+  },
+  "signatures": {
+    "roles": ["cab"]
+  },
+  "evidence": {
+    "roles": ["qa"],
+    "affected_tests": true
+  },
+  "freeze": {
+    "urgent": "warn",
+    "override_roles": ["admin"]
+  },
+  "ticket": {
+    "pattern": "^[A-Z][A-Z0-9]+-\\d+$"
+  },
+  "override": {
+    "policy_roles": ["admin"]
+  }
+}

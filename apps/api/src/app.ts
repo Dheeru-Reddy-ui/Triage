@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { CLIENT_ADDRESS_HEADER, MemoryBus, ServiceError } from "@triage/services";
 import { mountAccount } from "./account";
 import { type AuditApiDeps, mountAudit } from "./audit";
+import { type CleanCoreApiDeps, mountCleanCore } from "./cleancore";
 import { mountEvents } from "./events";
 import { type LandscapeSource, landscapeSource, mountLandscape } from "./landscape";
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
@@ -58,6 +59,11 @@ export interface AppOptions {
   audit?: AuditApiDeps | undefined;
   /** Mounts /v1/policies (P9): the release policy's pack, versions, tests, backtests and decisions. */
   policies?: PolicyApiDeps | undefined;
+  /**
+   * Mounts the clean-core advisor (P10): /v1/clean-core, /v1/objects/{name}/clean-core,
+   * /v1/packages/{name}/clean-core and /v1/changes/{id}/clean-core. Needs reviews.
+   */
+  cleanCore?: Omit<CleanCoreApiDeps, "version"> | undefined;
   /** Mounts /v1/evals/latest (P5): the latest published eval report, read on every request. */
   evals?: (() => Record<string, unknown> | undefined) | undefined;
 }
@@ -71,6 +77,8 @@ export function createApp(options: AppOptions = {}) {
       return c.json(
         { error: err.message, code: err.code, ...(err.details ? { details: err.details } : {}) },
         err.status,
+        // Unavailable for now (a system's code still loading): when to ask again.
+        err.status === 503 ? { "retry-after": "5" } : {},
       );
     // The client closed the request (499, as proxies log it): nobody reads the answer.
     if (err instanceof Error && err.name === "AbortError" && c.req.raw.signal.aborted)
@@ -138,6 +146,8 @@ export function createApp(options: AppOptions = {}) {
     mountLandscape(app, land, platform);
     mountReviews(app, options.reviews, platform, land);
     if (options.releases) mountReleases(app, platform, land, options.releases);
+    if (options.cleanCore)
+      mountCleanCore(app, platform, land, { ...options.cleanCore, version: API_VERSION });
   }
 
   const evals = options.evals;

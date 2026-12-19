@@ -28,6 +28,7 @@ import {
 } from "@triage/workflows/release";
 import { and, asc, eq } from "drizzle-orm";
 import { type EventBus, event } from "../bus";
+import type { CleanCore } from "../cleancore/index";
 import { createPolicyEngine, decideAndRecord, type PolicyEngine } from "../policy/engine";
 import { buildInput } from "../policy/input";
 import { latestReviews, saveReview } from "../reviews";
@@ -64,6 +65,8 @@ export interface ReleaseActivityDeps {
   links: { key: Buffer; webUrl: string };
   /** The release policy (P9); the built-in pack with each workspace's versions when not given. */
   policy?: PolicyEngine | undefined;
+  /** Clean-core levels for the policy's clean_core control (P10), when the catalog is loaded. */
+  cleanCore?: CleanCore | undefined;
   /** Tests only: run around a deploy's effect. The crash test stops the worker in them. */
   hooks?: {
     beforeDeploy?: ((key: string) => Promise<void>) | undefined;
@@ -597,6 +600,9 @@ export function releaseActivities(d: ReleaseActivityDeps): Record<string, Activi
       const idx = d.landscape();
       d.policy ??= createPolicyEngine();
       const engine = d.policy;
+      // The clean_core control reads the levels of the code as it ships, so that code is loaded first.
+      const cc = d.cleanCore;
+      if (cc) await d.prepare?.(i.system);
       return inWs(info, async (tx) => {
         const input = await buildInput(tx, {
           workspaceId: ws(info),
@@ -605,6 +611,7 @@ export function releaseActivities(d: ReleaseActivityDeps): Record<string, Activi
           now: new Date(info.now),
           point: "deploy",
           system: i.system,
+          ...(cc ? { cleanCore: (ref: string, system: string) => cc.policyLevels(idx, ref, system) } : {}),
         });
         const r = await decideAndRecord(tx, engine, {
           workspaceId: ws(info),

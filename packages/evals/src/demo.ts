@@ -9,6 +9,12 @@ import { loadSet } from "./run/sets";
  */
 export const HERO_SCENARIO = "G-ABAP-001";
 export const AI_ONLY_CHANGE = "K4DK900240";
+/**
+ * The clean-core demo (plan P10, G-ABAP-192): Aisha's FI posting report reads BSEG directly, Level C.
+ * It's still in development, so no release or proposal carries it.
+ */
+export const CLEAN_CORE_SCENARIO = "G-ABAP-192";
+export const CLEAN_CORE_CHANGE = "K4DK900592";
 
 const DISCOUNT_RUN_V1 = `REPORT zr_sd_discount_run.
 
@@ -52,9 +58,17 @@ START-OF-SELECTION.
 `;
 
 export function demoLandscape(root?: string): Landscape {
-  const hero = loadSet("G", root).scenarios.find((s) => s.id === HERO_SCENARIO);
+  const set = loadSet("G", root).scenarios;
+  const hero = set.find((s) => s.id === HERO_SCENARIO);
   if (!hero) throw new Error(`the hero scenario ${HERO_SCENARIO} is missing from evals/golden`);
   const L = toLandscape(hero);
+  const cc = set.find((s) => s.id === CLEAN_CORE_SCENARIO);
+  if (!cc) throw new Error(`the clean-core scenario ${CLEAN_CORE_SCENARIO} is missing from evals/golden`);
+  const ccL = toLandscape(cc);
+  const posting = ccL.objects.find((o) => o.key === "PROG:ZR_FI_POSTING");
+  const postingChange = ccL.transports.find((t) => t.id === CLEAN_CORE_CHANGE);
+  const postingV2 = posting?.versions.find((v) => v.transport === CLEAN_CORE_CHANGE);
+  if (!postingChange || !postingV2) throw new Error(`${CLEAN_CORE_SCENARIO} has no ${CLEAN_CORE_CHANGE}`);
   const run: RepoObject = {
     key: "PROG:ZR_SD_DISCOUNT_RUN",
     package: "ZKST_SD",
@@ -77,5 +91,17 @@ export function demoLandscape(root?: string): Landscape {
     imported: {},
     attributes: {},
   };
-  return { ...L, objects: [...L.objects, run], transports: [...L.transports, change] };
+  const inDevelopment: ChangeSet = {
+    ...postingChange,
+    status: "modifiable",
+    tasks: [{ id: "K4DK900593", owner: postingChange.author, status: "modifiable" }],
+    imported: {},
+  };
+  delete inDevelopment.exportedAt;
+  const objects = L.objects.map((o) =>
+    o.key === "PROG:ZR_FI_POSTING"
+      ? { ...o, versions: [...o.versions.filter((v) => v.v !== postingV2.v), postingV2] }
+      : o,
+  );
+  return { ...L, objects: [...objects, run], transports: [...L.transports, change, inDevelopment] };
 }

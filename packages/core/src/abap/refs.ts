@@ -1,5 +1,5 @@
 import type { FuncParam } from "../model/types";
-import { parseAbap, type Stmt, type Tok } from "./parse";
+import { parseAbap, parseCaching, type Stmt, type Tok } from "./parse";
 
 /**
  * Extracts the global names an ABAP source refers to, with the line of each use. Used for missing
@@ -32,6 +32,8 @@ export interface AbapRef {
   line: number;
   /** CALL FUNCTION ... DESTINATION: the module may live in another system. */
   remote?: boolean | undefined;
+  /** A database table this statement writes: INSERT, UPDATE, MODIFY or DELETE. */
+  write?: true | undefined;
 }
 
 export interface SourceFacts {
@@ -72,6 +74,7 @@ const DB_KINDS = new Set([
   "DeleteDatabase",
   "OpenCursor",
 ]);
+const WRITE_KINDS = new Set(["UpdateDatabase", "ModifyDatabase", "InsertDatabase", "DeleteDatabase"]);
 const SECTION_SIDE: Record<string, FuncParam["kind"]> = {
   EXPORTING: "importing",
   IMPORTING: "exporting",
@@ -150,6 +153,9 @@ export function extractFacts(source: string): SourceFacts {
   const varRef = new Map<string, string>();
   const varRow = new Map<string, string>();
   const workAreas = new Set<string>();
+  // Data objects the source declares (DATA x TYPE/LIKE, parameters, inline DATA(x)), with the type
+  // name they're declared with where there is one.
+  const declared = new Map<string, string | undefined>();
 
   // Pass 1: local definitions and variable typing.
   for (const s of stmts) {
@@ -176,10 +182,20 @@ export function extractFacts(source: string): SourceFacts {
         varName = T[i - 2]?.upper;
       else if (prev.kind === "id" || prev.kind === "other") varName = prev.upper;
       const ta = typeAfter(T, i);
+      if (varName && !declared.has(varName)) declared.set(varName, ta?.name);
       if (!varName || !ta) continue;
       if (ta.ref) varRef.set(varName, ta.name);
       else if (ta.table) varRow.set(varName, ta.name);
       else varType.set(varName, ta.name);
+    }
+    for (let i = 1; i < T.length; i++) {
+      const t = T[i] as Tok;
+      // x LIKE y / x LIKE LINE OF y
+      if (t.upper === "LIKE" && isId(T[i - 1]) && !declared.has((T[i - 1] as Tok).upper))
+        declared.set((T[i - 1] as Tok).upper, undefined);
+      // DATA(x) and FINAL(x) anywhere in a statement
+      if ((t.upper === "DATA" || t.upper === "FINAL") && T[i + 1]?.kind === "(" && isId(T[i + 2]))
+        declared.set((T[i + 2] as Tok).upper, undefined);
     }
     // DATA(lo) = NEW zcl_x( ) / CAST zcl_x( )
     if (T[0]?.upper === "DATA" && T[1]?.kind === "(" && isId(T[2])) {
@@ -377,19 +393,33 @@ export function extractFacts(source: string): SourceFacts {
 
     if (DB_KINDS.has(k)) {
       const tables: Tok[] = [];
+      const writes = WRITE_KINDS.has(k);
+      // In a write, FROM names the work area or internal table that supplies the rows (UPDATE ztab
+      // FROM ls_row), except in DELETE FROM dbtab and inside a subquery.
+      let depth = 0;
       for (let i = 0; i < T.length; i++) {
-        const u = T[i]?.upper;
+        const t = T[i] as Tok;
+        if (t.kind === "(") depth++;
+        else if (t.kind === ")") depth--;
         const nt = T[i + 1];
-        if ((u === "FROM" || u === "JOIN") && isId(nt) && nt.kind !== "(") tables.push(nt);
+        if ((t.upper === "FROM" || t.upper === "JOIN") && isId(nt)) {
+          if (writes && depth === 0 && !(k === "DeleteDatabase" && i === 1)) continue;
+          tables.push(nt);
+        }
       }
-      if (k === "UpdateDatabase" || k === "ModifyDatabase") {
-        if (isId(T[1])) tables.push(T[1]);
-      } else if (k === "InsertDatabase") {
-        if (T[1]?.upper === "INTO" && isId(T[2])) tables.push(T[2]);
-        else if (isId(T[1])) tables.push(T[1]);
-      } else if (k === "DeleteDatabase") {
-        if (T[1]?.upper !== "FROM" && isId(T[1])) tables.push(T[1]);
+      let target: Tok | undefined;
+      if (k === "UpdateDatabase" || k === "ModifyDatabase") target = T[1];
+      else if (k === "InsertDatabase") target = T[1]?.upper === "INTO" ? T[2] : T[1];
+      else if (k === "DeleteDatabase") target = T[1]?.upper === "FROM" ? T[2] : T[1];
+      // MODIFY itab FROM wa and INSERT itab FROM wa read as database writes when the parser can't
+      // tell itab is an internal table: a target the source declares as a data object is one,
+      // unless it's typed as the table it's named after (DATA mara TYPE mara).
+      if (writes && isId(target) && declared.has(target.upper)) {
+        const typed = declared.get(target.upper);
+        if (typed !== target.upper && !workAreas.has(target.upper)) target = undefined;
       }
+      if (isId(target) && !tables.includes(target)) tables.push(target);
+      const written = isId(target) ? target : undefined;
       const fields = new Set(T.filter((x) => x.kind === "id").map((x) => x.upper.replace(/^.*~/, "")));
       const rows = new Map<string, number>();
       for (const c of [...(s.sql?.selected ?? []), ...(s.sql?.columns ?? [])])
@@ -413,13 +443,19 @@ export function extractFacts(source: string): SourceFacts {
         }
       }
       for (const tt of tables) {
-        add({ kind: "table", name: tt.upper, line: tt.row });
+        add({
+          kind: "table",
+          name: tt.upper,
+          line: tt.row,
+          ...(tt === written ? { write: true as const } : {}),
+        });
         dbFieldUses.push({ table: tt.upper, fields, line: s.row, rows });
       }
     }
   }
 
   const facts: SourceFacts = { refs, localNames, dbFieldUses, structFieldUses };
+  if (!parseCaching()) return facts;
   if (cache.size > 20_000) cache.clear();
   cache.set(source, facts);
   return facts;

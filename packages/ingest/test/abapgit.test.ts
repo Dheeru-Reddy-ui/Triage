@@ -138,6 +138,41 @@ describe("abapGit metadata", () => {
     expect(ttyp.ddic).toEqual({ kind: "tableType", rowType: "ZS_ROW" });
   });
 
+  it("reads the ABAP language version: ABAP for Cloud Development and for key users", () => {
+    const clas = parseMetadata(
+      "CLAS",
+      xmlOf(
+        "LCL_OBJECT_CLAS",
+        "<VSEOCLASS><CLSNAME>ZCL_X</CLSNAME><ABAP_LANGU_VERSION>5</ABAP_LANGU_VERSION></VSEOCLASS>",
+      ),
+    );
+    expect(clas.attrs?.languageVersion).toBe("cloud");
+    const intf = parseMetadata(
+      "INTF",
+      xmlOf(
+        "LCL_OBJECT_INTF",
+        "<VSEOINTERF><CLSNAME>ZIF_X</CLSNAME><ABAP_LANGU_VERSION>2</ABAP_LANGU_VERSION></VSEOINTERF>",
+      ),
+    );
+    expect(intf.attrs?.languageVersion).toBe("key_user");
+    const prog = parseMetadata(
+      "PROG",
+      xmlOf(
+        "LCL_OBJECT_PROG",
+        "<PROGDIR><SUBC>1</SUBC><ABAP_LANGUAGE_VERSION>5</ABAP_LANGUAGE_VERSION></PROGDIR>",
+      ),
+    );
+    expect(prog.attrs?.languageVersion).toBe("cloud");
+    const standard = parseMetadata(
+      "CLAS",
+      xmlOf(
+        "LCL_OBJECT_CLAS",
+        "<VSEOCLASS><CLSNAME>ZCL_Y</CLSNAME><ABAP_LANGU_VERSION>X</ABAP_LANGU_VERSION></VSEOCLASS>",
+      ),
+    );
+    expect(standard.attrs).not.toHaveProperty("languageVersion");
+  });
+
   it("reads program type, a transaction's program and function module signatures", () => {
     expect(
       parseMetadata("PROG", xmlOf("LCL_OBJECT_PROG", "<PROGDIR><SUBC>I</SUBC></PROGDIR>")).attrs?.programType,

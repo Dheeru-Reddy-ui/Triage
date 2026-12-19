@@ -33,6 +33,7 @@
     "ai:litellm": "pnpm --filter @triage/ai run litellm",
     "evals:real": "pnpm --filter @triage/evals run real",
     "evals:mutation": "pnpm --filter @triage/evals run mutation",
+    "evals:cleancore": "pnpm --filter @triage/evals run cleancore",
     "evals:adversarial": "pnpm --filter @triage/evals run adversarial",
     "evals:ai": "pnpm --filter @triage/evals run ai",
     "evals:judge": "pnpm --filter @triage/evals run judge",

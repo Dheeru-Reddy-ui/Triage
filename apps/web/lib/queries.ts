@@ -1,10 +1,16 @@
 "use client";
 
-import { type QueryClient, useQuery } from "@tanstack/react-query";
-import { api } from "./client-api";
+import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
+import { ApiError, api } from "./client-api";
 import type {
   ChangeDetail,
   ChangeList,
+  CleanCoreChange,
+  CleanCoreChanges,
+  CleanCoreLevel,
+  CleanCorePackage,
+  CleanCoreSystem,
+  CleanCoreTrend,
   Dashboard,
   LandscapeView,
   ProposalAnswer,
@@ -34,7 +40,21 @@ export const keys = {
   reviews: () => ["reviews"] as const,
   releaseDetail: (id: string) => ["release", id] as const,
   proposal: () => ["release-proposal"] as const,
+  cleanCore: (system?: string) => ["clean-core", system ?? ""] as const,
+  cleanCoreTrend: (system?: string, pkg?: string) => ["clean-core-trend", system ?? "", pkg ?? ""] as const,
+  cleanCorePackage: (system: string, pkg: string) => ["clean-core-package", system, pkg] as const,
+  changeCleanCore: (id: string, target?: string) => ["change-clean-core", id, target ?? ""] as const,
+  cleanCoreLevels: (target: string, ids: string[]) => ["clean-core-levels", target, ids.join(",")] as const,
 };
+
+/**
+ * Clean-core reads answer 503 while a system's code loads (ask again shortly) or when the
+ * Cloudification Repository isn't loaded (no point asking again).
+ */
+const loading = (e: unknown) => e instanceof ApiError && e.status === 503 && e.code === "loading";
+const retryLoading = (n: number, e: Error) => (loading(e) ? n < 20 : n < 2);
+const retryDelay = (n: number, e: Error) => (loading(e) ? 3000 : Math.min(1000 * 2 ** n, 8000));
+export const noCatalog = (e: unknown) => e instanceof ApiError && e.code === "no_catalog";
 
 export function useDashboard(target?: string, days?: number, initialData?: Dashboard) {
   return useQuery({
@@ -111,4 +131,70 @@ export function useProposal(initialData?: ProposalAnswer) {
     refetchInterval: (q) =>
       q.state.data?.status === "preparing" ? Math.max(2, q.state.data.retryAfter) * 1000 : false,
   });
+}
+
+export function useCleanCore(system?: string, initialData?: CleanCoreSystem) {
+  return useQuery({
+    queryKey: keys.cleanCore(system),
+    queryFn: () => api<CleanCoreSystem>(`/clean-core${qs({ system })}`),
+    initialData,
+    staleTime: 60_000,
+    retry: retryLoading,
+    retryDelay,
+  });
+}
+
+/** The trend, asked for again every few seconds while TRiage grades the system's history. */
+export function useCleanCoreTrend(system?: string, pkg?: string) {
+  return useQuery({
+    queryKey: keys.cleanCoreTrend(system, pkg),
+    queryFn: () => api<CleanCoreTrend>(`/clean-core/trend${qs({ system, package: pkg })}`),
+    staleTime: (q) => (q.state.data?.status === "ready" ? 300_000 : 0),
+    refetchInterval: (q) => (q.state.data?.status === "pending" ? 2000 : false),
+    retry: retryLoading,
+    retryDelay,
+  });
+}
+
+export function useCleanCorePackage(system: string, pkg: string | undefined) {
+  return useQuery({
+    queryKey: keys.cleanCorePackage(system, pkg ?? ""),
+    queryFn: () =>
+      api<CleanCorePackage>(`/packages/${encodeURIComponent(pkg ?? "")}/clean-core${qs({ system })}`),
+    enabled: Boolean(pkg),
+    staleTime: 60_000,
+    retry: retryLoading,
+    retryDelay,
+  });
+}
+
+export function useChangeCleanCore(id: string, target?: string) {
+  return useQuery({
+    queryKey: keys.changeCleanCore(id, target),
+    queryFn: () => api<CleanCoreChange>(`/changes/${encodeURIComponent(id)}/clean-core${qs({ target })}`),
+    staleTime: 60_000,
+    retry: retryLoading,
+    retryDelay,
+  });
+}
+
+/** Levels for the rows on screen: one read per chunk of the list, cached as the list scrolls. */
+export function useCleanCoreLevels(target: string | undefined, chunks: string[][]) {
+  const results = useQueries({
+    queries: chunks.map((ids) => ({
+      queryKey: keys.cleanCoreLevels(target ?? "", ids),
+      queryFn: () => api<CleanCoreChanges>(`/clean-core/changes${qs({ target, ids: ids.join(",") })}`),
+      enabled: Boolean(target) && ids.length > 0,
+      staleTime: 300_000,
+      retry: retryLoading,
+      retryDelay,
+    })),
+  });
+  const levels = new Map<string, CleanCoreLevel | null>();
+  let unavailable = false;
+  for (const r of results) {
+    for (const l of r.data?.levels ?? []) levels.set(l.id, l.level);
+    if (noCatalog(r.error)) unavailable = true;
+  }
+  return { levels, unavailable };
 }

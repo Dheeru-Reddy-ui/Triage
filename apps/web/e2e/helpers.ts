@@ -48,3 +48,25 @@ export async function asPersona(page: Page, persona: string) {
     .context()
     .addCookies([{ name: "triage_persona", value: persona, domain: "localhost", path: "/" }]);
 }
+
+/**
+ * Waits until the API has loaded K4P's code for the clean-core advisor (a freshly started API takes
+ * about a minute and answers 503 "loading" meanwhile). Says "no_catalog" when SAP's Cloudification
+ * Repository isn't built (`pnpm ingest`), for the test to skip.
+ */
+export async function cleanCoreReady(page: Page): Promise<"ok" | "no_catalog"> {
+  let state = "";
+  await expect
+    .poll(
+      async () => {
+        const r = await page.request.get("/v1/clean-core/changes?target=K4P&ids=K4DK900592");
+        if (r.status() !== 503) state = r.ok() ? "ok" : `http ${r.status()}`;
+        else state = ((await r.json().catch(() => ({}))) as { code?: string }).code ?? "unavailable";
+        return state;
+      },
+      { timeout: 180_000, intervals: [2_000] },
+    )
+    .not.toBe("loading");
+  if (state !== "ok" && state !== "no_catalog") throw new Error(`clean core answered ${state}`);
+  return state;
+}

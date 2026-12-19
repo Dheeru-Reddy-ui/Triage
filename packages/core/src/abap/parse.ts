@@ -219,6 +219,24 @@ function toStmt(node: StatementNode): Stmt {
 const cache = new Map<string, ParsedSource>();
 const parser = new ABAPParser();
 
+/**
+ * Whether parses are kept for the next ask. A pass over a system's whole history reads each old
+ * version once: kept, they'd fill the heap with token lists nobody reads again.
+ */
+let caching = true;
+export const parseCaching = () => caching;
+
+/** Runs `fn` without keeping what it parses (sources and facts read while caching are still served). */
+export function uncached<T>(fn: () => T): T {
+  const was = caching;
+  caching = false;
+  try {
+    return fn();
+  } finally {
+    caching = was;
+  }
+}
+
 export function parseAbap(source: string): ParsedSource {
   const hit = cache.get(source);
   if (hit) return hit;
@@ -234,6 +252,7 @@ export function parseAbap(source: string): ParsedSource {
     lines: source.split(/\r?\n/),
     unknown: stmts.filter((s) => s.kind === "Unknown").length,
   };
+  if (!caching) return result;
   if (cache.size > 20_000) cache.clear();
   cache.set(source, result);
   return result;

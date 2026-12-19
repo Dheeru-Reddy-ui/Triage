@@ -20,8 +20,9 @@ import type { Snapshot } from "./snapshot";
 
 /**
  * The mutation operators of plan E.2. Each breaking operator knows, by construction, which check
- * must fire and where: the label never comes from running the gate. Operator 12 (clean core) is
- * scored from P10, when the clean-core check exists.
+ * must fire and where: the label never comes from running the gate. Operator 12 (clean core) lives
+ * in src/cleancore/eval.ts and runs as `pnpm evals:cleancore`: its label is a clean-core level, and
+ * clean core advises rather than gates (ADR-028), so it has no gate decision to score here.
  */
 
 export const BREAKING = [
@@ -96,7 +97,7 @@ export const DEPENDENCY_REF = "$DEPENDENCY";
 
 // --- helpers ---------------------------------------------------------------------------------
 
-function withMain(snap: Snapshot, key: string, text: string, op: OpId): ObjectVersion {
+export function withMain(snap: Snapshot, key: string, text: string, op: OpId): ObjectVersion {
   const o = snap.get(key);
   const file = snap.mainFile(key);
   if (!o || !file) throw new Error(`${key} has no main source`);
@@ -117,7 +118,7 @@ function standalone(src: AbapSource, from: number, to: number): boolean {
   return src.stmts.every((s) => s.endRow < from || s.row > to || (s.row >= from && s.endRow <= to));
 }
 
-function insertAt(src: AbapSource, body: Body): { row: number; indent: string } | undefined {
+export function insertAt(src: AbapSource, body: Body): { row: number; indent: string } | undefined {
   const row = firstCodeRow(body);
   if (!clean(src, row)) return undefined;
   const indent = row === body.end ? `${indentOf(src, body.start)}  ` : indentOf(src, row);
@@ -144,7 +145,7 @@ function uniqRows(rows: Array<number | undefined>): number[] {
 
 const codeBodies = (src: AbapSource) => src.bodies.filter((b) => b.kind === "METHOD" || b.kind === "FORM");
 
-function bodiesOf(snap: Snapshot): Site[] {
+export function bodiesOf(snap: Snapshot): Site[] {
   const out: Site[] = [];
   for (const key of snap.codeKeys())
     for (const b of codeBodies(snap.source(key) as AbapSource))
@@ -152,7 +153,7 @@ function bodiesOf(snap: Snapshot): Site[] {
   return out;
 }
 
-function bodyAt(snap: Snapshot, site: Site): { src: AbapSource; body: Body } | undefined {
+export function bodyAt(snap: Snapshot, site: Site): { src: AbapSource; body: Body } | undefined {
   const src = snap.source(site.object);
   const start = Number(site.at.split("@")[1]);
   const body = src?.bodies.find((b) => b.start === start);

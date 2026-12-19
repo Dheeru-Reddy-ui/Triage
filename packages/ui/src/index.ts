@@ -13,6 +13,7 @@ export {
 export { Field, type FieldProps, Input, Label, Select } from "./components/field";
 export {
   ApprovalSignature,
+  CLEAN_CORE_WORDS,
   CleanCoreBadge,
   type CleanCoreLevel,
   QuotaMeter,

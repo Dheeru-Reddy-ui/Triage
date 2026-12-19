@@ -15,6 +15,7 @@ import {
 import { schema, type Tx } from "@triage/db";
 import type {
   PolicyApproval,
+  PolicyCleanCore,
   PolicyEvidence,
   PolicyInput,
   PolicyItem,
@@ -62,9 +63,13 @@ export function landscapeOf(idx: LandscapeIndex): NonNullable<PolicyInput["lands
   };
 }
 
+/** Clean-core levels of a transport's objects as it ships to a system (P10), by object key. */
+export type CleanCoreLevels = (ref: string) => Map<string, PolicyCleanCore> | undefined;
+
 export function itemsOf(
   idx: LandscapeIndex,
   rows: Array<{ kind: string; ref: string; title?: string | null }>,
+  cleanCore?: CleanCoreLevels,
 ): PolicyItem[] {
   const customer = new RegExp(idx.landscape.config.customerNamespace ?? DEFAULT_CUSTOMER_NAMESPACE, "i");
   return rows.map((r) => {
@@ -84,10 +89,12 @@ export function itemsOf(
     const t = idx.transports.get(r.ref);
     if (!t)
       return { ref: r.ref, kind: r.kind, ticket: null, author: null, owners: [], objects: [], tests: [] };
+    const levels = cleanCore?.(t.id);
     const objects: PolicyObject[] = t.items.map((i) => {
       const type = objectType(i.key);
       const name = objectName(i.key);
       const standard = !NON_ABAP.has(type) && !name.startsWith("$") && !customer.test(name);
+      const cc = levels?.get(i.key);
       return {
         key: i.key,
         type,
@@ -95,6 +102,7 @@ export function itemsOf(
         package: idx.packageOf(i.key) ?? null,
         op: i.op,
         ...(standard ? { standard: true } : {}),
+        ...(cc ? { clean_core: cc } : {}),
       };
     });
     return {
@@ -162,6 +170,11 @@ export interface InputRequest {
   /** The system deployed to (or whose stage is overridden). */
   system?: string | undefined;
   demo?: boolean | undefined;
+  /**
+   * Clean-core levels of a transport's objects as it ships to `system` (P10); at deploy only. The
+   * system's code must be loaded.
+   */
+  cleanCore?: ((ref: string, system: string) => Map<string, PolicyCleanCore> | undefined) | undefined;
 }
 
 export async function buildInput(tx: Tx, q: InputRequest): Promise<PolicyInput> {
@@ -201,7 +214,13 @@ export async function buildInput(tx: Tx, q: InputRequest): Promise<PolicyInput> 
         ...("system" in s ? { system: s.system } : "target" in s ? { system: s.target } : {}),
       })),
     },
-    items: itemsOf(q.idx, rows),
+    items: itemsOf(
+      q.idx,
+      rows,
+      q.cleanCore && q.system && q.point === "deploy"
+        ? (ref) => q.cleanCore?.(ref, q.system as string)
+        : undefined,
+    ),
     approvals: counted.map((a) => approvalOf(a, specs, demo)),
     landscape: landscapeOf(q.idx),
   };

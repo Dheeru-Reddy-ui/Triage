@@ -96,6 +96,21 @@ export interface EvalReport {
         screenFalseFlags: Proportion;
       };
     };
+    CC?: {
+      date: string;
+      commit: string;
+      catalog: { commit?: string; objects: number };
+      cases: { operator12: number; gold: number; invariance: number; patches: number };
+      metrics: {
+        levelCorrect: Proportion;
+        op12: Proportion;
+        gold: Proportion;
+        probes: Proportion;
+        invariance: Proportion;
+        patchVerified: Proportion;
+        shownPass: Proportion;
+      };
+    };
     R?: {
       commits: number;
       buggy: number;

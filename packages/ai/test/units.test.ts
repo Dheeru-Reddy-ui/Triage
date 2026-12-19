@@ -360,6 +360,7 @@ describe("prompts", () => {
     expect(prompts.list().map((p) => [p.id, p.role, p.schema, p.version, p.temperature])).toEqual([
       ["agent", "reviewer", "agent_step", 2, 0],
       ["canary", "cheap", "canary", 1, 0],
+      ["clean-core-fix", "reviewer", "clean_core_fix", 1, 0],
       ["copilot-answer", "cheap", "copilot_answer", 1, 0],
       ["copilot-sql", "reasoner", "copilot_query", 1, 0],
       ["judge", "judge", "judgement", 1, 0],

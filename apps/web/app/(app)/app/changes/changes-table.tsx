@@ -5,6 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Badge,
   Button,
+  CleanCoreBadge,
   cn,
   EmptyState,
   ErrorState,
@@ -17,8 +18,8 @@ import { Bookmark, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { debounce, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useChanges } from "@/lib/queries";
-import type { ChangeRow } from "@/lib/types";
+import { useChanges, useCleanCoreLevels } from "@/lib/queries";
+import type { ChangeRow, CleanCoreLevel } from "@/lib/types";
 
 const DECISIONS = ["all", "BLOCK", "WARN", "PASS", "human", "unreviewed"] as const;
 const STAGES = ["all", "waiting", "imported"] as const;
@@ -57,8 +58,10 @@ function loadViews(): View[] {
 }
 
 const COLS =
-  "grid-cols-[9.5rem_minmax(0,1fr)_6rem] @3xl:grid-cols-[9.5rem_minmax(0,1fr)_8rem_6.5rem_6rem] @5xl:grid-cols-[9.5rem_minmax(0,1fr)_8rem_6.5rem_5rem_7rem_6rem]";
+  "grid-cols-[9.5rem_minmax(0,1fr)_6rem] @3xl:grid-cols-[9.5rem_minmax(0,1fr)_8rem_6.5rem_5rem_6rem] @5xl:grid-cols-[9.5rem_minmax(0,1fr)_8rem_6.5rem_5rem_7rem_6rem]";
 const ROW = 44;
+/** Rows per read of their clean-core levels. */
+const CHUNK = 50;
 
 const day = (iso?: string) => (iso ? iso.slice(0, 10) : "");
 
@@ -131,6 +134,17 @@ export function ChangesTable() {
     estimateSize: () => ROW,
     overscan: 12,
   });
+
+  // Clean-core levels for the rows on screen, a chunk of the list at a time.
+  const items = virtual.getVirtualItems();
+  const c0 = Math.floor((items[0]?.index ?? 0) / CHUNK);
+  const c1 = Math.floor((items[items.length - 1]?.index ?? -1) / CHUNK);
+  const chunks = useMemo(() => {
+    const out: string[][] = [];
+    for (let c = c0; c <= c1; c++) out.push(rows.slice(c * CHUNK, (c + 1) * CHUNK).map((r) => r.id));
+    return out;
+  }, [rows, c0, c1]);
+  const core = useCleanCoreLevels(data?.target, chunks);
 
   const current = new URLSearchParams(
     Object.entries({ q: f.q, decision: f.decision, stage: f.stage, sort: f.sort })
@@ -357,8 +371,8 @@ export function ChangesTable() {
                   <th
                     role="columnheader"
                     scope="col"
-                    className="hidden @5xl:block"
-                    title="Risk is scored from phase P14; clean core is rated from P10"
+                    className="hidden @3xl:block"
+                    title="Risk is scored from phase P14. Clean core: the worst level the change ships to the target"
                   >
                     Risk · core
                   </th>
@@ -406,9 +420,10 @@ export function ChangesTable() {
                       <td role="cell" className="hidden font-mono text-xs text-ink-muted @3xl:block">
                         {day(c.exportedAt)}
                       </td>
-                      <td role="cell" className="hidden text-xs text-ink-subtle @5xl:block">
-                        <span aria-hidden="true">– · –</span>
-                        <span className="sr-only">not scored, not rated</span>
+                      <td role="cell" className="hidden items-center gap-1 text-xs text-ink-subtle @3xl:flex">
+                        <span aria-hidden="true">– ·</span>
+                        <span className="sr-only">Risk not scored.</span>
+                        <CoreCell level={core.levels.get(c.id)} unavailable={core.unavailable} />
                       </td>
                       <td role="cell" className="hidden truncate font-mono text-xs text-ink-muted @5xl:block">
                         {c.imported.length ? c.imported.join(" ") : "–"}
@@ -436,6 +451,21 @@ export function ChangesTable() {
     </div>
   );
 }
+
+/** The change's clean-core level: rated, using no SAP object, or still being read. */
+function CoreCell({ level, unavailable }: { level: ChangeLevel; unavailable: boolean }) {
+  if (unavailable) return <CleanCoreBadge compact note="the Cloudification Repository isn't loaded" />;
+  if (level === undefined)
+    return (
+      <span className="text-ink-subtle">
+        <span aria-hidden="true">…</span>
+        <span className="sr-only">Clean core being rated</span>
+      </span>
+    );
+  return <CleanCoreBadge compact level={level} note="it uses no SAP object" />;
+}
+
+type ChangeLevel = CleanCoreLevel | null | undefined;
 
 function Filter({
   label,

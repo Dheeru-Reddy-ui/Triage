@@ -101,6 +101,18 @@ function params(fm: Node): FuncParam[] {
   return out;
 }
 
+/**
+ * The ABAP language version abapGit records (ABAP_LANGU_VERSION in classes and interfaces,
+ * ABAP_LANGUAGE_VERSION in programs): 5 is ABAP for Cloud Development, 2 ABAP for key users. Standard
+ * ABAP (blank or X) is left out, as most objects have it.
+ */
+function languageVersion(n: Node): Pick<ObjectAttrs, "languageVersion"> {
+  const raw = str(n.ABAP_LANGU_VERSION) ?? str(n.ABAP_LANGUAGE_VERSION);
+  if (raw === "5") return { languageVersion: "cloud" };
+  if (raw === "2") return { languageVersion: "key_user" };
+  return {};
+}
+
 const PROGRAM_TYPE: Record<string, ObjectAttrs["programType"]> = {
   "1": "executable",
   I: "include",
@@ -164,7 +176,13 @@ export function parseMetadata(type: string, xml: string): ObjectMeta {
     case "PROG": {
       const dir = node(v.PROGDIR);
       const title = list(node(v.TPOOL).item).find((t) => str(t.ID) === "R");
-      return { attrs: { programType: PROGRAM_TYPE[str(dir.SUBC) ?? ""], description: str(title?.ENTRY) } };
+      return {
+        attrs: {
+          programType: PROGRAM_TYPE[str(dir.SUBC) ?? ""],
+          description: str(title?.ENTRY),
+          ...languageVersion(dir),
+        },
+      };
     }
     case "TRAN": {
       const tstc = node(v.TSTC);
@@ -181,9 +199,13 @@ export function parseMetadata(type: string, xml: string): ObjectMeta {
         })),
       };
     case "CLAS":
-      return { attrs: { description: str(node(v.VSEOCLASS).DESCRIPT) } };
+      return {
+        attrs: { description: str(node(v.VSEOCLASS).DESCRIPT), ...languageVersion(node(v.VSEOCLASS)) },
+      };
     case "INTF":
-      return { attrs: { description: str(node(v.VSEOINTERF).DESCRIPT) } };
+      return {
+        attrs: { description: str(node(v.VSEOINTERF).DESCRIPT), ...languageVersion(node(v.VSEOINTERF)) },
+      };
     case "DEVC":
       return { attrs: { description: str(node(v.DEVC).CTEXT) } };
     case "MSAG":

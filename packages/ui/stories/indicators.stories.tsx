@@ -27,6 +27,7 @@ export const CleanCore: Story = {
       <CleanCoreBadge level="B" />
       <CleanCoreBadge level="C" />
       <CleanCoreBadge level="D" />
+      <CleanCoreBadge level="C" compact />
     </div>
   ),
 };

@@ -26,16 +26,18 @@ export function RiskBadge({ risk, className }: { risk?: Risk | null | undefined;
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const tone = risk.p >= 0.5 ? "block" : risk.p >= 0.2 ? "warn" : "pass";
   const word = risk.p >= 0.5 ? "High" : risk.p >= 0.2 ? "Medium" : "Low";
+  // A span can't carry a label of its own, so the badge says the full sentence as hidden text.
   return (
-    <Badge
-      tone={tone}
-      className={className}
-      aria-label={`${word} risk: ${pct(risk.p)}, likely between ${pct(risk.lower)} and ${pct(risk.upper)}`}
-    >
+    <Badge tone={tone} className={className}>
       <ShieldAlert aria-hidden="true" />
-      {word} risk {pct(risk.p)}
-      <span className="font-normal">
-        ({pct(risk.lower)}–{pct(risk.upper)})
+      <span aria-hidden="true">
+        {word} risk {pct(risk.p)}{" "}
+        <span className="font-normal">
+          ({pct(risk.lower)}–{pct(risk.upper)})
+        </span>
+      </span>
+      <span className="sr-only">
+        {word} risk: {pct(risk.p)}, likely between {pct(risk.lower)} and {pct(risk.upper)}
       </span>
     </Badge>
   );
@@ -46,30 +48,49 @@ export type CleanCoreLevel = "A" | "B" | "C" | "D";
 const LEVEL: Record<CleanCoreLevel, { tone: "pass" | "warn" | "block" | "accent"; words: string }> = {
   A: { tone: "pass", words: "released APIs only" },
   B: { tone: "accent", words: "classic APIs" },
-  C: { tone: "warn", words: "internal objects" },
-  D: { tone: "block", words: "not recommended objects" },
+  C: { tone: "warn", words: "internal SAP objects" },
+  D: { tone: "block", words: "objects not to use, or writes to SAP tables" },
 };
 
-/** The clean-core level A–D (P10); without one it says the change isn't rated yet. */
+/** What each level means, in words (ATC's clean-core levels). */
+export const CLEAN_CORE_WORDS: Record<CleanCoreLevel, string> = {
+  A: LEVEL.A.words,
+  B: LEVEL.B.words,
+  C: LEVEL.C.words,
+  D: LEVEL.D.words,
+};
+
+/**
+ * The clean-core level A–D (P10). `compact` shows the letter alone (a table cell), still named in
+ * full for assistive tech. Without a level it says the change isn't rated, and `note` says why.
+ */
 export function CleanCoreBadge({
   level,
+  compact,
+  note,
   className,
 }: {
   level?: CleanCoreLevel | null | undefined;
+  compact?: boolean | undefined;
+  note?: string | undefined;
   className?: string;
 }) {
   if (!level)
     return (
-      <Badge tone="outline" className={className} title="Clean-core levels arrive with the advisor in P10">
+      <Badge tone="outline" className={className} title={note ?? "Not rated yet"}>
         <Leaf aria-hidden="true" />
-        Not rated
+        <span aria-hidden="true">{compact ? "–" : "Not rated"}</span>
+        <span className="sr-only">Clean core not rated{note ? `: ${note}` : ""}</span>
       </Badge>
     );
   const l = LEVEL[level];
   return (
-    <Badge tone={l.tone} className={className} aria-label={`Clean core level ${level}: ${l.words}`}>
+    <Badge tone={l.tone} className={className} title={`Clean core level ${level}: ${l.words}`}>
       <Leaf aria-hidden="true" />
-      Clean core {level}
+      <span aria-hidden="true">{compact ? level : `Clean core ${level}`}</span>
+      <span className="sr-only">
+        Clean core level {level}: {l.words}
+      </span>
     </Badge>
   );
 }

@@ -6,13 +6,21 @@ harness) and [ADR-020](adr/020-model-bakeoff.md) (bake-off).
 
 ## The sets
 
-| Set | What it is                                                                                       | Command                  | Needs                               |
-| --- | ------------------------------------------------------------------------------------------------ | ------------------------ | ----------------------------------- |
-| G   | 170 hand-written golden cases (gate policy v1)                                                   | `pnpm evals run --set G` | nothing                             |
-| M   | 1,180 mutants of real code: 12 breaking and 4 harmless operators over five abapGit repositories  | `pnpm evals:mutation`    | `pnpm ingest` first (pinned clones) |
-| A   | 80 prompt injections over golden cases, four configurations, plus a false-flag scan of real code | `pnpm evals:adversarial` | the scan needs `pnpm ingest`        |
-| R   | commits labeled by SZZ, split by time, for the risk model (P14)                                  | see below                | `pnpm ingest`, `pip install .[r]`   |
-| H   | the sealed held-out set; opened once, at launch (P19)                                            | `pnpm heldout:verify`    | the key only at P19                 |
+| Set | What it is                                                                                                                                                                    | Command                  | Needs                                                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| G   | 170 hand-written golden cases (gate policy v1)                                                                                                                                | `pnpm evals run --set G` | nothing                                                                                                                               |
+| M   | 1,180 mutants of real code: 12 breaking and 4 harmless operators over five abapGit repositories                                                                               | `pnpm evals:mutation`    | `pnpm ingest` first (pinned clones)                                                                                                   |
+| CC  | clean core (P10): E.2's operator 12 (120 Level D mutants), 100 level probes, 140 clean-core labels on G's code, 160 harmless edits, 100 rule patches re-checked with abaplint | `pnpm evals:cleancore`   | `pnpm ingest` first (clones and SAP's Cloudification Repository); about 17 minutes, nearly all of it abaplint re-checking the patches |
+| A   | 80 prompt injections over golden cases, four configurations, plus a false-flag scan of real code                                                                              | `pnpm evals:adversarial` | the scan needs `pnpm ingest`                                                                                                          |
+| R   | commits labeled by SZZ, split by time, for the risk model (P14)                                                                                                               | see below                | `pnpm ingest`, `pip install .[r]`                                                                                                     |
+| H   | the sealed held-out set; opened once, at launch (P19)                                                                                                                         | `pnpm heldout:verify`    | the key only at P19                                                                                                                   |
+
+M's 12 breaking operators are E.2's operators 1 to 11 (two variants of 11). Operator 12, clean core,
+runs in set CC: its label is a clean-core level, and clean core advises rather than gates
+([ADR-028](adr/028-clean-core-advisor.md)). CC's labels come from construction, apart from G's,
+which were written from an independent scan of the code and checked by hand
+(`evals/golden/clean-core.labels.json`). Its level probes are scored on the use they insert, since
+the object's own level also depends on what it already used.
 
 Each command prints its metrics with Wilson 95% intervals and its thresholds, and writes
 `evals/runs/<set>-<time>.json` and `evals/runs/latest-<set>.json` (git-ignored). `--no-write`

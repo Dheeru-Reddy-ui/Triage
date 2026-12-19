@@ -42,7 +42,7 @@ pnpm heldout:verify
 | Path              | What it holds                                                                |
 | ----------------- | ---------------------------------------------------------------------------- |
 | `apps/`           | web (Next.js), api (Hono), worker (Temporal), mcp, cli, bridge, ml (FastAPI) |
-| `packages/core`   | the pure engine: checks, planner, simulator, merge rule                      |
+| `packages/core`   | the pure engine: checks, planner, simulator, merge rule, clean core          |
 | `packages/evals`  | scenario schema v2, loader, held-out tooling, eval harness                   |
 | `packages/config` | env schemas and the local port map                                           |
 | `infra/`          | docker compose, Helm chart, OpenTofu, LiteLLM gateway config                 |

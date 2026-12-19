@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { asPersona, expectAccessible } from "../helpers";
+import { asPersona, cleanCoreReady, expectAccessible } from "../helpers";
 
 /**
  * Every screen (plan I.4) through axe, in light and in dark: no serious or critical violation (WCAG 2.2
@@ -37,6 +37,19 @@ const SCREENS: Array<{
     name: "releases",
     path: "/app/releases",
     ready: (p) => expect(p.getByRole("heading", { level: 1 })).toBeVisible(),
+  },
+  {
+    name: "clean core",
+    path: "/app/clean-core?system=K4P",
+    // The system's code loads once per API start; without SAP's repository the screen says so.
+    ready: async (p) => {
+      const state = await cleanCoreReady(p);
+      await expect(
+        p.getByRole("region", {
+          name: state === "ok" ? "Packages, worst first" : "The Cloudification Repository isn't loaded",
+        }),
+      ).toBeVisible({ timeout: 120_000 });
+    },
   },
   {
     name: "landscape",

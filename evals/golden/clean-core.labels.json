@@ -1,0 +1,986 @@
+{
+  "about": "Clean-core labels for the code objects G's changes ship (plan P10). Written from an independent scan of each object's code (regular expressions, not the advisor's parser) and SAP's Cloudification Repository at the commit below, then checked by hand. Two corrections after the first pass: G-ABAP-100 calls cl_abap_dyn_prg=>quote inside a string template, which the first scan skipped; and the first pass let the last record win for objects the repository lists twice, where SAP’s release info takes precedence over the classic-API classifications (packages/ingest indexCatalog), which makes CL_ABAP_DYN_PRG and CL_ABAP_CHAR_UTILITIES released, so G-ABAP-100 and G-ABAP-183 are Level A. Uses list each SAP object once, with |w for a write.",
+  "catalog": "b59b7b986098db4d7fb385f90ad4a0fca18dfe7d",
+  "labels": [
+    {
+      "scenario": "G-ABAP-001",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-002",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-003",
+      "object": "PROG:ZR_SD_CAMPAIGN",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-004",
+      "object": "CLAS:ZCL_SD_RULE_SEASONAL",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-005",
+      "object": "CLAS:ZCL_SD_ORDER_API",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-006",
+      "object": "CLAS:ZCL_SD_ORDER_API",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-007",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-008",
+      "object": "PROG:ZR_SD_CAMPAIGN_LIST",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-009",
+      "object": "PROG:ZR_SD_COND_DUMP",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-010",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-011",
+      "object": "CLAS:ZCL_SD_PRICING_PROMO",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-012",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-013",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-014",
+      "object": "PROG:ZR_SD_MONITOR",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-015",
+      "object": "CLAS:ZCL_SD_ORDER_API",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-016",
+      "object": "PROG:ZR_SD_BULK",
+      "v": 1,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-017",
+      "object": "PROG:ZR_SD_BULK",
+      "v": 1,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-020",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 3,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-021",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-022",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 3,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-023",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-024",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-025",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-027",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 3,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-028",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-030",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-031",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-032",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-033",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-035",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-036",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-036",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-037",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-040",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-041",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-042",
+      "object": "INTF:ZIF_SD_PRICING_RULE",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-043",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-044",
+      "object": "CLAS:ZCL_SD_PRICE_STATUS",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-045",
+      "object": "CLAS:ZCL_SD_PRICE_STATUS",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-046",
+      "object": "PROG:ZR_SD_LEGACY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-047",
+      "object": "PROG:ZR_SD_LEGACY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-049",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-050",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-051",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-070",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-071",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-072",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-073",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-074",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-075",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-080",
+      "object": "PROG:MV45AFZZ",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-081",
+      "object": "PROG:MV45AFZZ",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-082",
+      "object": "PROG:MV45AFZZ",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-090",
+      "object": "PROG:ZR_SD_REPRICE",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-091",
+      "object": "PROG:ZR_SD_POLL",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-092",
+      "object": "PROG:ZR_SD_LOG_CLOSE",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-093",
+      "object": "PROG:ZR_SD_LOG_ARCHIVE",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-094",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-095",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-096",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-097",
+      "object": "PROG:ZR_SD_HANA_STATS",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-098",
+      "object": "CLAS:ZCL_SD_HANA_STATS",
+      "v": 1,
+      "level": "C",
+      "uses": ["CLAS:CL_SQL_STATEMENT"]
+    },
+    {
+      "scenario": "G-ABAP-099",
+      "object": "CLAS:ZCL_SD_COND_SEARCH",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-100",
+      "object": "CLAS:ZCL_SD_COND_SEARCH",
+      "v": 1,
+      "level": "A",
+      "uses": ["CLAS:CL_ABAP_DYN_PRG"]
+    },
+    {
+      "scenario": "G-ABAP-101",
+      "object": "CLAS:ZCL_SD_CRM_CLIENT",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-102",
+      "object": "CLAS:ZCL_SD_TAX_CLIENT",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-103",
+      "object": "CLAS:ZCL_SD_TAX_CLIENT",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-104",
+      "object": "FUNC:Z_SD_LIST_CONDITIONS",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-105",
+      "object": "FUNC:Z_SD_GET_PRICE",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-106",
+      "object": "PROG:ZR_SD_OLD_REPRICE",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-107",
+      "object": "PROG:ZR_SD_TABLE_COUNT",
+      "v": 1,
+      "level": "A",
+      "uses": ["DTEL:TABNAME"]
+    },
+    {
+      "scenario": "G-ABAP-110",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-111",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-112",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-113",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-114",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-115",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-120",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-121",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-122",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-123",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-124",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 3,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-140",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-141",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-142",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-143",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-154",
+      "object": "PROG:ZR_SD_BANNER",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-160",
+      "object": "CLAS:ZCL_TPL_LOGGER",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-161",
+      "object": "CLAS:ZCL_TPL_LOGGER",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-162",
+      "object": "CLAS:ZCL_TPL_CLOCK",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-163",
+      "object": "CLAS:ZCL_TPL_LOGGER",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-170",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-171",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR", "DTEL:WAERS"]
+    },
+    {
+      "scenario": "G-ABAP-172",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-173",
+      "object": "PROG:ZR_SD_ORDER_QUOTE",
+      "v": 1,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-174",
+      "object": "CLAS:ZCL_SD_RULE_STAFF",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-175",
+      "object": "PROG:ZR_SD_CAMPAIGN_LIST",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-176",
+      "object": "PROG:ZR_SD_CAMPAIGN",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-176",
+      "object": "CLAS:ZCL_SD_CAMPAIGN",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-177",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR", "DTEL:WAERS"]
+    },
+    {
+      "scenario": "G-ABAP-178",
+      "object": "PROG:ZR_SD_HELP",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-179",
+      "object": "CLAS:ZCL_SD_USER_FORM",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-180",
+      "object": "PROG:ZR_SD_TOTALS",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-181",
+      "object": "CLAS:ZCL_SD_COND_ACTIVE",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-182",
+      "object": "CLAS:ZCL_SD_CORRELATION",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-183",
+      "object": "CLAS:ZCL_SD_EXPORT",
+      "v": 1,
+      "level": "A",
+      "uses": ["CLAS:CL_ABAP_CHAR_UTILITIES", "CLAS:CL_ABAP_CONTEXT_INFO"]
+    },
+    {
+      "scenario": "G-ABAP-184",
+      "object": "FUNC:Z_SD_LIST_CONDITIONS",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-185",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-186",
+      "object": "PROG:ZR_SD_PRICE_ALL",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-187",
+      "object": "PROG:ZR_SD_HANA_STATS",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-190",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-191",
+      "object": "PROG:ZR_SD_HANA_STATS",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-192",
+      "object": "PROG:ZR_FI_POSTING",
+      "v": 2,
+      "level": "C",
+      "uses": ["DTEL:BUKRS", "DTEL:GJAHR", "TABL:BSEG"]
+    },
+    {
+      "scenario": "G-ABAP-193",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-194",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-195",
+      "object": "CLAS:ZCL_SD_CRM_CLIENT",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-196",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-ABAP-197",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-201",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-ABAP-203",
+      "object": "CLAS:ZCL_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR", "DTEL:WAERS"]
+    },
+    {
+      "scenario": "G-ABAP-204",
+      "object": "PROG:ZR_SD_REPRICE",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-206",
+      "object": "CLAS:ZCL_SD_LEGACY_FTP",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-ABAP-208",
+      "object": "PROG:ZR_SD_FACTORY_USER",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-PLAN-001",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-002",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-003",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-004",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-005",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-006",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-007",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 4,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-PLAN-008",
+      "object": "PROG:ZR_SD_PRICE_LOG",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-PLAN-009",
+      "object": "CLAS:ZCL_SD_CAMPAIGN_A",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-PLAN-010",
+      "object": "PROG:ZR_SD_CAMPAIGN_REPORT",
+      "v": 1,
+      "level": "A",
+      "uses": ["DTEL:KUNNR"]
+    },
+    {
+      "scenario": "G-PLAN-011",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-012",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-013",
+      "object": "CLAS:ZCL_SD_RULE_LOYALTY",
+      "v": 2,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-PLAN-014",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-016",
+      "object": "PROG:ZR_SD_PRICING",
+      "v": 2,
+      "level": "A",
+      "uses": ["DTEL:KUNNR", "DTEL:MATNR"]
+    },
+    {
+      "scenario": "G-PLAN-017",
+      "object": "PROG:ZR_SD_CAMPAIGN_CODES",
+      "v": 1,
+      "level": null,
+      "uses": []
+    },
+    {
+      "scenario": "G-PLAN-018",
+      "object": "PROG:ZR_SD_CAMPAIGN_TOTAL",
+      "v": 1,
+      "level": null,
+      "uses": []
+    }
+  ]
+}

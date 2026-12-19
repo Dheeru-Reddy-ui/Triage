@@ -6,8 +6,24 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { type Landscape, LandscapeIndex, warmTarget } from "@triage/core";
+import { type Landscape, LandscapeIndex, type ObjectVersion, warmTarget } from "@triage/core";
 import { prepareReview, realLandscape } from "./real";
+import { eachVersion, historyVersions } from "./replay/hydrate";
+
+/** One batch of versions with their code, as a pass over a system's history sees them. */
+export type VersionBatch = Array<readonly [key: string, ver: ObjectVersion]>;
+/** `skip` leaves out versions the caller already has what it needs from, so they aren't read. */
+export type HistoryPass = (
+  target: string,
+  each: (batch: VersionBatch) => void | Promise<void>,
+  skip?: (key: string, v: number) => boolean,
+) => Promise<number>;
+
+/** The versions of `target`'s history a pass reads. */
+function historyOf(L: Landscape, target: string, skip?: (key: string, v: number) => boolean) {
+  const all = historyVersions(L, target);
+  return skip ? all.filter(([k, v]) => !skip(k, v)) : all;
+}
 
 export interface LandscapeSource {
   index(): LandscapeIndex;
@@ -18,6 +34,11 @@ export interface LandscapeSource {
    * still loading after that (or failed). Asking starts the load, or joins the one under way.
    */
   readyWithin(target: string, ms: number): Promise<boolean>;
+  /**
+   * Every version `target` has had, with its code, in batches: real code is read from git for the
+   * pass and not kept. Returns how many versions it saw.
+   */
+  history: HistoryPass;
   /** Where the landscape comes from, for people. */
   about: string;
 }
@@ -26,6 +47,7 @@ export interface LandscapeSource {
 export function landscapeSource(o: {
   landscape: () => Landscape;
   prepare?: ((target: string) => Promise<void>) | undefined;
+  history?: HistoryPass | undefined;
   about?: string | undefined;
 }): LandscapeSource {
   let idx: LandscapeIndex | undefined;
@@ -64,6 +86,12 @@ export function landscapeSource(o: {
         clearTimeout(timer);
       }
     },
+    history:
+      o.history ??
+      ((target, each, skip) => {
+        const L = o.landscape();
+        return eachVersion(L, {}, historyOf(L, target, skip), each);
+      }),
     about: o.about ?? "the Kestrel Retail sample landscape",
   };
 }
@@ -76,6 +104,7 @@ export interface ServedLog {
 export interface Served {
   landscape: () => Landscape;
   prepare?: ((target: string) => Promise<void>) | undefined;
+  history?: HistoryPass | undefined;
   about: string;
   real: boolean;
 }
@@ -119,5 +148,7 @@ export function servedLandscape(
     { transports: real.landscape.transports.length },
     "landscape: Kestrel sample plus replayed history",
   );
-  return { landscape: () => real.landscape, prepare, about, real: true };
+  const history: HistoryPass = (target, each, skip) =>
+    eachVersion(real.landscape, real.repos, historyOf(real.landscape, target, skip), each);
+  return { landscape: () => real.landscape, prepare, history, about, real: true };
 }

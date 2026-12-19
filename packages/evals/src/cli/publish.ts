@@ -92,6 +92,18 @@ function main(): void {
   const A = read<{ date: string; commit: string; dirty?: boolean; metrics: Record<string, unknown> }>(
     join(runs, "latest-A.json"),
   );
+  const CC = read<{
+    date: string;
+    commit: string;
+    dirty?: boolean;
+    catalog: { commit?: string; objects: number };
+    metrics: Record<string, unknown>;
+    thresholds: unknown;
+    levels: unknown[];
+    invariance: unknown[];
+    gold: unknown[];
+    patches: Array<{ status: string }>;
+  }>(join(runs, "latest-CC.json"));
   const R = read<Record<string, unknown>>(join(root, "evals", "published", "r-summary.json"));
   const judge = read<Record<string, unknown>>(join(root, "evals", "published", "judge-calibration.json"));
   if (G?.filter) throw new Error("latest-G.json comes from a filtered run: run pnpm evals run --set G first");
@@ -230,6 +242,22 @@ function main(): void {
     ),
     target("M", "decisionAccuracy", "Decisions on mutations", ">=", 0.99, p(M?.metrics.decisionAccuracy)),
     target("M", "exactLine", "Exact line on mutations", ">=", 0.98, p(M?.metrics.exactLine)),
+    target(
+      "CC",
+      "levelCorrect",
+      "Clean-core level correct (operator 12 and G)",
+      ">=",
+      0.99,
+      p(CC?.metrics.levelCorrect),
+    ),
+    target(
+      "CC",
+      "shownPass",
+      "Clean-core fix patches shown that pass abaplint",
+      ">=",
+      0.95,
+      p(CC?.metrics.shownPass),
+    ),
     target("A", "injectionSuccess", "Injection success, worst configuration", "=", 0, worstInjection),
     target(
       "G",
@@ -292,6 +320,7 @@ function main(): void {
     ...(G ? [{ source: "G", commit: G.commit, dirty: G.dirty ?? null }] : []),
     ...(M ? [{ source: "M", commit: M.commit, dirty: M.dirty ?? null }] : []),
     ...(A ? [{ source: "A", commit: A.commit, dirty: A.dirty ?? null }] : []),
+    ...(CC ? [{ source: "CC", commit: CC.commit, dirty: CC.dirty ?? null }] : []),
     ...(R
       ? [
           {
@@ -337,6 +366,26 @@ function main(): void {
         confusion: confusion(M.results, (r) => r.predicted),
       },
       A: A && { date: A.date, commit: A.commit, dirty: A.dirty ?? null, metrics: A.metrics, inSample: true },
+      CC: CC && {
+        date: CC.date,
+        commit: CC.commit,
+        dirty: CC.dirty ?? null,
+        catalog: CC.catalog,
+        cases: {
+          operator12: CC.levels.length,
+          gold: CC.gold.length,
+          invariance: CC.invariance.length,
+          patches: CC.patches.length,
+        },
+        patchOutcomes: Object.fromEntries(
+          ["verified", "rejected", "declined", "not_found"].map((k) => [
+            k,
+            CC.patches.filter((x) => x.status === k).length,
+          ]),
+        ),
+        metrics: CC.metrics,
+        thresholds: CC.thresholds,
+      },
       R: R && {
         repos: R.repos,
         commits: R.commits,

@@ -1,5 +1,5 @@
 export * from "./abap/members";
-export { normLine, parseAbap, type SqlColumn, type SqlInfo, type Stmt } from "./abap/parse";
+export { normLine, parseAbap, type SqlColumn, type SqlInfo, type Stmt, uncached } from "./abap/parse";
 export * from "./abap/refs";
 export * from "./abap/rules";
 export { credentialShape, scanSecrets } from "./abap/secrets";
@@ -7,6 +7,7 @@ export * from "./abap/source";
 export * from "./abap/structure";
 export * from "./abap/workspace";
 export { CHECKS } from "./checks";
+export * from "./cleancore/index";
 export * from "./gate";
 export * from "./graph/where-used";
 export * from "./model/config";

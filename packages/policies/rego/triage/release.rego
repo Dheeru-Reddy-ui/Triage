@@ -1,6 +1,7 @@
 # TRiage's release policy (plan P9): six controls (template protection, critical objects, urgent
 # fixes, conditional workflows, digital signatures, test evidence), separation of duties, change
-# freezes, tickets, and who may override the policy itself. TRiage asks for `decision` when someone approves a stage, when someone
+# freezes, tickets, who may override the policy itself, and clean core (P10: no Level D on the way
+# to production). TRiage asks for `decision` when someone approves a stage, when someone
 # overrides a gate, and in a release's policy stage before production. data.triage.config.controls
 # sets each control to deny, warn or off.
 #
@@ -10,7 +11,8 @@
 #   actor      who approves, overrides or deploys: {key, name, role, sap}
 #   release    {id, name, kind ("normal" or "urgent"), manifest_hash, created_by, stages: [{id, kind, role, system}]}
 #   items      the changes: [{ref, kind, ticket, description, author, owners, tables,
-#              objects: [{key, type, name, package, standard}], tests: [{id, kind}]}]
+#              objects: [{key, type, name, package, standard, clean_core: {level, introduced,
+#              uses, introduced_uses}}], tests: [{id, kind}]}] (clean_core at deploy only)
 #   approvals  the approvals so far: [{stage, role, decision ("approve" or "reject"), by, at,
 #              signed: {verified, manifest_hash, credential}, evidence: {runs: [{test, result}], link}}]
 #   approval   at "approve": the approval being given, shaped like one of approvals
@@ -21,6 +23,7 @@
 package triage.release
 
 import data.triage.config
+import data.triage.controls.clean_core
 import data.triage.controls.conditional
 import data.triage.controls.critical
 import data.triage.controls.evidence
@@ -43,6 +46,7 @@ controls := {
 	"freeze": freeze.findings,
 	"ticket": ticket.findings,
 	"override": override.findings,
+	"clean_core": clean_core.findings,
 }
 
 mode(name) := object.get(config.controls, name, "deny")

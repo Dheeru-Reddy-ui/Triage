@@ -20,6 +20,7 @@
     "evals": "tsx src/cli/evals.ts",
     "real": "tsx src/cli/real.ts",
     "mutation": "tsx src/cli/mutation.ts",
+    "cleancore": "tsx src/cli/cleancore.ts",
     "adversarial": "tsx src/cli/adversarial.ts",
     "ai": "tsx src/cli/ai.ts",
     "judge": "tsx src/cli/judge.ts",

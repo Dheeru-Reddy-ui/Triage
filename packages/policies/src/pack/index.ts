@@ -48,6 +48,22 @@ export interface PolicyObject {
   op?: string;
   /** An SAP standard object (outside the customer namespace). */
   standard?: boolean;
+  /**
+   * Clean-core levels (P10) of the object as this change ships it to the system deployed to: `level`
+   * the worst level its code has and `introduced` the worst of the uses the change adds, each with
+   * those uses in words. Only at deploy, for code objects, when the Cloudification Repository is
+   * loaded.
+   */
+  clean_core?: PolicyCleanCore;
+}
+
+export interface PolicyCleanCore {
+  level: "A" | "B" | "C" | "D" | null;
+  introduced: "A" | "B" | "C" | "D" | null;
+  /** The uses at the object's level, such as "writes to BSEG". */
+  uses: string[];
+  /** The uses the change adds at the level it adds. */
+  introduced_uses: string[];
 }
 
 export interface PolicyItem {

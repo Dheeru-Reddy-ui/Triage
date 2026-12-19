@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { asPersona, waitForVerdict } from "../helpers";
+import { asPersona, cleanCoreReady, waitForVerdict } from "../helpers";
 
 /**
  * Visual snapshots of the screens in light and dark (plan P7). What changes from run to run (times,
@@ -47,12 +47,15 @@ for (const scheme of ["light", "dark"] as const) {
     test("changes", async ({ page }) => {
       await page.goto("/app/changes");
       await expect(page.getByRole("link", { name: "K4DK900231" }).first()).toBeVisible();
+      // The rows' clean-core levels arrive after the rows (K4P's code loads first on a fresh API).
+      await expect(page.getByText("Clean core being rated")).toHaveCount(0, { timeout: 120_000 });
       await expect(page).toHaveScreenshot(`changes-${scheme}.png`, { mask: [page.locator("time")] });
     });
 
     test("release", async ({ page }) => {
       await page.goto("/app/releases/next?changes=K4DK900224,K4DK900231,K4DK900240");
-      await expect(page.getByText("3 transports in 3 steps")).toBeVisible();
+      // A freshly started API loads K4P's code first (about a minute) before it plans.
+      await expect(page.getByText("3 transports in 3 steps")).toBeVisible({ timeout: 120_000 });
       await expect(page.locator(".react-flow__node").first()).toBeVisible();
       await expect(page).toHaveScreenshot(`release-${scheme}.png`, { mask: [page.locator("time")] });
     });
@@ -111,6 +114,20 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("heading", { name: "Drift radar" })).toBeVisible();
       await expect(page.locator(".react-flow__node").first()).toBeVisible();
       await expect(page).toHaveScreenshot(`landscape-${scheme}.png`, { mask: [page.locator("time")] });
+    });
+
+    test("clean core", async ({ page }) => {
+      test.skip(
+        (await cleanCoreReady(page)) === "no_catalog",
+        "SAP's Cloudification Repository isn't loaded",
+      );
+      await page.goto("/app/clean-core?system=K4P");
+      const packages = page.getByRole("region", { name: "Packages, worst first" });
+      await expect(packages.getByRole("button").first()).toBeVisible({ timeout: 120_000 });
+      // The trend's state depends on how far grading the history has got since the API started.
+      await expect(page).toHaveScreenshot(`clean-core-${scheme}.png`, {
+        mask: [page.getByRole("region", { name: "Trend" }), page.locator("time")],
+      });
     });
   });
 }

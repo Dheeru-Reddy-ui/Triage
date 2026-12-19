@@ -29,3 +29,4 @@
 | [025](025-policy-engine.md)                       | Release policies in Rego, on TRiage's interpreter of the Rego v1 subset until OPA                          |
 | [026](026-audit-copilot.md)                       | The audit copilot: allowlisted read-only views, templates first and a model second, answers that cite rows |
 | [027](027-signed-approvals-and-evidence-packs.md) | Passkey-signed approvals over the manifest, and evidence packs that check without TRiage                   |
+| [028](028-clean-core-advisor.md)                  | Clean core advises and the release policy enforces; fixes are shown only when abaplint finds nothing new   |

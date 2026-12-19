@@ -2,10 +2,12 @@
  * The release workflows' runtime (plan P8, ADR-023): the activities with what they send through, as
  * the API (workflows embedded) and apps/worker both build them from the server's settings.
  */
+
 import type { LandscapeIndex } from "@triage/core";
 import type { Db } from "@triage/db";
 import type { ActivityFn } from "@triage/workflows/engine";
 import type { EventBus } from "../bus";
+import type { CleanCore } from "../cleancore/index";
 import type { PolicyEngine } from "../policy/engine";
 import { releaseActivities } from "./activities";
 import { linkKey } from "./links";
@@ -26,6 +28,8 @@ export interface ReleaseRuntimeOptions {
   openSecret?: ((workspaceId: string, label: string, sealed: Buffer) => Promise<string>) | undefined;
   /** The release policy (P9); the API shares its engine (and so its compiled packs) with the routes. */
   policy?: PolicyEngine | undefined;
+  /** Clean-core levels for the policy's clean_core control (P10), when the catalog is loaded. */
+  cleanCore?: CleanCore | undefined;
 }
 
 export interface ReleaseRuntime {
@@ -42,6 +46,7 @@ export function releaseRuntime(o: ReleaseRuntimeOptions): ReleaseRuntime {
     bus: o.bus,
     links,
     policy: o.policy,
+    cleanCore: o.cleanCore,
     delivery: {
       slackToken: o.slackToken,
       mail: o.smtpUrl ? smtpMailer(o.smtpUrl) : undefined,

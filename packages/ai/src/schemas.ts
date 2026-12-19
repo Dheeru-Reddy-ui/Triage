@@ -88,6 +88,29 @@ export const CopilotAnswer = z.object({
   citations: z.array(z.int().positive()).max(50),
 });
 
+/**
+ * A fix for one clean-core use (plan P10): line edits that move code onto a released successor, or
+ * a refusal. TRiage applies the edits only where the lines are what they expect, and shows the
+ * patch only when abaplint finds nothing new with it.
+ */
+export const CleanCoreFix = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("patch"),
+    edits: z
+      .array(
+        z.object({
+          line: z.int().positive(),
+          old: z.array(z.string().max(500)).max(80),
+          new: z.array(z.string().max(500)).max(120),
+        }),
+      )
+      .min(1)
+      .max(12),
+    explanation: z.string().min(1).max(600),
+  }),
+  z.object({ type: z.literal("decline"), reason: z.string().min(1).max(400) }),
+]);
+
 export const SCHEMAS = {
   review: ReviewAnswer,
   verification: Verification,
@@ -97,6 +120,7 @@ export const SCHEMAS = {
   judgement: Judgement,
   copilot_query: CopilotQuery,
   copilot_answer: CopilotAnswer,
+  clean_core_fix: CleanCoreFix,
 } as const;
 
 export type SchemaName = keyof typeof SCHEMAS;
@@ -107,6 +131,7 @@ export type AiFindingT = z.infer<typeof AiFinding>;
 export type JudgementT = z.infer<typeof Judgement>;
 export type CopilotQueryT = z.infer<typeof CopilotQuery>;
 export type CopilotAnswerT = z.infer<typeof CopilotAnswer>;
+export type CleanCoreFixT = z.infer<typeof CleanCoreFix>;
 
 export function schemaOf(name: string): z.ZodType {
   const s = (SCHEMAS as Record<string, z.ZodType>)[name];

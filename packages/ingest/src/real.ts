@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ChangeSet, Landscape, RepoObject, SystemState } from "@triage/core";
+import { type CrCatalog, type CrIndex, indexCatalog } from "./cr/cloudification";
 import { hydrate, reviewVersions } from "./replay/hydrate";
 import { mergeInto } from "./replay/landscape";
 import { cloneDir, loadSources, repoRoot } from "./sources";
@@ -30,6 +31,18 @@ export function loadAbapCatalog(root = repoRoot()): AbapCatalog {
   const cat = JSON.parse(readFileSync(file, "utf8")) as AbapCatalog;
   if (cat.format !== 1) throw new Error(`${file}: unknown format`);
   return cat;
+}
+
+/**
+ * SAP's Cloudification Repository as `pnpm ingest build` wrote it (data/catalog/cloudification.json),
+ * indexed for the clean-core advisor; undefined when it hasn't been built.
+ */
+export function loadCleanCoreCatalog(root = repoRoot()): CrIndex | undefined {
+  const file = join(root, "data", "catalog", "cloudification.json");
+  if (!existsSync(file)) return undefined;
+  const cat = JSON.parse(readFileSync(file, "utf8")) as CrCatalog;
+  if (cat.format !== 1) throw new Error(`${file}: unknown format`);
+  return indexCatalog(cat);
 }
 
 export interface RealLandscape {

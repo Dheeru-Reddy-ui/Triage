@@ -23,9 +23,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { createParser, debounce, useQueryState } from "nuqs";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { invalidateReviewed, useChange } from "@/lib/queries";
+import { invalidateReviewed, noCatalog, useChange, useChangeCleanCore } from "@/lib/queries";
 import type { ChangeDetail } from "@/lib/types";
 import { BlastRadiusPanel } from "./blast-radius";
+import { CleanCorePanel } from "./clean-core-panel";
 
 // Selecting a finding changes only the list and the drawer: the heavy panels (the graph above all)
 // keep their render, so the click answers at once (INP, plan I.1).
@@ -199,6 +200,7 @@ export function ReviewScreen({
     [canRun],
   );
   const importedInto = Object.entries(detail.imported);
+  const core = useChangeCleanCore(change, target);
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
@@ -225,7 +227,18 @@ export function ReviewScreen({
             <span className="font-mono">{target}</span>
           </span>
           {detail.urgent ? <Badge tone="warn">Urgent</Badge> : null}
-          <CleanCoreBadge />
+          <CleanCoreBadge
+            level={core.data?.level}
+            note={
+              core.isError
+                ? noCatalog(core.error)
+                  ? "the Cloudification Repository isn't loaded"
+                  : "the levels couldn't be read"
+                : core.data
+                  ? "it ships no use of an SAP object"
+                  : "being rated"
+            }
+          />
         </p>
       </header>
 
@@ -242,6 +255,7 @@ export function ReviewScreen({
           {outcome?.diffs.map((d) => (
             <ObjectDiff key={d.object} outcome={outcome} diff={d} onSelect={setFinding} />
           ))}
+          <CleanCorePanel change={change} target={target} canFix={canRun} />
           <BlastRadius
             blast={detail.blast}
             pending={Boolean(detail.blastPending)}

@@ -1,7 +1,9 @@
 import {
   buildWhereUsed,
+  type CleanCoreCatalog,
+  objectCleanCore,
   objectName,
-  objectRefs,
+  REASON_TEXT,
   resolveConfig,
   simulateImports,
   sourceOf,
@@ -34,12 +36,8 @@ export interface IncidentSearch {
   search(query: string, limit: number): Promise<Incident[]>;
 }
 
-export type CleanCoreState = "released" | "classic" | "internal" | "deprecated" | "unknown";
-
-/** SAP's Cloudification Repository (P2): release state of SAP objects, with successors. */
-export interface CleanCoreLookup {
-  status(name: string): { state: CleanCoreState; successor?: string | undefined };
-}
+/** SAP's Cloudification Repository (P2, P10): the clean-core advisor's catalog. */
+export type CleanCoreLookup = CleanCoreCatalog;
 
 export interface ToolEnv {
   review: ReviewContext;
@@ -360,34 +358,39 @@ const searchIncidents: ToolDef = {
 const cleanCoreStatus: ToolDef = {
   name: "clean_core_status",
   description:
-    "Release state (released, classic, internal, deprecated) of the SAP objects the changed code uses, with successors.",
+    "Clean-core level (A released API, B classic API, C internal, D not to use or a write to an SAP table) of each SAP object the changed code uses, with successors.",
   signature: '{"object": "PROG:ZR_X"}',
   input: z.object({ object: ObjectKey.optional() }),
   run(env, input: { object?: string }) {
     const { review } = env;
-    const ns = resolveConfig(review.index.landscape.config).customerNamespace;
+    const customer = resolveConfig(review.index.landscape.config).customerNamespace;
     const keys = input.object
       ? [input.object]
       : review.change.items.filter((i) => i.op === "modify").map((i) => i.key);
-    const seen = new Map<string, string>();
+    // Without the repository every SAP object reads as not classified: say "unknown" instead.
+    const catalog: CleanCoreCatalog = env.cleanCore ?? { get: () => undefined };
+    const rows: string[] = [];
+    const seen = new Set<string>();
     for (const key of keys) {
       const item = review.change.items.find((i) => i.key === key);
       const v = item?.v ?? review.after.get(key);
-      for (const ref of objectRefs(key, review.index.version(key, v)))
-        if (!ns.test(ref.name) && !seen.has(ref.name)) seen.set(ref.name, ref.kind);
+      for (const u of objectCleanCore(key, review.index.version(key, v), { catalog, customer }).uses) {
+        const id = `${u.object}|${u.write ? "w" : "r"}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const what = env.cleanCore ? `Level ${u.level}, ${REASON_TEXT[u.reason]}` : "state unknown";
+        const succ = u.successors.length > 0 ? `; successor ${u.successors.join(", ")}` : "";
+        rows.push(`  ${u.name} (${u.object}${u.write ? ", written" : ""}): ${what}${succ}`);
+      }
     }
-    if (seen.size === 0)
+    if (rows.length === 0)
       return { text: "The changed code uses no SAP objects.", summary: "no SAP objects used" };
-    const rows = [...seen].map(([name, kind]) => {
-      const s = env.cleanCore?.status(name) ?? { state: "unknown" as const };
-      return `  ${name} (${kind}): ${s.state}${s.successor ? `, successor ${s.successor}` : ""}`;
-    });
     const note = env.cleanCore
       ? ""
       : "\n(The Cloudification Repository is not loaded, so states are unknown.)";
     return {
-      text: `SAP objects used (${seen.size}):\n${rows.join("\n")}${note}`,
-      summary: `${seen.size} SAP object(s)`,
+      text: `SAP objects used (${rows.length}):\n${rows.join("\n")}${note}`,
+      summary: `${rows.length} SAP object use(s)`,
     };
   },
 };

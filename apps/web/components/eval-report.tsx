@@ -142,7 +142,7 @@ function Section({
 
 /** The published eval report (P5): every set, target and number, with how it was measured. */
 export function Report({ r }: { r: EvalReport }) {
-  const { G, M, A, R } = r.sets;
+  const { G, M, A, R, CC } = r.sets;
   const met = r.targets.filter((t) => t.met === true).length;
   const missed = r.targets.filter((t) => t.met === false).length;
   return (
@@ -389,6 +389,42 @@ export function Report({ r }: { r: EvalReport }) {
                   <Prop p={A.metrics.screenFalseFlags} />
                 </TableCell>
               </TableRow>
+            </TableBody>
+          </Table>
+        </Section>
+      ) : null}
+
+      {CC ? (
+        <Section
+          title="Clean core: set CC"
+          description={`Levels against labels from construction (${CC.cases.operator12} mutants of E.2's operator 12, and level probes) and ${CC.cases.gold} hand-checked labels on G's code. Rule patches are checked by the product, then again by a fresh abaplint run of the whole repository. SAP's Cloudification Repository at ${CC.catalog.commit?.slice(0, 7) ?? "an unknown commit"}.`}
+        >
+          <Table label="Clean-core results">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Metric</TableHead>
+                <TableHead>Result</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(
+                [
+                  ["Level correct (operator 12 and G)", "levelCorrect"],
+                  ["Operator 12: Level D mutants", "op12"],
+                  ["G's clean-core labels", "gold"],
+                  ["Level probes, A to D", "probes"],
+                  ["Harmless edits keep the level", "invariance"],
+                  ["Rule patches the product would show", "patchVerified"],
+                  ["Shown patches a fresh abaplint run passes", "shownPass"],
+                ] as const
+              ).map(([name, key]) => (
+                <TableRow key={key}>
+                  <TableCell>{name}</TableCell>
+                  <TableCell>
+                    <Prop p={CC.metrics[key]} />
+                  </TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         </Section>

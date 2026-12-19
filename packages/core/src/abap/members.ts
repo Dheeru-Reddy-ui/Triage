@@ -1,7 +1,7 @@
 import { ABAPParser, MemoryFile } from "@abaplint/core";
 import { type ActiveMap, type LandscapeIndex, objectType } from "../model/landscape";
 import type { ObjectVersion } from "../model/types";
-import { parseAbap } from "./parse";
+import { parseAbap, parseCaching } from "./parse";
 import type { AbapRef, RefKind } from "./refs";
 import { sourceOf } from "./source";
 
@@ -78,6 +78,7 @@ function classInfos(full: string): ClassInfo[] | undefined {
   } catch {
     out = undefined;
   }
+  if (!parseCaching()) return out;
   if (infoCache.size > 20_000) infoCache.clear();
   infoCache.set(full, out);
   return out;

@@ -7,10 +7,9 @@
  *   D classified `noAPI`: do not use
  */
 
-export type CrState =
-  "released" | "deprecated" | "notToBeReleased" | "notToBeReleasedStable" | "classicAPI" | "noAPI";
+import { type CleanCoreCatalog, type CleanCoreLevel, type CrState, entryLevel } from "@triage/core";
 
-export type CleanCoreLevel = "A" | "B" | "C" | "D";
+export type { CleanCoreLevel, CrState };
 
 export interface CrObjectRef {
   /** TRiage object key, e.g. CLAS:CL_ABAP_TYPEDESCR, DDLS:I_PRODUCT, FUNC:BAPI_USER_GET_DETAIL. */
@@ -88,7 +87,8 @@ export function parseCrFile(json: string, source: CrEntry["source"]): CrEntry[] 
   return out;
 }
 
-export interface CrIndex {
+/** The catalog by object key; the clean-core advisor reads it as its catalog. */
+export interface CrIndex extends CleanCoreCatalog {
   get(key: string): CrEntry | undefined;
   size: number;
 }
@@ -102,7 +102,7 @@ export function indexCatalog(cat: CrCatalog): CrIndex {
   }
   // CDS entities are also found by their DDL source name.
   for (const e of cat.entries) if (e.tadir.startsWith("DDLS:") && !map.has(e.tadir)) map.set(e.tadir, e);
-  return { get: (k) => map.get(k.toUpperCase()), size: map.size };
+  return { get: (k) => map.get(k.toUpperCase()), size: map.size, commit: cat.commit };
 }
 
 export interface LevelResult {
@@ -111,27 +111,14 @@ export interface LevelResult {
   successors: CrObjectRef[];
 }
 
-/** Clean-core level of using an SAP object. Customer objects are not SAP objects: ask only for SAP ones. */
+/**
+ * Clean-core level of using an SAP object, as the advisor grades it (core's `entryLevel`). Customer
+ * objects are not SAP objects: ask only for SAP ones.
+ */
 export function levelOf(index: CrIndex, key: string): LevelResult {
   const e = index.get(key);
-  if (!e) return { level: "C", state: "unknown", successors: [] };
-  switch (e.state) {
-    case "released":
-      return { level: "A", state: e.state, successors: [] };
-    case "classicAPI":
-      return { level: "B", state: e.state, successors: e.successors };
-    case "deprecated":
-      return {
-        level: e.successors.length > 0 || e.successorConcept ? "B" : "C",
-        state: e.state,
-        successors: e.successors,
-      };
-    case "notToBeReleased":
-    case "notToBeReleasedStable":
-      return { level: "C", state: e.state, successors: e.successors };
-    case "noAPI":
-      return { level: "D", state: e.state, successors: e.successors };
-  }
+  const { level, state } = entryLevel(e);
+  return { level, state, successors: level === "A" ? [] : (e?.successors ?? []) };
 }
 
 export interface CrChange {

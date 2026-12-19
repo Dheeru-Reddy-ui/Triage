@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   type AiRouter,
+  type CleanCoreLookup,
   codeRetriever,
   type Retriever,
   type ReviewEvent,
@@ -50,6 +51,8 @@ export interface ReviewDeps {
   offlineReason?: string | undefined;
   /** apps/ml, for Prompt Guard 2. */
   guardUrl?: string | undefined;
+  /** SAP's Cloudification Repository, for the review agent's clean_core_status tool (P10). */
+  cleanCore?: CleanCoreLookup | undefined;
   abstainBelow?: number | undefined;
 }
 
@@ -170,6 +173,7 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform, lan
         offlineReason,
         retriever,
         guard: deps.guardUrl ? { url: deps.guardUrl } : undefined,
+        cleanCore: deps.cleanCore,
         abstainBelow: deps.abstainBelow,
         workspace: ws.id,
         mode: ws.dataMode,

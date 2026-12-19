@@ -9,7 +9,8 @@
     "sod": "deny",
     "freeze": "deny",
     "ticket": "deny",
-    "override": "deny"
+    "override": "deny",
+    "clean_core": "deny"
   },
   "people": {},
   "critical": {
@@ -54,5 +55,10 @@
   },
   "override": {
     "policy_roles": ["admin"]
+  },
+  "clean_core": {
+    "level": "D",
+    "scope": "introduced",
+    "production_only": true
   }
 }

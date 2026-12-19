@@ -284,9 +284,18 @@ export const standinResponder: Responder = (_provider, body) => {
     return { content: JSON.stringify(copilotQuery(body)) };
   if (systemStarts(body, "You answer an auditor's question"))
     return { content: JSON.stringify(copilotAnswer(body)) };
+  // A clean-core fix is code only a model writes; the stand-in declines, and the rules' fixes show.
+  if (systemStarts(body, "You move ABAP code off an SAP object"))
+    return {
+      content: JSON.stringify({
+        type: "decline",
+        reason: "the stand-in doesn't write ABAP; a model writes this patch",
+      }),
+    };
   return {
     status: 400,
-    content: "the stand-in only plays the review agent, the verifier and the audit copilot",
+    content:
+      "the stand-in only plays the review agent, the verifier, the audit copilot and the clean-core fixer",
   };
 };
 

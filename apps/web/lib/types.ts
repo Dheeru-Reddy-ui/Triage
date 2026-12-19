@@ -626,3 +626,121 @@ export interface PolicyBacktest {
   createdBy?: string | null;
   createdAt?: string;
 }
+
+/** Clean core (P10, apps/api/src/cleancore.ts). */
+export type CleanCoreLevel = "A" | "B" | "C" | "D";
+export type LevelCounts = Record<CleanCoreLevel, number>;
+
+export interface CleanCoreRollup {
+  level: CleanCoreLevel | null;
+  counts: LevelCounts;
+  objects: number;
+  /** Objects that use no SAP object. */
+  none: number;
+}
+
+export interface CleanCoreUse {
+  name: string;
+  object: string;
+  kind: string;
+  file?: string;
+  line: number;
+  count: number;
+  write?: true;
+  level: CleanCoreLevel;
+  state: string;
+  reason: string;
+  why: string;
+  successors: string[];
+  successorConcept?: string;
+  successorLevels: Array<{ key: string; level: CleanCoreLevel; state: string }>;
+  fixable: "rules" | "model" | null;
+}
+
+export interface CleanCoreObject {
+  key: string;
+  v?: number;
+  cloud: boolean;
+  level: CleanCoreLevel | null;
+  package: string | null;
+  uses: CleanCoreUse[];
+}
+
+export interface CleanCoreSystem {
+  system: string;
+  catalog: { commit: string | null; entries: number };
+  rollup: CleanCoreRollup;
+  packages: Array<CleanCoreRollup & { package: string }>;
+}
+
+export interface CleanCorePackage {
+  system: string;
+  package: string;
+  rollup: CleanCoreRollup;
+  objects: Array<{
+    key: string;
+    level: CleanCoreLevel | null;
+    cloud: boolean;
+    uses: number;
+    counts: LevelCounts;
+    worst: CleanCoreUse[];
+  }>;
+}
+
+export interface CleanCoreChange {
+  change: string;
+  target: string;
+  level: CleanCoreLevel | null;
+  introduced: CleanCoreLevel | null;
+  objects: Array<
+    CleanCoreObject & {
+      before: { v?: number; level: CleanCoreLevel | null } | null;
+      /** Uses the change adds, as `object|r` or `object|w`. */
+      introduced: string[];
+      introducedLevel: CleanCoreLevel | null;
+    }
+  >;
+}
+
+export interface CleanCoreChanges {
+  target: string;
+  levels: Array<{ id: string; level: CleanCoreLevel | null; introduced: CleanCoreLevel | null }>;
+}
+
+export interface TrendPoint {
+  month: string;
+  counts: LevelCounts;
+  none: number;
+  objects: number;
+  imports: number;
+}
+
+export type CleanCoreTrend =
+  | { status: "ready"; system: string; package: string | null; points: TrendPoint[]; versions: number }
+  | { status: "pending"; system: string; package: string | null; done: number; startedAt: string }
+  | { status: "failed"; system: string; package: string | null; error: string };
+
+export type CleanCoreFix =
+  | {
+      status: "verified";
+      object: string;
+      use: string;
+      file: string;
+      before: string;
+      after: string;
+      by: "rules" | "model";
+      explanation: string;
+      successor: string | null;
+      levelBefore: CleanCoreLevel | null;
+      levelAfter: CleanCoreLevel | null;
+      check: { tool: "abaplint"; newIssues: 0; checked: number };
+    }
+  | {
+      status: "rejected";
+      object: string;
+      use: string;
+      by: "rules" | "model";
+      reason: string;
+      newIssues?: Array<{ row?: number; message: string }>;
+    }
+  | { status: "none"; object: string; use: string; reason: string; modelMay?: true };

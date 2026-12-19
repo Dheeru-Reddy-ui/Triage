@@ -274,8 +274,13 @@ describe("read-only tools", () => {
   it("clean_core_status, search_incidents and search_code say when they have no source", async () => {
     const e = env();
     expect((await run(e, "clean_core_status")).text).toContain("states are unknown");
-    e.cleanCore = { status: (n) => (n === "KUNNR" ? { state: "released" } : { state: "classic" }) };
-    expect((await run(e, "clean_core_status")).text).not.toContain("unknown");
+    e.cleanCore = {
+      get: (k) =>
+        k === "DTEL:KUNNR" || k === "DTEL:MATNR" ? { key: k, state: "released", successors: [] } : undefined,
+    };
+    const graded = (await run(e, "clean_core_status")).text;
+    expect(graded).not.toContain("unknown");
+    expect(graded).toContain("KUNNR (DTEL:KUNNR): Level A, a released API");
     expect((await run(e, "search_incidents", { query: "pricing" })).text).toBe(
       "No incident history is connected to this workspace.",
     );

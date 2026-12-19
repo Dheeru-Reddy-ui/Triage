@@ -1,6 +1,7 @@
 export * from "./access";
 export * from "./auth";
 export * from "./bus";
+export * from "./cleancore/index";
 export * from "./copilot/index";
 export * from "./demo";
 export * from "./errors";

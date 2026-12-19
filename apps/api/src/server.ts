@@ -6,10 +6,11 @@ import { loadDotEnv, loadEnv } from "@triage/config";
 import { ensurePartitions, openDatabase } from "@triage/db";
 import { demoLandscape } from "@triage/evals/demo";
 import { latestPublished } from "@triage/evals/published";
-import { landscapeSource, servedLandscape } from "@triage/ingest";
+import { landscapeSource, loadCleanCoreCatalog, servedLandscape } from "@triage/ingest";
 import {
   anchorAll,
   auditVaultFrom,
+  CleanCore,
   createAuth,
   createBus,
   createPolicyEngine,
@@ -81,12 +82,22 @@ const served = servedLandscape(demoLandscape(), {
   log,
   preload: true,
 });
-const { landscape, prepare, about } = served;
+const { landscape, prepare, history, about } = served;
 
 const bus = createBus(env.VALKEY_URL, (e) => log.warn({ err: e }, "valkey"));
 
 // One landscape index for the routes and the release activities.
-const land = landscapeSource({ landscape, prepare, about });
+const land = landscapeSource({ landscape, prepare, history, about });
+
+// SAP's Cloudification Repository (P10, ADR-028): clean-core levels when data/catalog has it.
+const crCatalog = loadCleanCoreCatalog(repoRoot());
+const cleanCore = crCatalog ? new CleanCore(crCatalog, crCatalog.commit) : undefined;
+if (crCatalog) log.info({ entries: crCatalog.size, commit: crCatalog.commit }, "clean-core catalog loaded");
+else
+  log.warn(
+    {},
+    "no Cloudification Repository in data/catalog: clean-core levels are off (pnpm ingest builds it)",
+  );
 
 // The release policy (P9, ADR-025): one engine for the routes and the policy stage, so a workspace's
 // pack compiles once.
@@ -105,6 +116,7 @@ const runtime = releaseRuntime({
   smtpUrl: env.SMTP_URL,
   openSecret: (ws, label, sealed) => vault.openFor(ws, label, sealed),
   policy,
+  cleanCore,
 });
 const engine = new Engine({
   store: new PgWorkflowStore(db),
@@ -155,6 +167,7 @@ const app = createApp({
     offlineReason,
     // Prompt Guard 2 only when apps/ml is deployed; the pattern screen runs either way.
     guardUrl: process.env.ML_URL ? env.ML_URL : undefined,
+    cleanCore: crCatalog,
   },
   land,
   releases: {
@@ -169,6 +182,7 @@ const app = createApp({
   },
   audit: { vault: auditVault, router },
   policies: { engine: policy },
+  cleanCore: { advisor: cleanCore, router },
   evals: () => latestPublished(),
 });
 

@@ -562,6 +562,12 @@ Fixed during the work:
 - The browser tests now wait for a freshly started API to load K4P's code (a minute) wherever a
   screen needs it, instead of assuming an earlier test warmed it up, so each also passes on its own.
 
+- The stand-in cassette for set G's AI runs was stale at the P10 commit: the new
+  `clean_core_status` tool changes every request, so a strict replay missed all of them
+  (`pnpm evals:ai --runner standin --cassette replay --strict`). The clean-checkout run caught it,
+  and the cassette was re-recorded in the next commit (152/152 decisions, 294 of 294 responses
+  replayed).
+
 Deviations:
 
 - Clean core advises and the release policy enforces: it is not a 15th gate check, so the gate's

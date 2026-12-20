@@ -221,7 +221,9 @@ describe("budgets are checked before each call", () => {
         review(router, { cacheParts: [`K4DK9${String(i).padStart(5, "0")}`] }),
       ),
     );
-    expect(mock.count({ status: 429 })).toBeGreaterThan(100);
+    // All 100 go to NVIDIA before any answer is back, and its account takes 40 a minute, so at least 60
+    // come back 429. How many more the fallbacks draw depends on how the answers interleave.
+    expect(mock.count({ provider: "nvidia", status: 429 })).toBeGreaterThanOrEqual(60);
   });
 
   it("a 429 the budget didn't foresee pauses the account until Retry-After, then NVIDIA is used again", async () => {

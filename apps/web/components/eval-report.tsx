@@ -186,7 +186,7 @@ export function Report({ r }: { r: EvalReport }) {
               <TableRow key={`${t.set}-${t.metric}`}>
                 <TableCell className="font-mono">{t.set}</TableCell>
                 <TableCell>{t.label}</TableCell>
-                <TableCell className="font-mono text-xs">{goal(t)}</TableCell>
+                <TableCell className="whitespace-nowrap font-mono text-xs">{goal(t)}</TableCell>
                 <TableCell>
                   {t.value === null ? (
                     <span className="text-ink-subtle">n/a</span>

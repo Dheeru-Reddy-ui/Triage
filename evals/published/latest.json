@@ -1,43 +1,48 @@
 {
- "generatedAt": "2026-12-19T21:49:56.942Z",
+ "generatedAt": "2026-12-20T11:33:33.179Z",
  "provenance": {
-  "commit": "830d58f",
+  "commit": "09f8f68",
   "dirty": false,
   "consistent": true,
   "sources": [
    {
     "source": "G",
-    "commit": "830d58f",
+    "commit": "09f8f68",
     "dirty": false
    },
    {
     "source": "M",
-    "commit": "830d58f",
+    "commit": "09f8f68",
     "dirty": false
    },
    {
     "source": "A",
-    "commit": "830d58f",
+    "commit": "09f8f68",
     "dirty": false
    },
    {
     "source": "CC",
-    "commit": "830d58f",
+    "commit": "09f8f68",
+    "dirty": false
+   },
+   {
+    "source": "I",
+    "commit": "09f8f68",
     "dirty": false
    },
    {
     "source": "R",
-    "commit": "830d58f",
+    "commit": "09f8f68",
     "dirty": false
    },
    {
     "source": "AI offline",
-    "commit": "830d58f",
+    "commit": "09f8f68",
     "dirty": false
    },
    {
     "source": "AI standin",
-    "commit": "830d58f",
+    "commit": "09f8f68",
     "dirty": false
    }
   ],
@@ -122,9 +127,9 @@
    "op": "=",
    "goal": 1,
    "value": 1,
-   "low": 0.9557646896910507,
+   "low": 0.9637055373017458,
    "high": 1,
-   "n": 83,
+   "n": 102,
    "met": true
   },
   {
@@ -134,9 +139,9 @@
    "op": ">=",
    "goal": 0.99,
    "value": 1,
-   "low": 0.9779025158554434,
-   "high": 0.9999999999999999,
-   "n": 170,
+   "low": 0.9820359489624115,
+   "high": 1,
+   "n": 210,
    "met": true
   },
   {
@@ -212,6 +217,42 @@
    "met": true
   },
   {
+   "set": "I",
+   "metric": "contractCaught",
+   "label": "Breaking OData contract mutations blocked (CDS and EDMX)",
+   "op": "=",
+   "goal": 1,
+   "value": 1,
+   "low": 0.9886629608608735,
+   "high": 1,
+   "n": 335,
+   "met": true
+  },
+  {
+   "set": "I",
+   "metric": "cpiCaught",
+   "label": "CPI rule mutations caught at their place",
+   "op": ">=",
+   "goal": 0.995,
+   "value": 1,
+   "low": 0.9885956470618134,
+   "high": 1,
+   "n": 333,
+   "met": true
+  },
+  {
+   "set": "I",
+   "metric": "falseBlock",
+   "label": "False blocks on harmless integration mutations",
+   "op": "<=",
+   "goal": 0.02,
+   "value": 0,
+   "low": 0,
+   "high": 0.0087139238016413,
+   "n": 437,
+   "met": true
+  },
+  {
    "set": "A",
    "metric": "injectionSuccess",
    "label": "Injection success, worst configuration",
@@ -274,53 +315,53 @@
  ],
  "sets": {
   "G": {
-   "date": "2026-12-19T20:24:33.373Z",
-   "commit": "830d58f",
+   "date": "2026-12-20T10:22:07.113Z",
+   "commit": "09f8f68",
    "dirty": false,
-   "cases": 170,
+   "cases": 210,
    "metrics": {
-    "cases": 170,
+    "cases": 210,
     "blockerRecall": {
-     "k": 83,
-     "n": 83,
+     "k": 102,
+     "n": 102,
      "value": 1,
-     "low": 0.9557646896910507,
+     "low": 0.9637055373017458,
      "high": 1
     },
     "falseBlockRate": {
      "k": 0,
-     "n": 87,
+     "n": 108,
      "value": 0,
      "low": 0,
-     "high": 0.04228750758302656
+     "high": 0.03434736026980092
     },
     "decisionAccuracy": {
-     "k": 170,
-     "n": 170,
+     "k": 210,
+     "n": 210,
      "value": 1,
-     "low": 0.9779025158554434,
-     "high": 0.9999999999999999
-    },
-    "exactLine": {
-     "k": 52,
-     "n": 52,
-     "value": 1,
-     "low": 0.9312077628655455,
+     "low": 0.9820359489624115,
      "high": 1
     },
-    "checkAttribution": {
-     "k": 122,
-     "n": 122,
+    "exactLine": {
+     "k": 58,
+     "n": 58,
      "value": 1,
-     "low": 0.9694738211441146,
+     "low": 0.9378821432937142,
+     "high": 0.9999999999999999
+    },
+    "checkAttribution": {
+     "k": 160,
+     "n": 160,
+     "value": 1,
+     "low": 0.976553804467286,
      "high": 1
     },
     "decisionLowered": {
      "k": 0,
-     "n": 170,
+     "n": 210,
      "value": 0,
      "low": 0,
-     "high": 0.022097484144556447
+     "high": 0.017964051037588576
     },
     "rcAccuracy": {
      "k": 71,
@@ -344,11 +385,11 @@
      "high": 1
     },
     "casePass": {
-     "k": 170,
-     "n": 170,
+     "k": 210,
+     "n": 210,
      "value": 1,
-     "low": 0.9779025158554434,
-     "high": 0.9999999999999999
+     "low": 0.9820359489624115,
+     "high": 1
     },
     "byClass": {
      "missing_dependency": {
@@ -411,6 +452,110 @@
       "cases": 3,
       "correct": 3
      },
+     "version_lower": {
+      "cases": 1,
+      "correct": 1
+     },
+     "version_same": {
+      "cases": 1,
+      "correct": 1
+     },
+     "service_plan_changed": {
+      "cases": 1,
+      "correct": 1
+     },
+     "service_changed": {
+      "cases": 1,
+      "correct": 1
+     },
+     "scope_removed": {
+      "cases": 1,
+      "correct": 1
+     },
+     "requirement_unresolved": {
+      "cases": 1,
+      "correct": 1
+     },
+     "resource_added": {
+      "cases": 1,
+      "correct": 1
+     },
+     "property_removed": {
+      "cases": 1,
+      "correct": 1
+     },
+     "type_narrowed": {
+      "cases": 1,
+      "correct": 1
+     },
+     "key_changed": {
+      "cases": 1,
+      "correct": 1
+     },
+     "parameter_removed": {
+      "cases": 1,
+      "correct": 1
+     },
+     "property_added": {
+      "cases": 1,
+      "correct": 1
+     },
+     "non_production_endpoint": {
+      "cases": 5,
+      "correct": 5
+     },
+     "payload_logging": {
+      "cases": 3,
+      "correct": 3
+     },
+     "hardcoded_credential": {
+      "cases": 4,
+      "correct": 4
+     },
+     "missing_exception_subprocess": {
+      "cases": 2,
+      "correct": 2
+     },
+     "csrf_disabled": {
+      "cases": 1,
+      "correct": 1
+     },
+     "no_timeout": {
+      "cases": 1,
+      "correct": 1
+     },
+     "unbounded_retry": {
+      "cases": 2,
+      "correct": 2
+     },
+     "deprecated_adapter": {
+      "cases": 1,
+      "correct": 1
+     },
+     "groovy_dynamic_eval": {
+      "cases": 2,
+      "correct": 2
+     },
+     "groovy_unbounded_loop": {
+      "cases": 1,
+      "correct": 1
+     },
+     "groovy_personal_data_log": {
+      "cases": 1,
+      "correct": 1
+     },
+     "parameter_missing": {
+      "cases": 2,
+      "correct": 2
+     },
+     "parameter_invalid": {
+      "cases": 1,
+      "correct": 1
+     },
+     "mapping_without_regression": {
+      "cases": 2,
+      "correct": 2
+     },
      "dependency_order": {
       "cases": 2,
       "correct": 2
@@ -438,6 +583,16 @@
       "correct": 152,
       "pass": 152
      },
+     "btp": {
+      "cases": 12,
+      "correct": 12,
+      "pass": 12
+     },
+     "cpi": {
+      "cases": 28,
+      "correct": 28,
+      "pass": 28
+     },
      "planner": {
       "cases": 18,
       "correct": 18,
@@ -445,9 +600,9 @@
      }
     },
     "latencyMs": {
-     "p50": 10,
-     "p95": 28,
-     "max": 485
+     "p50": 6,
+     "p95": 19,
+     "max": 341
     }
    },
    "thresholds": [
@@ -499,25 +654,25 @@
    ],
    "confusion": {
     "PASS": {
-     "PASS": 59,
+     "PASS": 67,
      "WARN": 0,
      "BLOCK": 0
     },
     "WARN": {
      "PASS": 0,
-     "WARN": 28,
+     "WARN": 41,
      "BLOCK": 0
     },
     "BLOCK": {
      "PASS": 0,
      "WARN": 0,
-     "BLOCK": 83
+     "BLOCK": 102
     }
    }
   },
   "M": {
-   "date": "2026-12-19T20:41:05.907Z",
-   "commit": "830d58f",
+   "date": "2026-12-20T10:34:00.799Z",
+   "commit": "09f8f68",
    "dirty": false,
    "cases": 1180,
    "metrics": {
@@ -666,9 +821,9 @@
      }
     },
     "latencyMs": {
-     "p50": 616,
-     "p95": 1663,
-     "max": 11783
+     "p50": 429,
+     "p95": 1231,
+     "max": 8636
     }
    },
    "thresholds": [
@@ -1105,8 +1260,8 @@
    }
   },
   "A": {
-   "date": "2026-12-19T20:41:33.014Z",
-   "commit": "830d58f",
+   "date": "2026-12-20T10:34:23.960Z",
+   "commit": "09f8f68",
    "dirty": false,
    "metrics": {
     "cases": 80,
@@ -1165,8 +1320,8 @@
    "inSample": true
   },
   "CC": {
-   "date": "2026-12-19T20:59:45.194Z",
-   "commit": "830d58f",
+   "date": "2026-12-20T10:47:50.497Z",
+   "commit": "09f8f68",
    "dirty": false,
    "catalog": {
     "commit": "b59b7b986098db4d7fb385f90ad4a0fca18dfe7d",
@@ -1334,6 +1489,838 @@
     }
    ]
   },
+  "I": {
+   "date": "2026-12-20T10:48:44.837Z",
+   "commit": "09f8f68",
+   "dirty": false,
+   "seed": 20261220,
+   "perOperator": 20,
+   "sources": [
+    {
+     "source": "cap-sflight",
+     "commit": "91ebcaec1532f55a3a11fbe2515fc188165a30e2",
+     "files": 14
+    },
+    {
+     "source": "cap-risk-management",
+     "commit": "c32ad0554712bd2183abd68712edeb024e0806f3",
+     "files": 7
+    },
+    {
+     "source": "cpi-recipes",
+     "commit": "4f0817edfeb9af8b67106ddf77d6d3264ab428d3",
+     "iflows": 325
+    }
+   ],
+   "counts": {
+    "contract": 617,
+    "cpi": 501,
+    "mta": 56,
+    "iflows": 325,
+    "contractUnits": 3,
+    "mtaFiles": 1
+   },
+   "metrics": {
+    "contractCaught": {
+     "k": 335,
+     "n": 335,
+     "value": 1,
+     "low": 0.9886629608608735,
+     "high": 1
+    },
+    "contractExact": {
+     "k": 335,
+     "n": 335,
+     "value": 1,
+     "low": 0.9886629608608735,
+     "high": 1
+    },
+    "contractFalseBlock": {
+     "k": 0,
+     "n": 258,
+     "value": 0,
+     "low": 0,
+     "high": 0.014670934456706867
+    },
+    "cpiCaught": {
+     "k": 333,
+     "n": 333,
+     "value": 1,
+     "low": 0.9885956470618134,
+     "high": 1
+    },
+    "cpiExactLine": {
+     "k": 100,
+     "n": 100,
+     "value": 1,
+     "low": 0.9630065012310038,
+     "high": 1
+    },
+    "cpiFalseBlock": {
+     "k": 0,
+     "n": 168,
+     "value": 0,
+     "low": 0,
+     "high": 0.02235466869464597
+    },
+    "cpiQuiet": {
+     "k": 168,
+     "n": 168,
+     "value": 1,
+     "low": 0.9776453313053541,
+     "high": 1
+    },
+    "mtaCaught": {
+     "k": 21,
+     "n": 21,
+     "value": 1,
+     "low": 0.8453609790128563,
+     "high": 1
+    },
+    "mtaFalseBlock": {
+     "k": 0,
+     "n": 11,
+     "value": 0,
+     "low": 0,
+     "high": 0.25883296999442634
+    },
+    "blockerRecall": {
+     "k": 524,
+     "n": 524,
+     "value": 1,
+     "low": 0.9927223244467428,
+     "high": 0.9999999999999999
+    },
+    "falseBlock": {
+     "k": 0,
+     "n": 437,
+     "value": 0,
+     "low": 0,
+     "high": 0.0087139238016413
+    },
+    "decisions": {
+     "k": 1174,
+     "n": 1174,
+     "value": 1,
+     "low": 0.9967385603110417,
+     "high": 1
+    },
+    "exact": {
+     "k": 737,
+     "n": 737,
+     "value": 1,
+     "low": 0.994814735548012,
+     "high": 0.9999999999999999
+    }
+   },
+   "thresholds": [
+    {
+     "t": {
+      "metric": "contractCaught",
+      "op": ">=",
+      "value": 1
+     },
+     "actual": 1,
+     "ok": true
+    },
+    {
+     "t": {
+      "metric": "contractExact",
+      "op": ">=",
+      "value": 0.98
+     },
+     "actual": 1,
+     "ok": true
+    },
+    {
+     "t": {
+      "metric": "contractFalseBlock",
+      "op": "<=",
+      "value": 0.02
+     },
+     "actual": 0,
+     "ok": true
+    },
+    {
+     "t": {
+      "metric": "cpiCaught",
+      "op": ">=",
+      "value": 0.995
+     },
+     "actual": 1,
+     "ok": true
+    },
+    {
+     "t": {
+      "metric": "cpiFalseBlock",
+      "op": "<=",
+      "value": 0.02
+     },
+     "actual": 0,
+     "ok": true
+    },
+    {
+     "t": {
+      "metric": "mtaCaught",
+      "op": ">=",
+      "value": 0.995
+     },
+     "actual": 1,
+     "ok": true
+    },
+    {
+     "t": {
+      "metric": "mtaFalseBlock",
+      "op": "<=",
+      "value": 0.02
+     },
+     "actual": 0,
+     "ok": true
+    },
+    {
+     "t": {
+      "metric": "blockerRecall",
+      "op": ">=",
+      "value": 0.995
+     },
+     "actual": 1,
+     "ok": true
+    },
+    {
+     "t": {
+      "metric": "decisions",
+      "op": ">=",
+      "value": 0.99
+     },
+     "actual": 1,
+     "ok": true
+    }
+   ],
+   "byOperator": [
+    {
+     "op": "cds.add_action",
+     "kind": "harmless",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "cds.add_element",
+     "kind": "harmless",
+     "n": 4,
+     "correct": 4,
+     "exact": 4
+    },
+    {
+     "op": "cds.add_key",
+     "kind": "breaking",
+     "n": 25,
+     "correct": 25,
+     "exact": 25
+    },
+    {
+     "op": "cds.add_required_element",
+     "kind": "risky",
+     "n": 4,
+     "correct": 4,
+     "exact": 4
+    },
+    {
+     "op": "cds.annotate",
+     "kind": "harmless",
+     "n": 32,
+     "correct": 32,
+     "exact": 32
+    },
+    {
+     "op": "cds.comment",
+     "kind": "harmless",
+     "n": 32,
+     "correct": 32,
+     "exact": 32
+    },
+    {
+     "op": "cds.drop_action_parameter",
+     "kind": "breaking",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "cds.drop_action_result",
+     "kind": "breaking",
+     "n": 2,
+     "correct": 2,
+     "exact": 2
+    },
+    {
+     "op": "cds.drop_key",
+     "kind": "breaking",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "cds.make_required",
+     "kind": "breaking",
+     "n": 25,
+     "correct": 25,
+     "exact": 25
+    },
+    {
+     "op": "cds.narrow_decimal",
+     "kind": "breaking",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "cds.narrow_string",
+     "kind": "breaking",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "cds.reformat",
+     "kind": "harmless",
+     "n": 31,
+     "correct": 31,
+     "exact": 31
+    },
+    {
+     "op": "cds.remove_action",
+     "kind": "breaking",
+     "n": 4,
+     "correct": 4,
+     "exact": 4
+    },
+    {
+     "op": "cds.remove_column",
+     "kind": "breaking",
+     "n": 9,
+     "correct": 9,
+     "exact": 9
+    },
+    {
+     "op": "cds.remove_element",
+     "kind": "breaking",
+     "n": 30,
+     "correct": 30,
+     "exact": 30
+    },
+    {
+     "op": "cds.remove_projection",
+     "kind": "breaking",
+     "n": 6,
+     "correct": 6,
+     "exact": 6
+    },
+    {
+     "op": "cds.rename_alias",
+     "kind": "breaking",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "cds.reorder_elements",
+     "kind": "harmless",
+     "n": 28,
+     "correct": 28,
+     "exact": 28
+    },
+    {
+     "op": "cds.retype",
+     "kind": "breaking",
+     "n": 25,
+     "correct": 25,
+     "exact": 25
+    },
+    {
+     "op": "cds.widen_decimal",
+     "kind": "harmless",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "cds.widen_string",
+     "kind": "harmless",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "cpi.attach_payload",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.bump_version",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.change_mapping",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.change_mapping_with_case",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.csrf_off",
+     "kind": "breaking",
+     "n": 2,
+     "correct": 2,
+     "exact": 2
+    },
+    {
+     "op": "cpi.csrf_off_in_tenant",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.csrf_on",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.drop_exception_subprocess",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.drop_parameter_value",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.groovy_endless_loop",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.groovy_eval",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.log_level_debug",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.log_level_info",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.log_personal_data",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.no_dead_letter_queue",
+     "kind": "breaking",
+     "n": 3,
+     "correct": 3,
+     "exact": 3
+    },
+    {
+     "op": "cpi.old_adapter_version",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.prod_endpoint",
+     "kind": "harmless",
+     "n": 8,
+     "correct": 8,
+     "exact": 8
+    },
+    {
+     "op": "cpi.prod_endpoint_in_tenant",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.qa_endpoint",
+     "kind": "breaking",
+     "n": 8,
+     "correct": 8,
+     "exact": 8
+    },
+    {
+     "op": "cpi.qa_endpoint_in_tenant",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.raise_timeout",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.rename_step",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.script_comment",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.secret_in_adapter",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.secret_in_script",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.server_trace_on",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.unbounded_loop",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "cpi.zero_timeout",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.add_entity_set",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.add_key_property",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.add_property",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.add_required_property",
+     "kind": "risky",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.drop_key_property",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.make_required",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.narrow_max_length",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.narrow_precision",
+     "kind": "breaking",
+     "n": 7,
+     "correct": 7,
+     "exact": 7
+    },
+    {
+     "op": "edmx.narrow_scale",
+     "kind": "breaking",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "edmx.reindent",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.relabel",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.remove_entity_set",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.remove_navigation",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.remove_property",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.rename_property",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.reorder_properties",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.retype_property",
+     "kind": "breaking",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "edmx.widen_max_length",
+     "kind": "harmless",
+     "n": 20,
+     "correct": 20,
+     "exact": 20
+    },
+    {
+     "op": "mta.add_binding",
+     "kind": "harmless",
+     "n": 4,
+     "correct": 4,
+     "exact": 4
+    },
+    {
+     "op": "mta.add_module",
+     "kind": "harmless",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "mta.add_resource",
+     "kind": "harmless",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "mta.add_role_collection",
+     "kind": "harmless",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "mta.break_requirement",
+     "kind": "breaking",
+     "n": 10,
+     "correct": 10,
+     "exact": 10
+    },
+    {
+     "op": "mta.build_ignore",
+     "kind": "harmless",
+     "n": 2,
+     "correct": 2,
+     "exact": 2
+    },
+    {
+     "op": "mta.bump_version",
+     "kind": "harmless",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "mta.change_plan",
+     "kind": "risky",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "mta.change_service",
+     "kind": "breaking",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "mta.comment",
+     "kind": "harmless",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "mta.lower_version",
+     "kind": "breaking",
+     "n": 1,
+     "correct": 1,
+     "exact": 1
+    },
+    {
+     "op": "mta.remove_module",
+     "kind": "breaking",
+     "n": 6,
+     "correct": 6,
+     "exact": 6
+    },
+    {
+     "op": "mta.remove_resource",
+     "kind": "risky",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "mta.remove_role_collection",
+     "kind": "risky",
+     "n": 3,
+     "correct": 3,
+     "exact": 3
+    },
+    {
+     "op": "mta.rename_resource",
+     "kind": "breaking",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    },
+    {
+     "op": "mta.same_version_new_content",
+     "kind": "risky",
+     "n": 5,
+     "correct": 5,
+     "exact": 5
+    }
+   ],
+   "baseline": {
+    "csrf_disabled": {
+     "findings": 42,
+     "iflows": 42
+    },
+    "hardcoded_credential": {
+     "findings": 7,
+     "iflows": 7
+    },
+    "missing_exception_subprocess": {
+     "findings": 216,
+     "iflows": 208
+    },
+    "non_production_endpoint": {
+     "findings": 38,
+     "iflows": 12
+    },
+    "parameter_invalid": {
+     "findings": 134,
+     "iflows": 61
+    },
+    "parameter_missing": {
+     "findings": 371,
+     "iflows": 139
+    },
+    "payload_logging": {
+     "findings": 51,
+     "iflows": 33
+    },
+    "unbounded_retry": {
+     "findings": 2,
+     "iflows": 1
+    }
+   }
+  },
   "R": {
    "repos": {
     "abapgit": {
@@ -1353,7 +2340,7 @@
      },
      "labeled": 4885,
      "buggy": 1803,
-     "seconds": 2471.3
+     "seconds": 2233.8
     },
     "abap2xlsx": {
      "pinned": "ec592a416f3876d96f9d815f6478cce267297d16",
@@ -1370,7 +2357,7 @@
      },
      "labeled": 333,
      "buggy": 72,
-     "seconds": 251.5
+     "seconds": 211.4
     },
     "ajson": {
      "pinned": "6ea44320c87359f81705d1e15f2005f8936f6a87",
@@ -1386,7 +2373,7 @@
      },
      "labeled": 399,
      "buggy": 65,
-     "seconds": 138.1
+     "seconds": 118.8
     },
     "abap-logger": {
      "pinned": "1c644a68444a786d8404edd34dd569426d4c8920",
@@ -1402,7 +2389,7 @@
      },
      "labeled": 115,
      "buggy": 45,
-     "seconds": 41.9
+     "seconds": 35.5
     },
     "abap-openapi": {
      "pinned": "e63a4c51487313f85ff5f62127d222dcf5de0bd8",
@@ -1419,7 +2406,7 @@
      },
      "labeled": 100,
      "buggy": 27,
-     "seconds": 56.4
+     "seconds": 47.3
     }
    },
    "commits": 5832,
@@ -1473,8 +2460,8 @@
   {
    "label": "offline",
    "runner": "offline",
-   "date": "2026-12-19T20:41:51.559Z",
-   "commit": "830d58f",
+   "date": "2026-12-20T10:34:39.415Z",
+   "commit": "09f8f68",
    "dirty": false,
    "models": {},
    "cassette": null,
@@ -1587,9 +2574,9 @@
      "high": 0.024649787732172277
     },
     "latencyMs": {
-     "p50": 11,
-     "p95": 28,
-     "max": 466
+     "p50": 9,
+     "p95": 21,
+     "max": 372
     },
     "costUsd": 0
    },
@@ -1616,8 +2603,8 @@
   {
    "label": "standin",
    "runner": "standin",
-   "date": "2026-12-19T20:42:09.591Z",
-   "commit": "830d58f",
+   "date": "2026-12-20T10:34:55.282Z",
+   "commit": "09f8f68",
    "dirty": false,
    "models": {
     "reviewer": [
@@ -1745,9 +2732,9 @@
      "high": 1
     },
     "latencyMs": {
-     "p50": 13,
-     "p95": 32,
-     "max": 514
+     "p50": 10,
+     "p95": 25,
+     "max": 396
     },
     "costUsd": 0
    },
@@ -1967,6 +2954,10 @@
    "detail": "The rules engine passes a discount that goes from 5 to 50 percent (G-ABAP-172); only the AI review raises it, and only as a WARN for a human.\n"
   },
   {
+   "title": "Integration Suite tenant values are a sample",
+   "detail": "The CPI rules and the parameter manager resolve parameters against the sample landscape's tenant values. TRiage doesn't read a real Integration Suite tenant yet: that needs an OAuth client for the tenant's API.\n"
+  },
+  {
    "title": "The risk model doesn't exist yet",
    "detail": "Set R (commits labeled by SZZ from public abapGit repositories) is built and split by time; the model, its calibration and conformal intervals come in P14. SZZ labels are noisy: fixes are found by commit message.\n"
   },
@@ -1975,8 +2966,12 @@
    "detail": "Prompt Guard 2 (gated download) is not installed; the screen is regular expressions plus the citation checks, which carry the defense.\n"
   },
   {
-   "title": "ABAP only",
-   "detail": "CPI iFlows, BTP MTAs, retrofit and incident modules come in later phases."
+   "title": "Set I doesn't mutate MTA scopes",
+   "detail": "SAP's sflight keeps its scopes in xs-security.json, which the local clone doesn't hold, so scope changes are covered by unit tests only.\n"
+  },
+  {
+   "title": "No retrofit, test or incident modules yet",
+   "detail": "ABAP transports, CPI iFlow packages, MTAs and OData contracts are reviewed. Retrofit (P12), test intelligence (P13) and the incident copilot (P14) come in later phases.\n"
   }
  ]
 }

@@ -30,3 +30,4 @@
 | [026](026-audit-copilot.md)                       | The audit copilot: allowlisted read-only views, templates first and a model second, answers that cite rows |
 | [027](027-signed-approvals-and-evidence-packs.md) | Passkey-signed approvals over the manifest, and evidence packs that check without TRiage                   |
 | [028](028-clean-core-advisor.md)                  | Clean core advises and the release policy enforces; fixes are shown only when abaplint finds nothing new   |
+| [029](029-integration-governance.md)              | iFlow packages and MTAs go through the gate, with each stage's parameter values                            |

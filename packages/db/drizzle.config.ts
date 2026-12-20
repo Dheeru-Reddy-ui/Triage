@@ -9,6 +9,7 @@ export default defineConfig({
     "./src/schema/reviews.ts",
     "./src/schema/releases.ts",
     "./src/schema/vault.ts",
+    "./src/schema/integration.ts",
   ],
   out: "./drizzle",
   strict: true,

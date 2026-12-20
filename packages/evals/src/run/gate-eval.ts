@@ -4,8 +4,10 @@ import {
   type GateResult,
   type Landscape,
   planImports,
+  reviewIntegration,
   runGate,
 } from "@triage/core";
+import { prepareIntegration } from "@triage/ingest";
 import type { ResolvedScenario } from "../scenario/load";
 import type { ExpectedFinding } from "../scenario/schema";
 import { attributes, exactLine, fullMatch, type PredictedFinding } from "./match";
@@ -48,9 +50,16 @@ export const plannerEngine: Engine = (s) => {
   };
 };
 
-/** The deterministic engine (P1): the gate's rules, or the planner for planner scenarios. No AI. */
+/** Integration scenarios (P11): an iFlow package or MTA reviewed against its target stage. */
+export const integrationEngine: Engine = (s) => {
+  const r = reviewIntegration(prepareIntegration(toLandscape(s)), s.review);
+  return { decision: r.decision, findings: r.findings };
+};
+
+/** The deterministic engine (P1): the gate's rules, the planner, or the integration review. No AI. */
 export const rulesEngine: Engine = (s) => {
   if (s.module === "planner") return plannerEngine(s);
+  if (s.module === "cpi" || s.module === "btp") return integrationEngine(s);
   const r: GateResult = runGate(toLandscape(s), s.review);
   return { decision: r.decision, findings: r.findings, rc: r.rc, order: r.plannedOrder };
 };

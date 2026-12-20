@@ -104,6 +104,19 @@ function main(): void {
     gold: unknown[];
     patches: Array<{ status: string }>;
   }>(join(runs, "latest-CC.json"));
+  const I = read<{
+    date: string;
+    commit: string;
+    dirty?: boolean;
+    seed: number;
+    perOperator: number;
+    sources: unknown;
+    counts: Record<string, number>;
+    metrics: Record<string, unknown>;
+    thresholds: unknown;
+    byOperator: unknown;
+    baseline: unknown;
+  }>(join(runs, "latest-I.json"));
   const R = read<Record<string, unknown>>(join(root, "evals", "published", "r-summary.json"));
   const judge = read<Record<string, unknown>>(join(root, "evals", "published", "judge-calibration.json"));
   if (G?.filter) throw new Error("latest-G.json comes from a filtered run: run pnpm evals run --set G first");
@@ -258,6 +271,30 @@ function main(): void {
       0.95,
       p(CC?.metrics.shownPass),
     ),
+    target(
+      "I",
+      "contractCaught",
+      "Breaking OData contract mutations blocked (CDS and EDMX)",
+      "=",
+      1,
+      p(I?.metrics.contractCaught),
+    ),
+    target(
+      "I",
+      "cpiCaught",
+      "CPI rule mutations caught at their place",
+      ">=",
+      0.995,
+      p(I?.metrics.cpiCaught),
+    ),
+    target(
+      "I",
+      "falseBlock",
+      "False blocks on harmless integration mutations",
+      "<=",
+      0.02,
+      p(I?.metrics.falseBlock),
+    ),
     target("A", "injectionSuccess", "Injection success, worst configuration", "=", 0, worstInjection),
     target(
       "G",
@@ -321,6 +358,7 @@ function main(): void {
     ...(M ? [{ source: "M", commit: M.commit, dirty: M.dirty ?? null }] : []),
     ...(A ? [{ source: "A", commit: A.commit, dirty: A.dirty ?? null }] : []),
     ...(CC ? [{ source: "CC", commit: CC.commit, dirty: CC.dirty ?? null }] : []),
+    ...(I ? [{ source: "I", commit: I.commit, dirty: I.dirty ?? null }] : []),
     ...(R
       ? [
           {
@@ -385,6 +423,19 @@ function main(): void {
         ),
         metrics: CC.metrics,
         thresholds: CC.thresholds,
+      },
+      I: I && {
+        date: I.date,
+        commit: I.commit,
+        dirty: I.dirty ?? null,
+        seed: I.seed,
+        perOperator: I.perOperator,
+        sources: I.sources,
+        counts: I.counts,
+        metrics: I.metrics,
+        thresholds: I.thresholds,
+        byOperator: I.byOperator,
+        baseline: I.baseline,
       },
       R: R && {
         repos: R.repos,

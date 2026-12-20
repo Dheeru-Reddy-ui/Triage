@@ -70,6 +70,10 @@ function ModelLine({ outcome }: { outcome: ReviewOutcome }) {
   );
 }
 
+/** The basis as a sentence: "deterministic PASS" reads "Deterministic PASS." */
+const sentence = (s: string) =>
+  s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}` : "";
+
 /**
  * The verdict (I.4 screen 1): decision as icon, word and colour, predicted import return code, risk,
  * the three most serious reasons (each opens its evidence), the explanation and which model wrote it.
@@ -172,8 +176,19 @@ export function VerdictCard({
         </div>
       ) : null}
       <p className="text-sm text-ink-muted">
-        Predicted import return code <span className="font-mono font-semibold text-ink">{outcome.rc}</span>:{" "}
-        {RC_MEANING[outcome.rc] ?? ""}. {outcome.basis}
+        {outcome.kind === "iflow" || outcome.kind === "mta" ? (
+          <>
+            A release deploys {outcome.kind === "iflow" ? "the iFlow package" : "the MTA"} to the stage&apos;s
+            tenant; there is no TMS import.{" "}
+          </>
+        ) : (
+          <>
+            Predicted import return code{" "}
+            <span className="font-mono font-semibold text-ink">{outcome.rc}</span>:{" "}
+            {RC_MEANING[outcome.rc] ?? ""}.{" "}
+          </>
+        )}
+        {sentence(outcome.basis)}
       </p>
       {outcome.flags.length > 0 ? (
         <p className="rounded-sm border border-warn-soft bg-warn-soft px-3 py-2 text-sm text-warn">

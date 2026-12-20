@@ -26,13 +26,17 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { invalidateReviewed, noCatalog, useChange, useChangeCleanCore } from "@/lib/queries";
 import type { ChangeDetail } from "@/lib/types";
 import { BlastRadiusPanel } from "./blast-radius";
+import { BusinessChangePanel } from "./business-change-panel";
 import { CleanCorePanel } from "./clean-core-panel";
 
 // Selecting a finding changes only the list and the drawer: the heavy panels (the graph above all)
-// keep their render, so the click answers at once (INP, plan I.1).
+// keep their render, so the click answers at once (INP, plan I.1). Left out, the clean-core and
+// business-change panels added about 20 ms to the click on a CPU four times slower.
 const Verdict = memo(VerdictCard);
 const Trace = memo(TraceFeed);
 const BlastRadius = memo(BlastRadiusPanel);
+const CleanCore = memo(CleanCorePanel);
+const BusinessChange = memo(BusinessChangePanel);
 
 /**
  * The selected finding lives in the URL (I.5), so its evidence can be linked: `?finding=gate-0`. The
@@ -200,7 +204,11 @@ export function ReviewScreen({
     [canRun],
   );
   const importedInto = Object.entries(detail.imported);
-  const core = useChangeCleanCore(change, target);
+  // An iFlow package or MTA: the CPI rules and the MTA and contract diffs review it; the ABAP panels
+  // (clean core, blast radius) have nothing to show.
+  const abap = detail.kind === "transport";
+  const iflow = detail.kind === "iflow" ? detail.objects.find((o) => o.key.startsWith("IFLW:")) : undefined;
+  const core = useChangeCleanCore(change, target, abap);
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
@@ -227,18 +235,22 @@ export function ReviewScreen({
             <span className="font-mono">{target}</span>
           </span>
           {detail.urgent ? <Badge tone="warn">Urgent</Badge> : null}
-          <CleanCoreBadge
-            level={core.data?.level}
-            note={
-              core.isError
-                ? noCatalog(core.error)
-                  ? "the Cloudification Repository isn't loaded"
-                  : "the levels couldn't be read"
-                : core.data
-                  ? "it ships no use of an SAP object"
-                  : "being rated"
-            }
-          />
+          {abap ? (
+            <CleanCoreBadge
+              level={core.data?.level}
+              note={
+                core.isError
+                  ? noCatalog(core.error)
+                    ? "the Cloudification Repository isn't loaded"
+                    : "the levels couldn't be read"
+                  : core.data
+                    ? "it ships no use of an SAP object"
+                    : "being rated"
+              }
+            />
+          ) : (
+            <Badge tone="outline">{detail.kind === "iflow" ? "iFlow package" : "MTA"}</Badge>
+          )}
         </p>
       </header>
 
@@ -255,17 +267,22 @@ export function ReviewScreen({
           {outcome?.diffs.map((d) => (
             <ObjectDiff key={d.object} outcome={outcome} diff={d} onSelect={setFinding} />
           ))}
-          <CleanCorePanel change={change} target={target} canFix={canRun} />
-          <BlastRadius
-            blast={detail.blast}
-            pending={Boolean(detail.blastPending)}
-            change={detail.id}
-            target={detail.target}
-          />
+          {abap ? (
+            <>
+              <CleanCore change={change} target={target} canFix={canRun} />
+              <BlastRadius
+                blast={detail.blast}
+                pending={Boolean(detail.blastPending)}
+                change={detail.id}
+                target={detail.target}
+              />
+            </>
+          ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <Trace items={trace} state={state} />
           {outcome ? <FindingList outcome={outcome} onSelect={setFinding} selected={selected} /> : null}
+          <BusinessChange change={change} target={target} />
           <section
             aria-labelledby="objects-title"
             className="rounded-md border border-border bg-surface shadow-sm"
@@ -285,10 +302,20 @@ export function ReviewScreen({
                 ))}
               </ul>
               <p className="text-xs text-ink-muted">
-                {importedInto.length === 0
-                  ? "Not imported anywhere yet."
-                  : `Imported into ${importedInto.map(([sid, i]) => `${sid} (RC ${i.rc})`).join(", ")}.`}
+                {!abap
+                  ? "A release deploys it to each stage's tenant; it isn't imported through TMS."
+                  : importedInto.length === 0
+                    ? "Not imported anywhere yet."
+                    : `Imported into ${importedInto.map(([sid, i]) => `${sid} (RC ${i.rc})`).join(", ")}.`}
               </p>
+              {iflow ? (
+                <Link
+                  href={`/app/integration/iflows/${encodeURIComponent(iflow.key.slice(5))}?target=${encodeURIComponent(target)}`}
+                  className="self-start text-xs text-accent-text hover:underline"
+                >
+                  Open the iFlow and its parameters
+                </Link>
+              ) : null}
             </div>
           </section>
         </div>

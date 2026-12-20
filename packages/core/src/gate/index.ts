@@ -1,6 +1,7 @@
 import { CHECKS } from "../checks";
+import { isIntegrationChange, reviewIntegration } from "../integration";
 import { decide } from "../model/decision";
-import type { LandscapeIndex } from "../model/landscape";
+import { LandscapeIndex } from "../model/landscape";
 import type { Finding, GateCheckId, GateResult, ImportRc, Landscape, ReviewRequest } from "../model/types";
 import { GateContext } from "./context";
 
@@ -54,12 +55,20 @@ function crashed(id: GateCheckId, err: unknown): Finding {
   };
 }
 
-/** Runs the 14 deterministic checks of gate policy v1 for one change against one target. */
+/**
+ * Runs the 14 deterministic checks of gate policy v1 for one change against one target. An iFlow
+ * package or an MTA goes to the integration review instead (the CPI rules, the MTA and contract diffs).
+ */
 export function runGate(
   landscape: Landscape | LandscapeIndex,
   request: ReviewRequest,
   options: GateOptions = {},
 ): GateResult {
+  if (!options.only) {
+    const l = landscape instanceof LandscapeIndex ? landscape.landscape : landscape;
+    const change = l.transports.find((t) => t.id === request.change);
+    if (change && isIntegrationChange(change)) return reviewIntegration(l, request);
+  }
   const started = Date.now();
   const ctx = new GateContext(landscape, request);
   const findings: Finding[] = [];

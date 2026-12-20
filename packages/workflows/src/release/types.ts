@@ -40,7 +40,15 @@ export interface ReleaseInput {
   stages: StageSpec[];
   /** SHA-256 of the release manifest; an approval counts only for the manifest its approver saw. */
   manifestHash: string;
+  /**
+   * The workflow revision the release was submitted under. 2 (P11): the review stage reviews CPI
+   * packages and MTAs too. A run submitted before replays as it first ran.
+   */
+  revision?: number | undefined;
 }
+
+/** The revision a release submitted now runs under. */
+export const RELEASE_REVISION = 2;
 
 export type StageStatus =
   | "pending"
@@ -117,11 +125,16 @@ export interface ValidateResult {
 export interface ReviewInput {
   releaseId: string;
   itemId: string;
+  /** The item's ref: a transport number, or a CPI package or MTA id. */
   transport: string;
   target: string;
+  /** Absent: a transport (revision 1 reviews only those). */
+  kind?: ItemKind | undefined;
+  version?: string | undefined;
 }
 export interface ReviewResult {
   itemId: string;
+  /** The item's ref. */
   transport: string;
   decision: "PASS" | "WARN" | "BLOCK";
   reviewId?: string | undefined;
@@ -130,6 +143,8 @@ export interface ReviewResult {
   after?: string[] | undefined;
   /** Why it blocks, one line per blocker. */
   blockers?: string[] | undefined;
+  /** What was reviewed, when it isn't the change itself (an artifact the landscape doesn't model). */
+  note?: string | undefined;
 }
 export interface PlanResult {
   ok: boolean;

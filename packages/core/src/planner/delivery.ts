@@ -44,12 +44,15 @@ export interface PendingChange {
   inPrevious: boolean;
 }
 
-/** Released transports not yet imported into `target`, oldest export first. */
+/**
+ * Released transports not yet imported into `target`, oldest export first. iFlow packages and MTAs
+ * aren't imported through TMS: a release deploys them (M6).
+ */
 export function pendingFor(L: Landscape, target: string): PendingChange[] {
   const prev = previousOnRoute(L, target);
   const source = L.systems.find((s) => s.role === "DEV" && s.line === lineOf(L, target))?.sid;
   return L.transports
-    .filter((t) => t.status === "released" && !t.imported[target])
+    .filter((t) => t.kind === "transport" && t.status === "released" && !t.imported[target])
     .map((t) => ({
       id: t.id,
       exportedAt: t.exportedAt,

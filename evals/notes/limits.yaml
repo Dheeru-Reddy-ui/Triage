@@ -20,6 +20,11 @@
   detail: >
     The rules engine passes a discount that goes from 5 to 50 percent (G-ABAP-172); only the AI
     review raises it, and only as a WARN for a human.
+- title: Integration Suite tenant values are a sample
+  detail: >
+    The CPI rules and the parameter manager resolve parameters against the sample landscape's tenant
+    values. TRiage doesn't read a real Integration Suite tenant yet: that needs an OAuth client for
+    the tenant's API.
 - title: The risk model doesn't exist yet
   detail: >
     Set R (commits labeled by SZZ from public abapGit repositories) is built and split by time; the
@@ -29,5 +34,11 @@
   detail: >
     Prompt Guard 2 (gated download) is not installed; the screen is regular expressions plus the
     citation checks, which carry the defense.
-- title: ABAP only
-  detail: CPI iFlows, BTP MTAs, retrofit and incident modules come in later phases.
+- title: Set I doesn't mutate MTA scopes
+  detail: >
+    SAP's sflight keeps its scopes in xs-security.json, which the local clone doesn't hold, so scope
+    changes are covered by unit tests only.
+- title: No retrofit, test or incident modules yet
+  detail: >
+    ABAP transports, CPI iFlow packages, MTAs and OData contracts are reviewed. Retrofit (P12), test
+    intelligence (P13) and the incident copilot (P14) come in later phases.

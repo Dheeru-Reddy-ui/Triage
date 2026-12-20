@@ -10,6 +10,7 @@ export * from "./cpi/zip";
 export * from "./cr/cloudification";
 export * from "./git/git";
 export * from "./git/log";
+export * from "./integration";
 export * from "./real";
 export * from "./replay/hydrate";
 export * from "./replay/landscape";

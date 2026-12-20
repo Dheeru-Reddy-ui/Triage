@@ -1,44 +1,12 @@
+import type { EdmProperty, EdmxModel } from "@triage/core";
 import { XMLParser } from "fast-xml-parser";
+
+export type { EdmEntityType, EdmOperation, EdmProperty, EdmxModel } from "@triage/core";
 
 /**
  * An OData contract from EDMX metadata, V2 or V4: entity types with keys and properties, complex
  * types, entity sets and operations. This is what the OData contract diff (M6) compares.
  */
-
-export interface EdmProperty {
-  name: string;
-  type: string;
-  nullable: boolean;
-  maxLength?: string | undefined;
-  precision?: string | undefined;
-  scale?: string | undefined;
-}
-
-export interface EdmEntityType {
-  /** Qualified: Namespace.Name. */
-  name: string;
-  key: string[];
-  properties: EdmProperty[];
-  navigation: Array<{ name: string; target?: string | undefined }>;
-}
-
-export interface EdmOperation {
-  name: string;
-  kind: "function" | "action" | "functionImport" | "actionImport";
-  parameters: EdmProperty[];
-  returnType?: string | undefined;
-  httpMethod?: string | undefined;
-}
-
-export interface EdmxModel {
-  /** OData version: "2.0" for EDMX 1.0, "4.0" for EDMX 4.0. */
-  odataVersion: string;
-  namespaces: string[];
-  entityTypes: EdmEntityType[];
-  complexTypes: Array<{ name: string; properties: EdmProperty[] }>;
-  entitySets: Array<{ name: string; entityType: string }>;
-  operations: EdmOperation[];
-}
 
 const REPEATED = new Set([
   "Schema",

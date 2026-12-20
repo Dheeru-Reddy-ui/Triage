@@ -237,6 +237,21 @@ export const TransportDef = z.object({
 });
 export type TransportDef = z.infer<typeof TransportDef>;
 
+/** A stage's Cloud Integration settings (M6, P11). Per-iFlow maps are keyed by iFlow id. */
+export const IntegrationStateDef = z.looseObject({
+  /** The parameter manager's values for each iFlow in this environment. */
+  parameters: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  /** What the tenant runs each iFlow with, as last read from it (drift). */
+  deployed: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  /** Oldest adapter version the tenant supports, by `type/direction` or type. */
+  adapterMinimum: z.record(z.string(), z.string()).optional(),
+  /** Hosts of non-production systems; a leading dot matches a domain. */
+  nonProductionHosts: z.array(z.string()).optional(),
+  regressionCases: z
+    .record(z.string(), z.array(z.object({ name: z.string(), mappings: z.array(z.string()) })))
+    .optional(),
+});
+
 export const SystemStateDef = z.object({
   /** Shorthand: every catalog object is active at this version, when it has one. */
   all: z.number().int().nonnegative().optional(),
@@ -251,6 +266,7 @@ export const SystemStateDef = z.object({
       }),
     )
     .default([]),
+  integration: IntegrationStateDef.optional(),
 });
 export type SystemStateDef = z.infer<typeof SystemStateDef>;
 

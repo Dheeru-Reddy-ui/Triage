@@ -32,11 +32,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm evals run --set G
-      # Sets M and CC mutate real code: fetch the five pinned abapGit repositories, and SAP's
-      # Cloudification Repository for CC's levels, first.
+      # Sets M, CC and I mutate real code: fetch the five pinned abapGit repositories, SAP's
+      # Cloudification Repository for CC's levels, and SAP's CAP samples and integration recipes first.
       - run: pnpm ingest
       - run: pnpm evals:mutation
       - run: pnpm evals:cleancore
+      - run: pnpm evals:integration
       - run: pnpm evals:adversarial
       - run: pnpm evals:ai --runner offline
       - run: pnpm evals:ai --runner standin --cassette replay

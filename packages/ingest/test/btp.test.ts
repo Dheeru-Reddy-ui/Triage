@@ -93,7 +93,12 @@ type Address : { street: String };
 `);
     expect(m.namespace).toBe("sap.fe.travel");
     expect(m.using).toEqual([{ names: ["Currency", "managed"], from: "@sap/cds/common" }]);
-    expect(m.entities.map((e) => e.name)).toEqual(["sap.fe.travel.Travel", "sap.fe.travel.Booking"]);
+    // Aspects are read too (P11), marked as such: entities that include them inherit their elements.
+    expect(m.entities.map((e) => [e.name, e.aspect ?? false])).toEqual([
+      ["sap.fe.travel.Travel", false],
+      ["sap.fe.travel.extra", true],
+      ["sap.fe.travel.Booking", false],
+    ]);
     const travel = m.entities[0];
     expect(travel?.includes).toEqual(["managed", "cuid"]);
     expect(travel?.elements).toEqual([
@@ -125,12 +130,33 @@ service TravelService @(path:'/processor') {
   function ping() returns String;
 }
 `);
-    expect(m.using).toEqual([{ names: ["sap.fe.travel"], from: "../db/schema" }]);
+    expect(m.using).toEqual([
+      { names: ["sap.fe.travel"], from: "../db/schema", aliases: { my: "sap.fe.travel" } },
+    ]);
     expect(m.services).toHaveLength(1);
-    expect(m.services[0]?.entities.map((e) => [e.name, e.projectionOf, e.actions])).toEqual([
+    const service = m.services[0];
+    expect(service?.entities.map((e) => [e.name, e.projectionOf, e.actions])).toEqual([
       ["TravelService.Travel", "my.Travel", ["acceptTravel", "deductDiscount"]],
       ["TravelService.Bookings", "my.Booking", []],
       ["TravelService.Agencies", "my.TravelAgency", []],
+    ]);
+    // What the contract diff needs (P11): operations with their parameters, select lists, exclusions.
+    expect(service?.entities[0]?.operations).toEqual([
+      { name: "acceptTravel", kind: "action", parameters: [] },
+      {
+        name: "deductDiscount",
+        kind: "action",
+        parameters: [{ name: "percent", key: false, type: "Percentage", notNull: true }],
+        returns: "Travel",
+      },
+    ]);
+    expect(service?.entities[1]).toMatchObject({
+      wildcard: true,
+      columns: [{ ref: "to_Travel.TravelID", alias: "TravelID" }],
+    });
+    expect(service?.entities[2]?.excluding).toEqual(["createdBy"]);
+    expect(service?.operations).toEqual([
+      { name: "ping", kind: "function", parameters: [], returns: "String" },
     ]);
   });
 });

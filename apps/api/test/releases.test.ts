@@ -402,9 +402,9 @@ describe("calendar, autopilot and approval links", () => {
     const res = await w.h.req("POST", "/v1/releases", {
       as: w.admin,
       body: {
-        name: "Pricing sync",
+        name: "Order sync",
         kind: "urgent",
-        items: [{ kind: "cpi_package", ref: "com.kestrel.pricing", version: "2.1.0" }],
+        items: [{ kind: "cpi_package", ref: "com.kestrel.orders", version: "1.4.2" }],
       },
     });
     const { id } = (await res.json()) as { id: string };

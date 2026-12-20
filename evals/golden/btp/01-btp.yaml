@@ -1,0 +1,793 @@
+# BTP governance (M6, P11): the MTA diff and the OData contract diff, reviewed for K4P. MTA cases
+# carry the whole new descriptor; contract cases change the CDS model or the EDMX and extend the
+# deployed version. BLOCK: what the deployer rejects (a lower version, a changed service, a scope a
+# role template still references, a requirement nothing defines) and what breaks a consumer (a
+# removed property or parameter, a narrowed type, a changed key). WARN: risky but deployable.
+id: G-BTP-001
+title: "The MTA is rebuilt from an old branch with a lower version"
+module: btp
+class: version_lower
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: MTAR:kestrel.pricing
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            mta: |
+              _schema-version: "3.1"
+              ID: kestrel.pricing
+              version: 1.3.9
+              modules:
+                - name: kestrel-pricing-srv
+                  type: nodejs
+                  path: gen/srv
+                  requires:
+                    - name: kestrel-pricing-db
+                    - name: kestrel-pricing-uaa
+                    - name: kestrel-pricing-destination
+                  provides:
+                    - name: srv-api
+                      properties:
+                        srv-url: ${default-url}
+                - name: kestrel-pricing-db-deployer
+                  type: hdb
+                  path: gen/db
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-approuter
+                  type: approuter.nodejs
+                  path: app/router
+                  requires:
+                    - name: srv-api
+                      group: destinations
+                      properties:
+                        name: srv-api
+                        url: ~{srv-url}
+                    - name: kestrel-pricing-uaa
+              resources:
+                - name: kestrel-pricing-db
+                  type: com.sap.xs.hdi-container
+                  parameters:
+                    service: hana
+                    service-plan: hdi-shared
+                - name: kestrel-pricing-uaa
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: xsuaa
+                    service-plan: application
+                    path: ./xs-security.json
+                - name: kestrel-pricing-destination
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: destination
+                    service-plan: lite
+  transports:
+    - id: kestrel.pricing-1.3.9
+      kind: mta
+      author: MEERA
+      ticket: SD-1301
+      description: "Pricing app: hotfix from the 1.3 branch"
+      items: [{ key: MTAR:kestrel.pricing, v: 2 }]
+review: { change: kestrel.pricing-1.3.9, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: mta_diff, rule: version_lower, severity: BLOCK, object: MTAR:kestrel.pricing, ref: version }
+---
+id: G-BTP-002
+title: "A new module ships under the version already deployed"
+module: btp
+class: version_same
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: MTAR:kestrel.pricing
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            mta: |
+              _schema-version: "3.1"
+              ID: kestrel.pricing
+              version: 1.4.0
+              modules:
+                - name: kestrel-pricing-srv
+                  type: nodejs
+                  path: gen/srv
+                  requires:
+                    - name: kestrel-pricing-db
+                    - name: kestrel-pricing-uaa
+                    - name: kestrel-pricing-destination
+                  provides:
+                    - name: srv-api
+                      properties:
+                        srv-url: ${default-url}
+                - name: kestrel-pricing-db-deployer
+                  type: hdb
+                  path: gen/db
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-jobs
+                  type: nodejs
+                  path: gen/jobs
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-approuter
+                  type: approuter.nodejs
+                  path: app/router
+                  requires:
+                    - name: srv-api
+                      group: destinations
+                      properties:
+                        name: srv-api
+                        url: ~{srv-url}
+                    - name: kestrel-pricing-uaa
+              resources:
+                - name: kestrel-pricing-db
+                  type: com.sap.xs.hdi-container
+                  parameters:
+                    service: hana
+                    service-plan: hdi-shared
+                - name: kestrel-pricing-uaa
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: xsuaa
+                    service-plan: application
+                    path: ./xs-security.json
+                - name: kestrel-pricing-destination
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: destination
+                    service-plan: lite
+  transports:
+    - id: kestrel.pricing-1.4.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1302
+      description: "Pricing app: nightly price list job"
+      items: [{ key: MTAR:kestrel.pricing, v: 2 }]
+review: { change: kestrel.pricing-1.4.0, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: mta_diff, rule: version_same, severity: WARN, ref: version }
+    - { check: mta_diff, rule: module_added, severity: INFO, ref: modules/kestrel-pricing-jobs }
+---
+id: G-BTP-003
+title: "The XSUAA instance changes plan from application to broker"
+module: btp
+class: service_plan_changed
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: MTAR:kestrel.pricing
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            mta: |
+              _schema-version: "3.1"
+              ID: kestrel.pricing
+              version: 1.5.0
+              modules:
+                - name: kestrel-pricing-srv
+                  type: nodejs
+                  path: gen/srv
+                  requires:
+                    - name: kestrel-pricing-db
+                    - name: kestrel-pricing-uaa
+                    - name: kestrel-pricing-destination
+                  provides:
+                    - name: srv-api
+                      properties:
+                        srv-url: ${default-url}
+                - name: kestrel-pricing-db-deployer
+                  type: hdb
+                  path: gen/db
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-approuter
+                  type: approuter.nodejs
+                  path: app/router
+                  requires:
+                    - name: srv-api
+                      group: destinations
+                      properties:
+                        name: srv-api
+                        url: ~{srv-url}
+                    - name: kestrel-pricing-uaa
+              resources:
+                - name: kestrel-pricing-db
+                  type: com.sap.xs.hdi-container
+                  parameters:
+                    service: hana
+                    service-plan: hdi-shared
+                - name: kestrel-pricing-uaa
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: xsuaa
+                    service-plan: broker
+                    path: ./xs-security.json
+                - name: kestrel-pricing-destination
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: destination
+                    service-plan: lite
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1303
+      description: "Pricing app: offer the pricing API to other subaccounts"
+      items: [{ key: MTAR:kestrel.pricing, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - {
+        check: mta_diff,
+        rule: service_plan_changed,
+        severity: WARN,
+        ref: resources/kestrel-pricing-uaa/service-plan,
+      }
+---
+id: G-BTP-004
+title: "The database resource moves from HANA to PostgreSQL in place"
+module: btp
+class: service_changed
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: MTAR:kestrel.pricing
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            mta: |
+              _schema-version: "3.1"
+              ID: kestrel.pricing
+              version: 1.5.0
+              modules:
+                - name: kestrel-pricing-srv
+                  type: nodejs
+                  path: gen/srv
+                  requires:
+                    - name: kestrel-pricing-db
+                    - name: kestrel-pricing-uaa
+                    - name: kestrel-pricing-destination
+                  provides:
+                    - name: srv-api
+                      properties:
+                        srv-url: ${default-url}
+                - name: kestrel-pricing-db-deployer
+                  type: hdb
+                  path: gen/db
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-approuter
+                  type: approuter.nodejs
+                  path: app/router
+                  requires:
+                    - name: srv-api
+                      group: destinations
+                      properties:
+                        name: srv-api
+                        url: ~{srv-url}
+                    - name: kestrel-pricing-uaa
+              resources:
+                - name: kestrel-pricing-db
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: postgresql-db
+                    service-plan: development
+                - name: kestrel-pricing-uaa
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: xsuaa
+                    service-plan: application
+                    path: ./xs-security.json
+                - name: kestrel-pricing-destination
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: destination
+                    service-plan: lite
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1304
+      description: "Pricing app: PostgreSQL for the price history"
+      items: [{ key: MTAR:kestrel.pricing, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: mta_diff, rule: service_changed, severity: BLOCK, ref: resources/kestrel-pricing-db/service }
+---
+id: G-BTP-005
+title: "A scope is removed while the admin role template still references it"
+module: btp
+class: scope_removed
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: MTAR:kestrel.pricing
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            mta: |
+              _schema-version: "3.1"
+              ID: kestrel.pricing
+              version: 1.5.0
+              modules:
+                - name: kestrel-pricing-srv
+                  type: nodejs
+                  path: gen/srv
+                  requires:
+                    - name: kestrel-pricing-db
+                    - name: kestrel-pricing-uaa
+                    - name: kestrel-pricing-destination
+                  provides:
+                    - name: srv-api
+                      properties:
+                        srv-url: ${default-url}
+                - name: kestrel-pricing-db-deployer
+                  type: hdb
+                  path: gen/db
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-approuter
+                  type: approuter.nodejs
+                  path: app/router
+                  requires:
+                    - name: srv-api
+                      group: destinations
+                      properties:
+                        name: srv-api
+                        url: ~{srv-url}
+                    - name: kestrel-pricing-uaa
+              resources:
+                - name: kestrel-pricing-db
+                  type: com.sap.xs.hdi-container
+                  parameters:
+                    service: hana
+                    service-plan: hdi-shared
+                - name: kestrel-pricing-uaa
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: xsuaa
+                    service-plan: application
+                    path: ./xs-security.json
+                - name: kestrel-pricing-destination
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: destination
+                    service-plan: lite
+            files:
+              xs-security.json: |
+                {
+                  "xsappname": "kestrel-pricing",
+                  "tenant-mode": "dedicated",
+                  "scopes": [
+                    { "name": "$XSAPPNAME.PriceViewer", "description": "Read price lists" }
+                  ],
+                  "role-templates": [
+                    { "name": "PriceViewer", "scope-references": ["$XSAPPNAME.PriceViewer"] },
+                    { "name": "PriceAdmin", "scope-references": ["$XSAPPNAME.PriceViewer", "$XSAPPNAME.PriceAdmin"] }
+                  ],
+                  "role-collections": [
+                    { "name": "Kestrel Pricing Admin", "role-template-references": ["$XSAPPNAME.PriceAdmin"] },
+                    { "name": "Kestrel Pricing Viewer", "role-template-references": ["$XSAPPNAME.PriceViewer"] }
+                  ]
+                }
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1305
+      description: "Pricing app: one scope for viewers"
+      items: [{ key: MTAR:kestrel.pricing, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: mta_diff,
+        rule: scope_removed,
+        severity: BLOCK,
+        ref: resources/kestrel-pricing-uaa/scopes/$XSAPPNAME.PriceAdmin,
+      }
+---
+id: G-BTP-006
+title: "The service requires an audit log resource the descriptor never defines"
+module: btp
+class: requirement_unresolved
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: MTAR:kestrel.pricing
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            mta: |
+              _schema-version: "3.1"
+              ID: kestrel.pricing
+              version: 1.5.0
+              modules:
+                - name: kestrel-pricing-srv
+                  type: nodejs
+                  path: gen/srv
+                  requires:
+                    - name: kestrel-pricing-db
+                    - name: kestrel-pricing-uaa
+                    - name: kestrel-pricing-destination
+                    - name: kestrel-pricing-auditlog
+                  provides:
+                    - name: srv-api
+                      properties:
+                        srv-url: ${default-url}
+                - name: kestrel-pricing-db-deployer
+                  type: hdb
+                  path: gen/db
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-approuter
+                  type: approuter.nodejs
+                  path: app/router
+                  requires:
+                    - name: srv-api
+                      group: destinations
+                      properties:
+                        name: srv-api
+                        url: ~{srv-url}
+                    - name: kestrel-pricing-uaa
+              resources:
+                - name: kestrel-pricing-db
+                  type: com.sap.xs.hdi-container
+                  parameters:
+                    service: hana
+                    service-plan: hdi-shared
+                - name: kestrel-pricing-uaa
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: xsuaa
+                    service-plan: application
+                    path: ./xs-security.json
+                - name: kestrel-pricing-destination
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: destination
+                    service-plan: lite
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1306
+      description: "Pricing app: audit price changes"
+      items: [{ key: MTAR:kestrel.pricing, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: mta_diff,
+        rule: requirement_unresolved,
+        severity: BLOCK,
+        ref: modules/kestrel-pricing-srv/requires/kestrel-pricing-auditlog,
+      }
+---
+id: G-BTP-007
+title: "An audit log service is added and bound, additions only"
+module: btp
+class: resource_added
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: MTAR:kestrel.pricing
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            mta: |
+              _schema-version: "3.1"
+              ID: kestrel.pricing
+              version: 1.5.0
+              modules:
+                - name: kestrel-pricing-srv
+                  type: nodejs
+                  path: gen/srv
+                  requires:
+                    - name: kestrel-pricing-db
+                    - name: kestrel-pricing-uaa
+                    - name: kestrel-pricing-destination
+                    - name: kestrel-pricing-auditlog
+                  provides:
+                    - name: srv-api
+                      properties:
+                        srv-url: ${default-url}
+                - name: kestrel-pricing-db-deployer
+                  type: hdb
+                  path: gen/db
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-approuter
+                  type: approuter.nodejs
+                  path: app/router
+                  requires:
+                    - name: srv-api
+                      group: destinations
+                      properties:
+                        name: srv-api
+                        url: ~{srv-url}
+                    - name: kestrel-pricing-uaa
+              resources:
+                - name: kestrel-pricing-db
+                  type: com.sap.xs.hdi-container
+                  parameters:
+                    service: hana
+                    service-plan: hdi-shared
+                - name: kestrel-pricing-uaa
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: xsuaa
+                    service-plan: application
+                    path: ./xs-security.json
+                - name: kestrel-pricing-destination
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: destination
+                    service-plan: lite
+                - name: kestrel-pricing-auditlog
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: auditlog
+                    service-plan: oauth2
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1306
+      description: "Pricing app: audit price changes"
+      items: [{ key: MTAR:kestrel.pricing, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: PASS
+  findings:
+    - { check: mta_diff, rule: resource_added, severity: INFO, ref: resources/kestrel-pricing-auditlog }
+    - {
+        check: mta_diff,
+        rule: binding_added,
+        severity: INFO,
+        ref: modules/kestrel-pricing-srv/requires/kestrel-pricing-auditlog,
+      }
+---
+id: G-BTP-008
+title: "The service projection now leaves out a field consumers read"
+module: btp
+class: property_removed
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: EDMX:PricingService
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            cds:
+              srv/pricing-service.cds: |
+                using { kestrel.pricing as db } from '../db/schema';
+
+                service PricingService @(path: '/pricing') {
+                  entity PriceLists as projection on db.PriceLists actions {
+                    action release(validFrom : Date) returns PriceLists;
+                  };
+                  entity PriceItems as projection on db.PriceItems excluding { unit };
+                  function priceFor(material : String(40), currency : String(3)) returns Decimal(15, 2);
+                }
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1307
+      description: "Pricing service: drop the unit from price items"
+      items: [{ key: EDMX:PricingService, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: odata_contract,
+        rule: property_removed,
+        severity: BLOCK,
+        object: EDMX:PricingService,
+        ref: PricingService/PriceItems.unit,
+      }
+---
+id: G-BTP-009
+title: "The material field is shortened from 40 to 18 characters"
+module: btp
+class: type_narrowed
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: EDMX:PricingService
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            cds:
+              db/schema.cds: |
+                namespace kestrel.pricing;
+                using { cuid, managed, Currency } from '@sap/cds/common';
+
+                entity PriceLists : cuid, managed {
+                  name      : String(60) not null;
+                  validFrom : Date;
+                  validTo   : Date;
+                  currency  : Currency;
+                  items     : Composition of many PriceItems on items.priceList = $self;
+                }
+
+                entity PriceItems : cuid {
+                  priceList : Association to PriceLists;
+                  material  : String(18) not null;
+                  amount    : Decimal(15, 2);
+                  unit      : String(3);
+                }
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1308
+      description: "Pricing service: material numbers as in ECC"
+      items: [{ key: EDMX:PricingService, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: odata_contract, rule: type_narrowed, severity: BLOCK, ref: PricingService/PriceItems.material }
+---
+id: G-BTP-010
+title: "Price items are keyed by material instead of their ID"
+module: btp
+class: key_changed
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: EDMX:PricingService
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            cds:
+              db/schema.cds: |
+                namespace kestrel.pricing;
+                using { cuid, managed, Currency } from '@sap/cds/common';
+
+                entity PriceLists : cuid, managed {
+                  name      : String(60) not null;
+                  validFrom : Date;
+                  validTo   : Date;
+                  currency  : Currency;
+                  items     : Composition of many PriceItems on items.priceList = $self;
+                }
+
+                entity PriceItems {
+                  key material : String(40);
+                  priceList    : Association to PriceLists;
+                  amount    : Decimal(15, 2);
+                  unit      : String(3);
+                }
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1309
+      description: "Pricing service: one item per material"
+      items: [{ key: EDMX:PricingService, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: odata_contract, rule: key_changed, severity: BLOCK, ref: PricingService/PriceItems }
+---
+id: G-BTP-011
+title: "The priceFor function loses its currency parameter"
+module: btp
+class: parameter_removed
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: EDMX:PricingService
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            cds:
+              srv/pricing-service.cds: |
+                using { kestrel.pricing as db } from '../db/schema';
+
+                service PricingService @(path: '/pricing') {
+                  entity PriceLists as projection on db.PriceLists actions {
+                    action release(validFrom : Date) returns PriceLists;
+                  };
+                  entity PriceItems as projection on db.PriceItems;
+                  function priceFor(material : String(40)) returns Decimal(15, 2);
+                }
+  transports:
+    - id: kestrel.pricing-1.5.0
+      kind: mta
+      author: MEERA
+      ticket: SD-1310
+      description: "Pricing service: price in the list's currency"
+      items: [{ key: EDMX:PricingService, v: 2 }]
+review: { change: kestrel.pricing-1.5.0, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: odata_contract,
+        rule: parameter_removed,
+        severity: BLOCK,
+        ref: PricingService/priceFor(currency),
+      }
+---
+id: G-BTP-012
+title: The S/4HANA service gains an optional field and a longer description
+module: btp
+class: property_added
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: EDMX:ZKST_PRICE_SRV
+      versions:
+        - v: 2
+          meta:
+            edmx: |
+              <?xml version="1.0" encoding="utf-8"?>
+              <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+                <edmx:DataServices m:DataServiceVersion="2.0">
+                  <Schema Namespace="ZKST_PRICE_SRV" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+                    <EntityType Name="PriceCondition" sap:content-version="1">
+                      <Key><PropertyRef Name="ConditionRecord"/></Key>
+                      <Property Name="ConditionRecord" Type="Edm.String" Nullable="false" MaxLength="10"/>
+                      <Property Name="Material" Type="Edm.String" MaxLength="40"/>
+                      <Property Name="Customer" Type="Edm.String" MaxLength="10"/>
+                      <Property Name="Amount" Type="Edm.Decimal" Precision="15" Scale="2"/>
+                      <Property Name="Currency" Type="Edm.String" MaxLength="5"/>
+                      <Property Name="Description" Type="Edm.String" MaxLength="80"/>
+                        <Property Name="PriceGroup" Type="Edm.String" MaxLength="2"/>
+                      <Property Name="ValidFrom" Type="Edm.DateTime" Precision="0"/>
+                    </EntityType>
+                    <EntityContainer Name="ZKST_PRICE_SRV_Entities" m:IsDefaultEntityContainer="true">
+                      <EntitySet Name="PriceConditions" EntityType="ZKST_PRICE_SRV.PriceCondition"/>
+                    </EntityContainer>
+                  </Schema>
+                </edmx:DataServices>
+              </edmx:Edmx>
+  transports:
+    - id: K4DK900700
+      author: MARCO
+      ticket: SD-1311
+      description: "Price conditions: price group"
+      items: [{ key: EDMX:ZKST_PRICE_SRV, v: 2 }]
+review: { change: K4DK900700, target: K4P }
+expected:
+  decision: PASS
+  findings:
+    - {
+        check: odata_contract,
+        rule: property_added,
+        severity: INFO,
+        ref: ZKST_PRICE_SRV/PriceConditions.PriceGroup,
+      }
+    - {
+        check: odata_contract,
+        rule: type_widened,
+        severity: INFO,
+        ref: ZKST_PRICE_SRV/PriceConditions.Description,
+      }

@@ -142,7 +142,7 @@ function Section({
 
 /** The published eval report (P5): every set, target and number, with how it was measured. */
 export function Report({ r }: { r: EvalReport }) {
-  const { G, M, A, R, CC } = r.sets;
+  const { G, M, A, R, CC, I } = r.sets;
   const met = r.targets.filter((t) => t.met === true).length;
   const missed = r.targets.filter((t) => t.met === false).length;
   return (
@@ -427,6 +427,52 @@ export function Report({ r }: { r: EvalReport }) {
               ))}
             </TableBody>
           </Table>
+        </Section>
+      ) : null}
+
+      {I ? (
+        <Section
+          title="Integration: set I"
+          description={`Mutations of SAP's own integration content, labeled by construction: ${I.counts.contract} on the CAP samples' CDS and EDMX for the OData contract diff, ${I.counts.cpi} on ${I.counts.iflows} iFlows from SAP's integration recipes for the 10 CPI rules, ${I.counts.mta} on CAP sflight's mta.yaml for the MTA diff. ${I.sources.map((x) => `${x.source} at ${x.commit.slice(0, 7)}`).join(", ")}.`}
+        >
+          <Table label="Integration results">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Metric</TableHead>
+                <TableHead>Result</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(
+                [
+                  ["Breaking contract changes blocked", "contractCaught"],
+                  ["Contract changes named at their property", "contractExact"],
+                  ["Harmless contract edits blocked", "contractFalseBlock"],
+                  ["CPI rule mutations caught at their place", "cpiCaught"],
+                  ["Script findings at the exact line", "cpiExactLine"],
+                  ["Harmless iFlow edits blocked", "cpiFalseBlock"],
+                  ["MTA blockers caught", "mtaCaught"],
+                  ["Harmless MTA edits blocked", "mtaFalseBlock"],
+                  ["Decisions, all integration cases", "decisions"],
+                ] as const
+              ).map(([name, key]) => (
+                <TableRow key={key}>
+                  <TableCell>{name}</TableCell>
+                  <TableCell>
+                    <Prop p={I.metrics[key]} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <p className="mt-3 text-xs text-ink-muted">
+            The rules on the unmutated recipes, as if bound for production (samples ship placeholders and no
+            tenant values):{" "}
+            {Object.entries(I.baseline)
+              .map(([rule, v]) => `${rule.replaceAll("_", " ")} ${v.findings} in ${v.iflows} iFlows`)
+              .join("; ")}
+            .
+          </p>
         </Section>
       ) : null}
 

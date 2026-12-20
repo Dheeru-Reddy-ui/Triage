@@ -213,15 +213,25 @@ export async function releaseWorkflow(ctx: WorkflowContext, input: ReleaseInput)
         break;
       }
       case "review": {
-        const transports = input.items.filter((i) => i.kind === "transport");
+        // Revision 2 (P11) reviews iFlow packages and MTAs too; a run submitted before replays as it ran.
+        const all = (input.revision ?? 1) >= 2;
+        const reviewed = input.items.filter((i) => i.kind === "transport" || all);
         const results = await Promise.all(
-          transports.map((t) =>
-            ctx.child<ReviewResult>("reviewChange", `${ctx.runId}:review:${t.id}`, {
-              releaseId,
-              itemId: t.id,
-              transport: t.ref,
-              target: stage.target,
-            } satisfies ReviewInput),
+          reviewed.map((t) =>
+            ctx.child<ReviewResult>(
+              "reviewChange",
+              `${ctx.runId}:review:${t.id}`,
+              (t.kind === "transport"
+                ? { releaseId, itemId: t.id, transport: t.ref, target: stage.target }
+                : {
+                    releaseId,
+                    itemId: t.id,
+                    transport: t.ref,
+                    target: stage.target,
+                    kind: t.kind,
+                    version: t.version,
+                  }) satisfies ReviewInput,
+            ),
           ),
         );
         const blocking = results.filter((r) => r.decision === "BLOCK");
@@ -403,7 +413,7 @@ export async function rollbackWorkflow(ctx: WorkflowContext, input: RollbackInpu
   };
 }
 
-/** One child per transport: the gate's review of the change against the target (plan C.2). */
+/** One child per reviewed item: the gate's review of the change against the target (plan C.2, P11). */
 export async function reviewChangeWorkflow(ctx: WorkflowContext, input: ReviewInput): Promise<ReviewResult> {
   return ctx.activity<ReviewResult>(ACTIVITIES.review, input, { timeoutMs: 5 * 60_000 });
 }

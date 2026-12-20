@@ -129,7 +129,23 @@ async function build(sources: Source[]): Promise<void> {
     for (const e of cr.entries) byState[e.state] = (byState[e.state] ?? 0) + 1;
     summary.cloudification = { commit: cr.commit, entries: cr.entries.length, byState };
   }
-  writeJson(out, "summary.json", { summary, hashes, timingsMs: timings });
+  // A build of some sources (--only) keeps what the summary says about the others.
+  const previous = (() => {
+    try {
+      return JSON.parse(readFileSync(join(out, "summary.json"), "utf8")) as {
+        summary?: Record<string, unknown>;
+        hashes?: Record<string, string>;
+        timingsMs?: Record<string, number>;
+      };
+    } catch {
+      return {};
+    }
+  })();
+  writeJson(out, "summary.json", {
+    summary: { ...previous.summary, ...summary },
+    hashes: { ...previous.hashes, ...hashes },
+    timingsMs: { ...previous.timingsMs, ...timings },
+  });
   log(JSON.stringify({ summary, hashes }, null, 2));
 }
 

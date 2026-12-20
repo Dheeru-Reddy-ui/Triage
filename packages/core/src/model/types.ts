@@ -199,6 +199,22 @@ export interface SystemState {
   all?: number | undefined;
   objects: Record<string, number>;
   customizing: SystemCustomizing[];
+  /** M6: what this stage's Cloud Integration tenant and parameter manager hold. */
+  integration?: IntegrationState | undefined;
+}
+
+/** A stage's integration settings (plan P11). Keys of the per-iFlow maps are iFlow ids. */
+export interface IntegrationState {
+  /** The parameter manager's values for each iFlow in this environment. */
+  parameters?: Record<string, Record<string, string>> | undefined;
+  /** The values the tenant runs each iFlow with, as last read from it (for drift). */
+  deployed?: Record<string, Record<string, string>> | undefined;
+  /** The oldest adapter version the tenant supports, by `type/direction` or type. */
+  adapterMinimum?: Record<string, string> | undefined;
+  /** Hosts of non-production systems; a leading dot matches a domain. */
+  nonProductionHosts?: string[] | undefined;
+  /** Regression cases for each iFlow. */
+  regressionCases?: Record<string, Array<{ name: string; mappings: string[] }>> | undefined;
 }
 
 export interface GateConfig {

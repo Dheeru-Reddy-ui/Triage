@@ -3,6 +3,7 @@
 import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "./client-api";
 import type {
+  BusinessChange,
   ChangeDetail,
   ChangeList,
   CleanCoreChange,
@@ -12,6 +13,8 @@ import type {
   CleanCoreSystem,
   CleanCoreTrend,
   Dashboard,
+  IflowDetail,
+  IntegrationOverview,
   LandscapeView,
   ProposalAnswer,
   ReleaseDetail,
@@ -45,6 +48,10 @@ export const keys = {
   cleanCorePackage: (system: string, pkg: string) => ["clean-core-package", system, pkg] as const,
   changeCleanCore: (id: string, target?: string) => ["change-clean-core", id, target ?? ""] as const,
   cleanCoreLevels: (target: string, ids: string[]) => ["clean-core-levels", target, ids.join(",")] as const,
+  integration: (target?: string) => ["integration", target ?? ""] as const,
+  iflow: (id: string, target?: string) => ["integration", "iflow", id, target ?? ""] as const,
+  businessChange: (change: string, target?: string) =>
+    ["integration", "business-change", change, target ?? ""] as const,
 };
 
 /**
@@ -168,10 +175,11 @@ export function useCleanCorePackage(system: string, pkg: string | undefined) {
   });
 }
 
-export function useChangeCleanCore(id: string, target?: string) {
+export function useChangeCleanCore(id: string, target?: string, enabled = true) {
   return useQuery({
     queryKey: keys.changeCleanCore(id, target),
     queryFn: () => api<CleanCoreChange>(`/changes/${encodeURIComponent(id)}/clean-core${qs({ target })}`),
+    enabled,
     staleTime: 60_000,
     retry: retryLoading,
     retryDelay,
@@ -197,4 +205,44 @@ export function useCleanCoreLevels(target: string | undefined, chunks: string[][
     if (noCatalog(r.error)) unavailable = true;
   }
   return { levels, unavailable };
+}
+
+export function useIntegration(target?: string, initialData?: IntegrationOverview) {
+  return useQuery({
+    queryKey: keys.integration(target),
+    queryFn: () => api<IntegrationOverview>(`/integration${qs({ target })}`),
+    initialData,
+    staleTime: 30_000,
+  });
+}
+
+export function useIflow(id: string, target?: string, initialData?: IflowDetail) {
+  return useQuery({
+    queryKey: keys.iflow(id, target),
+    queryFn: () => api<IflowDetail>(`/integration/iflows/${encodeURIComponent(id)}${qs({ target })}`),
+    initialData,
+  });
+}
+
+/** The business change a change belongs to; null when it is its ticket's only change. */
+export function useBusinessChange(change: string, target?: string) {
+  return useQuery({
+    queryKey: keys.businessChange(change, target),
+    queryFn: async () => {
+      try {
+        return await api<BusinessChange>(
+          `/changes/${encodeURIComponent(change)}/business-change${qs({ target })}`,
+        );
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    staleTime: 30_000,
+  });
+}
+
+/** After a parameter changes, every integration decision and business change is stale. */
+export function invalidateIntegration(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: ["integration"] });
 }

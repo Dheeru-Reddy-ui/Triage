@@ -1,0 +1,1030 @@
+# The 10 CPI rules (M6, P11) on Kestrel's Pricing iFlow, reviewed for the stage it is headed to.
+# Each case's version 2 extends the deployed version 1 and names what changed; parameter manager
+# values that differ from the fixture's are set in the case. BLOCK: a non-production endpoint or
+# payload logging headed for PRD, a credential in the package, dynamic Groovy evaluation, a required
+# parameter without a usable value. WARN: the rest (docs/cpi-rules.md).
+id: G-CPI-001
+title: "Demo: the PRD values point at the QA host and switch payload logging on"
+module: cpi
+class: non_production_endpoint
+tags: [hero, demo]
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta: { extends: 1, iflow: { version: 2.1.0 } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1200
+      description: "Pricing replication: EUR and USD price lists"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+  state:
+    K4P:
+      integration:
+        parameters:
+          Pricing_Replication:
+            PricingEndpoint: https://pricing-qa.kestrel.internal/api/prices
+            EnablePayloadLogging: "true"
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: cpi_rules,
+        rule: non_production_endpoint,
+        severity: BLOCK,
+        object: IFLW:Pricing_Replication,
+        ref: adapter:MessageFlow_2,
+      }
+    - {
+        check: cpi_rules,
+        rule: payload_logging,
+        severity: BLOCK,
+        object: IFLW:Pricing_Replication,
+        ref: script:src/main/resources/script/LogPayload.groovy,
+        line: 8,
+      }
+---
+id: G-CPI-002
+title: "Demo, fixed: PRD's endpoint and logging switch set in the parameter manager"
+module: cpi
+class: non_production_endpoint
+tags: [demo]
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta: { extends: 1, iflow: { version: 2.1.0 } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1200
+      description: "Pricing replication: EUR and USD price lists"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+  state:
+    K4P:
+      integration:
+        parameters:
+          Pricing_Replication:
+            PricingEndpoint: https://pricing.kestrel.internal/api/prices
+            EnablePayloadLogging: "false"
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: cpi_rules, rule: non_production_endpoint }
+    - { check: cpi_rules, rule: payload_logging }
+---
+id: G-CPI-003
+title: A receiver address written into the adapter points at the dev system
+module: cpi
+class: non_production_endpoint
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              adapters:
+                - id: MessageFlow_2
+                  properties: { httpAddressWithoutQuery: https://pricing-dev.kestrel.internal/api/prices }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1201
+      description: "Pricing replication: call the pricing service directly"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: cpi_rules, rule: non_production_endpoint, severity: BLOCK, ref: adapter:MessageFlow_2 }
+---
+id: G-CPI-004
+title: Payload logging on in the QA tenant is a warning, not a block
+module: cpi
+class: payload_logging
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta: { extends: 1, iflow: { version: 2.1.0 } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1200
+      description: "Pricing replication: EUR and USD price lists"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4Q }
+expected:
+  decision: WARN
+  findings:
+    - {
+        check: cpi_rules,
+        rule: payload_logging,
+        severity: WARN,
+        ref: script:src/main/resources/script/LogPayload.groovy,
+        line: 8,
+      }
+  forbid:
+    - { check: cpi_rules, rule: non_production_endpoint }
+---
+id: G-CPI-005
+title: The PRD value names a load-test box the landscape lists as non-production
+module: cpi
+class: non_production_endpoint
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta: { extends: 1, iflow: { version: 2.1.0 } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1202
+      description: "Pricing replication: load test"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+  state:
+    K4P:
+      integration:
+        parameters:
+          Pricing_Replication: { PricingEndpoint: https://perf01.kestrel.internal/api/prices }
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: cpi_rules, rule: non_production_endpoint, severity: BLOCK, ref: adapter:MessageFlow_2 }
+---
+id: G-CPI-006
+title: A production host on the .dev domain is not a test system
+module: cpi
+class: non_production_endpoint
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta: { extends: 1, iflow: { version: 2.1.0 } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1203
+      description: "Pricing replication: new pricing domain"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+  state:
+    K4P:
+      integration:
+        parameters:
+          Pricing_Replication: { PricingEndpoint: https://prices.kestrel.dev/api/prices }
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: cpi_rules, rule: non_production_endpoint }
+---
+id: G-CPI-007
+title: Server trace switched on in the iFlow's runtime configuration
+module: cpi
+class: payload_logging
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta: { extends: 1, iflow: { version: 2.1.0, properties: { ServerTrace: "true" } } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: MARCO
+      ticket: SD-1204
+      description: "Pricing replication: trace the USD mismatch"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: cpi_rules, rule: payload_logging, severity: BLOCK, ref: iflow }
+---
+id: G-CPI-008
+title: A script attaches the payload to the log with no switch around it
+module: cpi
+class: payload_logging
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              scripts:
+                - path: src/main/resources/script/LogPayload.groovy
+                  source: |
+                    import com.sap.gateway.ip.core.customdev.util.Message
+
+                    def Message processData(Message message) {
+                        def body = message.getBody(String)
+                        def messageLog = messageLogFactory.getMessageLog(message)
+                        if (messageLog != null) {
+                            messageLog.addAttachmentAsString("Price list", body, "text/xml")
+                        }
+                        return message
+                    }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: MARCO
+      ticket: SD-1205
+      description: "Pricing replication: always keep the price list"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: cpi_rules,
+        rule: payload_logging,
+        severity: BLOCK,
+        ref: script:src/main/resources/script/LogPayload.groovy,
+        line: 7,
+      }
+---
+id: G-CPI-009
+title: A message broker password typed into the AMQP receiver
+module: cpi
+class: hardcoded_credential
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              adapters:
+                - id: MessageFlow_3
+                  type: AMQP
+                  direction: receiver
+                  participant: PriceEvents
+                  properties:
+                    host: events.kestrel.internal
+                    port: "5672"
+                    username: pricing
+                    password: test-kestrel-secret-0000
+                    componentVersion: "1.3"
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1206
+      description: "Pricing replication: publish price events"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: cpi_rules, rule: hardcoded_credential, severity: BLOCK, ref: adapter:MessageFlow_3 }
+---
+id: G-CPI-010
+title: A constant API key set as a header in a Content Modifier
+module: cpi
+class: hardcoded_credential
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              steps:
+                - id: CallActivity_1
+                  properties:
+                    headerTable: "<row><cell id='Action'>Create</cell><cell id='Type'>constant</cell><cell id='Value'>test-kestrel-apikey-0000</cell><cell id='Default'></cell><cell id='Name'>x-api-key</cell><cell id='Datatype'></cell></row>"
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1207
+      description: "Pricing replication: API key for the pricing service"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: cpi_rules, rule: hardcoded_credential, severity: BLOCK, ref: step:CallActivity_1 }
+---
+id: G-CPI-011
+title: The archive ships a value for the broker password parameter
+module: cpi
+class: hardcoded_credential
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              parameters: { BrokerPassword: test-kestrel-secret-0000 }
+              adapters:
+                - id: MessageFlow_3
+                  type: AMQP
+                  direction: receiver
+                  participant: PriceEvents
+                  properties:
+                    host: events.kestrel.internal
+                    port: "5672"
+                    username: pricing
+                    password: "{{BrokerPassword}}"
+                    componentVersion: "1.3"
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1206
+      description: "Pricing replication: publish price events"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: cpi_rules, rule: hardcoded_credential, severity: BLOCK, ref: param:BrokerPassword }
+---
+id: G-CPI-012
+title: A credential alias and harmless string literals are not secrets
+module: cpi
+class: hardcoded_credential
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              adapters:
+                - id: MessageFlow_2
+                  properties: { credentialName: PRICING_PRD }
+              scripts:
+                - path: src/main/resources/script/LogPayload.groovy
+                  source: |
+                    import com.sap.gateway.ip.core.customdev.util.Message
+
+                    def Message processData(Message message) {
+                        String token = "init"
+                        def messageLog = messageLogFactory.getMessageLog(message)
+                        def logging = message.getProperty("EnablePayloadLogging")
+                        if (messageLog != null && logging == "true") {
+                            messageLog.addAttachmentAsString("Price list", message.getBody(String), "text/xml")
+                        }
+                        message.setHeader("Authorization", "Bearer " + message.getProperty("PricingToken"))
+                        return message
+                    }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1208
+      description: "Pricing replication: bearer token from the token step"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: cpi_rules, rule: hardcoded_credential }
+---
+id: G-CPI-013
+title: The exception subprocess is removed from the integration process
+module: cpi
+class: missing_exception_subprocess
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta: { extends: 1, iflow: { version: 2.1.0, steps: [{ id: SubProcess_1, remove: true }] } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: MARCO
+      ticket: SD-1209
+      description: "Pricing replication: simplify the process"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: cpi_rules, rule: missing_exception_subprocess, severity: WARN, ref: process:Process_1 }
+---
+id: G-CPI-014
+title: A local process without its own exception subprocess is covered by the main one
+module: cpi
+class: missing_exception_subprocess
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              steps:
+                - id: CallActivity_4
+                  name: Convert currencies
+                  activityType: ProcessCallElement
+                  properties: { processId: Process_2 }
+                - id: CallActivity_5
+                  name: Look up the rate
+                  process: Convert currencies
+                  activityType: Enricher
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1210
+      description: "Pricing replication: convert currencies in a local process"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: cpi_rules, rule: missing_exception_subprocess }
+---
+id: G-CPI-015
+title: CSRF protection switched off for PRD through a parameter
+module: cpi
+class: csrf_disabled
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              parameters: { CsrfProtection: "1" }
+              adapters:
+                - id: MessageFlow_1
+                  properties: { xsrfProtection: "{{CsrfProtection}}" }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1211
+      description: "Pricing replication: CSRF per tenant"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+  state:
+    K4P:
+      integration:
+        parameters:
+          Pricing_Replication: { CsrfProtection: "0" }
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: cpi_rules, rule: csrf_disabled, severity: WARN, ref: adapter:MessageFlow_1 }
+---
+id: G-CPI-016
+title: The pricing receiver's timeout is set to 0, which waits forever
+module: cpi
+class: no_timeout
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              adapters:
+                - id: MessageFlow_2
+                  properties: { httpRequestTimeout: "0" }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: MARCO
+      ticket: SD-1212
+      description: "Pricing replication: large price lists time out"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: cpi_rules, rule: no_timeout, severity: WARN, ref: adapter:MessageFlow_2 }
+---
+id: G-CPI-017
+title: A looping process call polls the release status with no iteration limit
+module: cpi
+class: unbounded_retry
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              steps:
+                - id: CallActivity_6
+                  name: Poll the release status
+                  activityType: ProcessCallElement
+                  properties: { processId: Process_2 }
+                  loop: { condition: "${property.ReleaseStatus} != 'RELEASED'" }
+                - id: ServiceTask_2
+                  name: Read the release status
+                  element: serviceTask
+                  process: Read release status
+                  activityType: ExternalCall
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1213
+      description: "Pricing replication: wait for the release"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: cpi_rules, rule: unbounded_retry, severity: WARN, ref: step:CallActivity_6 }
+---
+id: G-CPI-018
+title: A JMS sender retries failed messages without a dead-letter queue
+module: cpi
+class: unbounded_retry
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              adapters:
+                - id: MessageFlow_4
+                  type: JMS
+                  direction: sender
+                  participant: PriceQueue
+                  properties:
+                    {
+                      QueueName_inbound: kestrel.pricing.in,
+                      useDeadLetterQueue: "0",
+                      componentVersion: "1.3",
+                    }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1214
+      description: "Pricing replication: decouple with a JMS queue"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: cpi_rules, rule: unbounded_retry, severity: WARN, ref: adapter:MessageFlow_4 }
+---
+id: G-CPI-019
+title: HTTP receiver version 1.6 is older than K4P's oldest supported 1.10
+module: cpi
+class: deprecated_adapter
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              adapters:
+                - id: MessageFlow_2
+                  properties: { componentVersion: "1.6" }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: MARCO
+      ticket: SD-1215
+      description: "Pricing replication: rebuilt from the 2019 template"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: cpi_rules, rule: deprecated_adapter, severity: WARN, ref: adapter:MessageFlow_2 }
+---
+id: G-CPI-020
+title: A script evaluates a discount rule read from the message
+module: cpi
+class: groovy_dynamic_eval
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              steps:
+                - id: CallActivity_7
+                  name: Apply the discount rule
+                  activityType: Script
+                  properties: { script: ApplyRule.groovy, scriptFunction: processData }
+              scripts:
+                - path: src/main/resources/script/ApplyRule.groovy
+                  source: |
+                    import com.sap.gateway.ip.core.customdev.util.Message
+
+                    def Message processData(Message message) {
+                        def rule = message.getProperty("DiscountRule")
+                        def discount = Eval.x(message.getProperty("Price"), rule)
+                        message.setProperty("Discount", discount)
+                        return message
+                    }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1216
+      description: "Pricing replication: configurable discount rules"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - {
+        check: cpi_rules,
+        rule: groovy_dynamic_eval,
+        severity: BLOCK,
+        ref: script:src/main/resources/script/ApplyRule.groovy,
+        line: 5,
+      }
+---
+id: G-CPI-021
+title: A script loops with no way out
+module: cpi
+class: groovy_unbounded_loop
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              steps:
+                - id: CallActivity_7
+                  name: Wait for the release
+                  activityType: Script
+                  properties: { script: WaitForRelease.groovy, scriptFunction: processData }
+              scripts:
+                - path: src/main/resources/script/WaitForRelease.groovy
+                  source: |
+                    import com.sap.gateway.ip.core.customdev.util.Message
+
+                    def Message processData(Message message) {
+                        def attempts = 0
+                        while (true) {
+                            attempts++
+                            message.setProperty("Attempts", attempts)
+                        }
+                        return message
+                    }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: MARCO
+      ticket: SD-1217
+      description: "Pricing replication: wait until the list is released"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - {
+        check: cpi_rules,
+        rule: groovy_unbounded_loop,
+        severity: WARN,
+        ref: script:src/main/resources/script/WaitForRelease.groovy,
+        line: 5,
+      }
+---
+id: G-CPI-022
+title: A script writes the customer's email address to the message log
+module: cpi
+class: groovy_personal_data_log
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              steps:
+                - id: CallActivity_7
+                  name: Log the customer
+                  activityType: Script
+                  properties: { script: LogCustomer.groovy, scriptFunction: processData }
+              scripts:
+                - path: src/main/resources/script/LogCustomer.groovy
+                  source: |
+                    import com.sap.gateway.ip.core.customdev.util.Message
+
+                    def Message processData(Message message) {
+                        def messageLog = messageLogFactory.getMessageLog(message)
+                        def customer = new groovy.json.JsonSlurper().parseText(message.getBody(String))
+                        messageLog?.setStringProperty("Customer", customer.email)
+                        return message
+                    }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1218
+      description: "Pricing replication: customer-specific prices"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - {
+        check: cpi_rules,
+        rule: groovy_personal_data_log,
+        severity: WARN,
+        ref: script:src/main/resources/script/LogCustomer.groovy,
+        line: 6,
+      }
+---
+id: G-CPI-023
+title: An XPath evaluation, a log label and a bounded loop are not risky Groovy
+module: cpi
+class: groovy_dynamic_eval
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              steps:
+                - id: CallActivity_7
+                  name: Check the totals
+                  activityType: Script
+                  properties: { script: CheckTotals.groovy, scriptFunction: processData }
+              scripts:
+                - path: src/main/resources/script/CheckTotals.groovy
+                  source: |
+                    import com.sap.gateway.ip.core.customdev.util.Message
+                    import javax.xml.xpath.XPathFactory
+                    import org.xml.sax.InputSource
+
+                    def Message processData(Message message) {
+                        def messageLog = messageLogFactory.getMessageLog(message)
+                        def xPath = XPathFactory.newInstance().newXPath()
+                        def total = xPath.evaluate("sum(//amount)", new InputSource(new StringReader(message.getBody(String))))
+                        messageLog?.setStringProperty("Email notification", "queued")
+                        def tries = 0
+                        while (true) {
+                            tries++
+                            if (tries >= 3) break
+                        }
+                        message.setProperty("Total", total)
+                        return message
+                    }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: MARCO
+      ticket: SD-1219
+      description: "Pricing replication: check list totals"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: cpi_rules, rule: groovy_dynamic_eval }
+    - { check: cpi_rules, rule: groovy_unbounded_loop }
+    - { check: cpi_rules, rule: groovy_personal_data_log }
+---
+id: G-CPI-024
+title: A new receiver's endpoint parameter has no value for PRD
+module: cpi
+class: parameter_missing
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              adapters:
+                - id: MessageFlow_5
+                  type: HTTP
+                  direction: receiver
+                  participant: PriceArchive
+                  properties:
+                    httpAddressWithoutQuery: "{{ArchiveEndpoint}}"
+                    httpMethod: POST
+                    authenticationMethod: Basic
+                    credentialName: PRICING_ARCHIVE
+                    httpRequestTimeout: "60000"
+                    componentVersion: "1.16"
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1220
+      description: "Pricing replication: archive sent price lists"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: cpi_rules, rule: parameter_missing, severity: BLOCK, ref: param:ArchiveEndpoint }
+---
+id: G-CPI-025
+title: PRD's endpoint still holds the sample configuration's placeholder
+module: cpi
+class: parameter_missing
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta: { extends: 1, iflow: { version: 2.1.0 } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: PRIYA
+      ticket: SD-1200
+      description: "Pricing replication: EUR and USD price lists"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+  state:
+    K4P:
+      integration:
+        parameters:
+          Pricing_Replication: { PricingEndpoint: "<https://host:port/api/prices>" }
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: BLOCK
+  findings:
+    - { check: cpi_rules, rule: parameter_missing, severity: BLOCK, ref: param:PricingEndpoint }
+---
+id: G-CPI-026
+title: A timeout parameter set to text for PRD
+module: cpi
+class: parameter_invalid
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              parameters: { PricingTimeout: "60000" }
+              adapters:
+                - id: MessageFlow_2
+                  properties: { httpRequestTimeout: "{{PricingTimeout}}" }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: MARCO
+      ticket: SD-1221
+      description: "Pricing replication: timeout per tenant"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+  state:
+    K4P:
+      integration:
+        parameters:
+          Pricing_Replication: { PricingTimeout: 60s }
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - { check: cpi_rules, rule: parameter_invalid, severity: WARN, ref: param:PricingTimeout }
+---
+id: G-CPI-027
+title: A new currency mapping no regression case runs
+module: cpi
+class: mapping_without_regression
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow:
+              version: 2.1.0
+              mappings: [src/main/resources/mapping/PriceList.mmap, src/main/resources/mapping/Currency.mmap]
+              hashes: { src/main/resources/mapping/Currency.mmap: 51c0d7e2a94b3f68 }
+              steps:
+                - id: CallActivity_9
+                  name: Map currencies
+                  activityType: Mapping
+                  properties: { mappinguri: src/main/resources/mapping/Currency.mmap }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1222
+      description: "Pricing replication: currency codes for the pricing service"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: WARN
+  findings:
+    - {
+        check: cpi_rules,
+        rule: mapping_without_regression,
+        severity: WARN,
+        ref: mapping:src/main/resources/mapping/Currency.mmap,
+      }
+---
+id: G-CPI-028
+title: A changed mapping that a regression case covers
+module: cpi
+class: mapping_without_regression
+extends: kestrel-integration
+landscape:
+  objects:
+    - key: IFLW:Pricing_Replication
+      versions:
+        - v: 2
+          meta:
+            extends: 1
+            iflow: { version: 2.1.0, hashes: { src/main/resources/mapping/PriceList.mmap: 9b81c2d47a3e0f12 } }
+  transports:
+    - id: com.kestrel.pricing
+      kind: iflow
+      author: LENA
+      ticket: SD-1223
+      description: "Pricing replication: map the price unit"
+      items: [{ key: IFLW:Pricing_Replication, v: 2 }]
+review: { change: com.kestrel.pricing, target: K4P }
+expected:
+  decision: PASS
+  forbid:
+    - { check: cpi_rules, rule: mapping_without_regression }

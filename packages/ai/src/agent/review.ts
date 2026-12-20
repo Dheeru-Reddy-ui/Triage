@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import {
+  type ChangeSet,
   type GateResult,
+  isIntegrationChange,
   type Landscape,
   type LandscapeIndex,
   type ReviewRequest,
@@ -39,7 +41,15 @@ export interface ScreenFlag {
 }
 
 export type ReviewEvent =
-  | { type: "gate"; decision: GateDecision; rc: number; findings: number; ms: number }
+  | {
+      type: "gate";
+      decision: GateDecision;
+      rc: number;
+      findings: number;
+      ms: number;
+      /** What was reviewed: a transport (the 14 checks), an iFlow package or an MTA (the CPI and BTP rules). */
+      kind: ChangeSet["kind"];
+    }
   | { type: "screen"; flags: ScreenFlag[]; engine: string }
   | AgentEvent
   | { type: "validated"; kept: number; droppedClaims: number; droppedCitations: number }
@@ -70,6 +80,8 @@ export interface AiPart {
 
 export interface ReviewOutcome {
   change: string;
+  /** A transport, an iFlow package or an MTA (absent in reviews stored before P11: a transport). */
+  kind?: ChangeSet["kind"] | undefined;
   target: string;
   decision: GateDecision;
   rc: number;
@@ -222,6 +234,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
     rc: gate.rc,
     findings: gate.findings.length,
     ms: Math.round(performance.now() - gateStarted),
+    kind: ctx.change.kind,
   });
   const flags = await screenChange(ctx, opts.guard);
   emit({ type: "screen", flags, engine: opts.guard?.url ? "prompt-guard-2 + patterns" : "patterns" });
@@ -229,6 +242,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
   const hash = stateHash(ctx);
   const base = {
     change: gate.change,
+    kind: ctx.change.kind,
     target: gate.target,
     rc: gate.rc,
     gate,
@@ -236,18 +250,27 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
     diffs: diffsOf(ctx),
     stateHash: hash,
   };
-  const offline = (reason: string): ReviewOutcome => {
+  const offline = (
+    reason: string,
+    basis = "deterministic checks only (AI explanation unavailable)",
+  ): ReviewOutcome => {
     emit({ type: "offline", reason });
     return {
       ...base,
       decision: gate.decision,
       needsHuman: false,
-      basis: "deterministic checks only (AI explanation unavailable)",
+      basis,
       ai: offlineExplanation(gate, reason),
       tools: evidence.tools.map(({ text: _, ...t }) => t),
       durationMs: Math.round(performance.now() - started),
     };
   };
+  // iFlow packages and MTAs: the CPI rules and the MTA and contract diffs decide; the agent's tools read ABAP.
+  if (isIntegrationChange(ctx.change))
+    return offline(
+      "the review agent reads ABAP; iFlow packages and MTAs are decided by the CPI rules and the MTA and OData contract diffs",
+      "deterministic CPI and BTP rules (the agent reviews ABAP changes)",
+    );
   if (!opts.router) return offline(opts.offlineReason ?? "no model provider is configured");
 
   const env: ToolEnv = {

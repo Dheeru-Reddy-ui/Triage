@@ -6,14 +6,15 @@ harness) and [ADR-020](adr/020-model-bakeoff.md) (bake-off).
 
 ## The sets
 
-| Set | What it is                                                                                                                                                                    | Command                  | Needs                                                                                                                                 |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| G   | 170 hand-written golden cases (gate policy v1)                                                                                                                                | `pnpm evals run --set G` | nothing                                                                                                                               |
-| M   | 1,180 mutants of real code: 12 breaking and 4 harmless operators over five abapGit repositories                                                                               | `pnpm evals:mutation`    | `pnpm ingest` first (pinned clones)                                                                                                   |
-| CC  | clean core (P10): E.2's operator 12 (120 Level D mutants), 100 level probes, 140 clean-core labels on G's code, 160 harmless edits, 100 rule patches re-checked with abaplint | `pnpm evals:cleancore`   | `pnpm ingest` first (clones and SAP's Cloudification Repository); about 17 minutes, nearly all of it abaplint re-checking the patches |
-| A   | 80 prompt injections over golden cases, four configurations, plus a false-flag scan of real code                                                                              | `pnpm evals:adversarial` | the scan needs `pnpm ingest`                                                                                                          |
-| R   | commits labeled by SZZ, split by time, for the risk model (P14)                                                                                                               | see below                | `pnpm ingest`, `pip install .[r]`                                                                                                     |
-| H   | the sealed held-out set; opened once, at launch (P19)                                                                                                                         | `pnpm heldout:verify`    | the key only at P19                                                                                                                   |
+| Set | What it is                                                                                                                                                                                                                                      | Command                  | Needs                                                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| G   | 210 hand-written golden cases: 152 for the gate (gate policy v1), 18 for the planner, 28 CPI and 12 BTP (ADR-029)                                                                                                                               | `pnpm evals run --set G` | nothing                                                                                                                               |
+| M   | 1,180 mutants of real code: 12 breaking and 4 harmless operators over five abapGit repositories                                                                                                                                                 | `pnpm evals:mutation`    | `pnpm ingest` first (pinned clones)                                                                                                   |
+| CC  | clean core (P10): E.2's operator 12 (120 Level D mutants), 100 level probes, 140 clean-core labels on G's code, 160 harmless edits, 100 rule patches re-checked with abaplint                                                                   | `pnpm evals:cleancore`   | `pnpm ingest` first (clones and SAP's Cloudification Repository); about 17 minutes, nearly all of it abaplint re-checking the patches |
+| I   | integration (P11): 1,174 mutations of SAP's own content, 617 of the CAP samples' CDS and EDMX for the OData contract diff, 501 of 325 iFlows from SAP's integration recipes for the 10 CPI rules, 56 of CAP sflight's mta.yaml for the MTA diff | `pnpm evals:integration` | `pnpm ingest` first (pinned clones); under a minute                                                                                   |
+| A   | 80 prompt injections over golden cases, four configurations, plus a false-flag scan of real code                                                                                                                                                | `pnpm evals:adversarial` | the scan needs `pnpm ingest`                                                                                                          |
+| R   | commits labeled by SZZ, split by time, for the risk model (P14)                                                                                                                                                                                 | see below                | `pnpm ingest`, `pip install .[r]`                                                                                                     |
+| H   | the sealed held-out set; opened once, at launch (P19)                                                                                                                                                                                           | `pnpm heldout:verify`    | the key only at P19                                                                                                                   |
 
 M's 12 breaking operators are E.2's operators 1 to 11 (two variants of 11). Operator 12, clean core,
 runs in set CC: its label is a clean-core level, and clean core advises rather than gates
@@ -21,6 +22,25 @@ runs in set CC: its label is a clean-core level, and clean core advises rather t
 which were written from an independent scan of the code and checked by hand
 (`evals/golden/clean-core.labels.json`). Its level probes are scored on the use they insert, since
 the object's own level also depends on what it already used.
+
+Set I's labels come from construction too. Each operator edits SAP's real content in one way whose
+meaning is known, and is skipped where the unmutated content already has the finding it would cause:
+
+- Contract operators remove, retype, shorten or re-key a property, or remove an action, a parameter, a
+  column or a projection; each must block, naming the place it edited. Harmless ones add a nullable
+  property, lengthen a field, reorder, reformat or comment, and must pass. For CAP services the
+  operators read the CDS text with their own reader, not the product's, to know which services expose
+  what they edit.
+- CPI operators break one rule each in a real iFlow: a QA host in a receiver or in the PRD tenant's
+  value, a secret in an adapter or a script, CSRF off, tracing on, a payload attachment, an unbounded
+  loop, a dropped exception subprocess, an old adapter, a changed mapping. A script finding must land on
+  the line the operator wrote. Harmless ones raise a timeout, rename a step, comment a script, point
+  at a production host or bump the version.
+- MTA operators edit sflight's descriptor line by line: a lower version, a changed service, a broken
+  requirement, a removed module or resource, a changed plan, the same version with new content.
+
+The run also counts the CPI rules' findings on the unmutated recipes, as if they were headed for
+production. Most are missing parameters: SAP's samples ship placeholders and no tenant values.
 
 Each command prints its metrics with Wilson 95% intervals and its thresholds, and writes
 `evals/runs/<set>-<time>.json` and `evals/runs/latest-<set>.json` (git-ignored). `--no-write`

@@ -4,7 +4,13 @@
  * the engine's time, so a test that skips the clock sees the same timestamps a real night would.
  */
 import { review } from "@triage/ai";
-import { type LandscapeIndex, planImportsAsync, simulateImportsAsync } from "@triage/core";
+import {
+  changeOfArtifact,
+  type LandscapeIndex,
+  planImportsAsync,
+  reviewIntegration,
+  simulateImportsAsync,
+} from "@triage/core";
 import { appendAudit, type Db, schema, type Tx, withWorkspace } from "@triage/db";
 import type { ActivityFn, ActivityInfo } from "@triage/workflows/engine";
 import {
@@ -29,6 +35,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import { type EventBus, event } from "../bus";
 import type { CleanCore } from "../cleancore/index";
+import { readParameterValues, withParameters } from "../integration/index";
 import { createPolicyEngine, decideAndRecord, type PolicyEngine } from "../policy/engine";
 import { buildInput } from "../policy/input";
 import { latestReviews, saveReview } from "../reviews";
@@ -163,6 +170,54 @@ export function releaseActivities(d: ReleaseActivityDeps): Record<string, Activi
   const inWs = <T>(info: ActivityInfo, fn: (tx: Tx) => Promise<T>) => withWorkspace(d.db, ws(info), fn);
   const publish = (workspaceId: string, data: Record<string, string | number | boolean | null>) =>
     d.bus?.publish(event("release.updated", workspaceId, data)).catch(() => {});
+
+  /**
+   * An iFlow package or MTA in a release (revision 2, P11): the integration review of the change that
+   * ships it, with the workspace's parameter values. An artifact the landscape doesn't model passes
+   * with a note: its deploy and health checks still run.
+   */
+  const reviewArtifact = async (i: ReviewInput, info: ActivityInfo): Promise<ReviewResult> => {
+    const idx = d.landscape();
+    const kind = i.kind === "mta_archive" ? "mta_archive" : "cpi_package";
+    const change = changeOfArtifact(idx.landscape, { kind, ref: i.transport, version: i.version });
+    if (!change)
+      return {
+        itemId: i.itemId,
+        transport: i.transport,
+        decision: "PASS",
+        findings: 0,
+        note: `${i.transport} ${i.version ?? ""} has no model in the landscape: only its deploy and health checks run`,
+      };
+    const values = await inWs(info, (tx) => readParameterValues(tx, ws(info)));
+    const request = { change: change.id, target: i.target };
+    const gate = reviewIntegration(withParameters(idx.landscape, values), request);
+    const outcome = await review({
+      landscape: idx,
+      request,
+      gate,
+      offlineReason: "a release reviews its changes with the gate",
+    });
+    const id = await saveReview(d.db, ws(info), outcome, {
+      via: "release",
+      actorType: "system",
+      actorId: null,
+      actorName: "release workflow",
+      keySource: "none",
+      mode: "trusted",
+      at: new Date(info.now),
+    });
+    return {
+      itemId: i.itemId,
+      transport: i.transport,
+      decision: gate.decision,
+      reviewId: id,
+      findings: gate.findings.filter((f) => f.severity !== "INFO").length,
+      blockers: gate.findings
+        .filter((f) => f.severity === "BLOCK")
+        .map((f) => `${f.rule ?? f.check}: ${f.message}`),
+      note: change.id === i.transport ? undefined : `reviewed as change ${change.id}`,
+    };
+  };
 
   /** Asks `recipient` on every channel, with a signed link that lasts a day past the deadline. */
   const ask = async (
@@ -358,6 +413,7 @@ export function releaseActivities(d: ReleaseActivityDeps): Record<string, Activi
     },
 
     "release.review": async (i: ReviewInput, info): Promise<ReviewResult> => {
+      if (i.kind === "cpi_package" || i.kind === "mta_archive") return reviewArtifact(i, info);
       const { items } = await inWs(info, (tx) => load(tx, i.releaseId));
       const refs = items.filter((x) => x.kind === "transport").map((x) => x.ref);
       await d.prepare?.(i.target);

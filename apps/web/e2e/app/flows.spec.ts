@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { waitForVerdict } from "../helpers";
+import { firstChange, waitForVerdict } from "../helpers";
 
 /** The shell's own flows: the persona switcher, the command palette, shortcuts and the theme. */
 
@@ -75,10 +75,14 @@ test("the command palette finds a change and opens it", async ({ page }) => {
 test("g-prefixed shortcuts move between screens, j and k move through a list", async ({ page }) => {
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Ready for K4P?" })).toBeVisible();
-  await page.keyboard.press("g");
-  await page.keyboard.press("c");
-  await expect(page).toHaveURL(/\/app\/changes$/);
-  await expect(page.getByRole("link", { name: "K4DK900231" }).first()).toBeVisible();
+  // The heading is in the server's HTML, so it can show before the shortcuts listen: keys pressed
+  // then go nowhere, as they would for anyone. Press again until the page answers.
+  await expect(async () => {
+    await page.keyboard.press("g");
+    await page.keyboard.press("c");
+    await expect(page).toHaveURL(/\/app\/changes$/, { timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(firstChange(page)).toBeVisible();
   await page.keyboard.press("j");
   await page.keyboard.press("j");
   const focused = await page.evaluate(() => document.activeElement?.getAttribute("href"));

@@ -4,6 +4,7 @@ import { mountAccount } from "./account";
 import { type AuditApiDeps, mountAudit } from "./audit";
 import { type CleanCoreApiDeps, mountCleanCore } from "./cleancore";
 import { mountEvents } from "./events";
+import { mountIntegration } from "./integration";
 import { type LandscapeSource, landscapeSource, mountLandscape } from "./landscape";
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
 import { mountPolicies, type PolicyApiDeps } from "./policies";
@@ -14,8 +15,8 @@ import { mountReviews, type ReviewDeps } from "./reviews";
  * The public API (/v1, OpenAPI 3.1 generated from zod): health, service metadata, the OpenAPI
  * document, accounts and tokens (P6), reviews (P4, P6), the eval report (P5), and the landscape,
  * dashboard, release preview and workspace events (P7), releases, the calendar, approval channels
- * and Slack's button presses (P8), and the audit log with its anchors (P9). Better Auth serves
- * /api/auth.
+ * and Slack's button presses (P8), the audit log with its anchors (P9), the clean-core advisor
+ * (P10), and the Integration Suite and BTP governance (P11). Better Auth serves /api/auth.
  */
 
 export const API_VERSION = "0.4.0";
@@ -145,6 +146,7 @@ export function createApp(options: AppOptions = {}) {
     const land = options.land ?? landscapeSource(options.reviews);
     mountLandscape(app, land, platform);
     mountReviews(app, options.reviews, platform, land);
+    mountIntegration(app, platform, land);
     if (options.releases) mountReleases(app, platform, land, options.releases);
     if (options.cleanCore)
       mountCleanCore(app, platform, land, { ...options.cleanCore, version: API_VERSION });

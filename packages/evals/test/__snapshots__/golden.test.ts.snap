@@ -2099,6 +2099,480 @@ exports[`golden set G > G-ABAP-208: A method call on an object built by a factor
 }
 `;
 
+exports[`golden set G > G-BTP-001: The MTA is rebuilt from an old branch with a lower version 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | mta_diff | version_lower | MTAR:kestrel.pricing |  | version | Version 1.3.9 is lower than the deployed 1.4.0: the deployer's default version rule (SAME_HIGHER) rejects it | version_lower|version | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-002: A new module ships under the version already deployed 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | mta_diff | version_same | MTAR:kestrel.pricing |  | version | Version 1.4.0 is already deployed with different content: history and rollback can't tell the two apart | version_same|version | ",
+    "INFO | mta_diff | module_added | MTAR:kestrel.pricing |  | modules/kestrel-pricing-jobs | Module kestrel-pricing-jobs (nodejs) is added | module_added|modules/kestrel-pricing-jobs | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-003: The XSUAA instance changes plan from application to broker 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | mta_diff | service_plan_changed | MTAR:kestrel.pricing |  | resources/kestrel-pricing-uaa/service-plan | Resource kestrel-pricing-uaa (xsuaa) changes plan from application to broker: the deployer updates the instance in place, which only works if the service allows that plan change | service_plan_changed|resources/kestrel-pricing-uaa/service-plan | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-004: The database resource moves from HANA to PostgreSQL in place 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | mta_diff | service_changed | MTAR:kestrel.pricing |  | resources/kestrel-pricing-db/service | Resource kestrel-pricing-db changes its service from hana to postgresql-db: an existing instance can't change its service, so the deploy fails | service_changed|resources/kestrel-pricing-db/service | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-005: A scope is removed while the admin role template still references it 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | mta_diff | scope_removed | MTAR:kestrel.pricing |  | resources/kestrel-pricing-uaa/scopes/$XSAPPNAME.PriceAdmin | Scope $XSAPPNAME.PriceAdmin is removed, but a role template still references it: XSUAA rejects the update | scope_removed|resources/kestrel-pricing-uaa/scopes/$XSAPPNAME.PriceAdmin | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-006: The service requires an audit log resource the descriptor never defines 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | mta_diff | requirement_unresolved | MTAR:kestrel.pricing |  | modules/kestrel-pricing-srv/requires/kestrel-pricing-auditlog | modules/kestrel-pricing-srv requires kestrel-pricing-auditlog, which no resource defines and no module provides: the deploy fails | requirement_unresolved|modules/kestrel-pricing-srv/requires/kestrel-pricing-auditlog | ",
+    "INFO | mta_diff | binding_added | MTAR:kestrel.pricing |  | modules/kestrel-pricing-srv/requires/kestrel-pricing-auditlog | Module kestrel-pricing-srv now requires kestrel-pricing-auditlog | binding_added|modules/kestrel-pricing-srv/requires/kestrel-pricing-auditlog | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-007: An audit log service is added and bound, additions only 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | mta_diff | binding_added | MTAR:kestrel.pricing |  | modules/kestrel-pricing-srv/requires/kestrel-pricing-auditlog | Module kestrel-pricing-srv now requires kestrel-pricing-auditlog | binding_added|modules/kestrel-pricing-srv/requires/kestrel-pricing-auditlog | ",
+    "INFO | mta_diff | resource_added | MTAR:kestrel.pricing |  | resources/kestrel-pricing-auditlog | Resource kestrel-pricing-auditlog is added (auditlog oauth2) | resource_added|resources/kestrel-pricing-auditlog | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-008: The service projection now leaves out a field consumers read 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | odata_contract | property_removed | EDMX:PricingService |  | PricingService/PriceItems.unit | PriceItems.unit is removed | property_removed|PricingService|PriceItems.unit | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-009: The material field is shortened from 40 to 18 characters 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | odata_contract | type_narrowed | EDMX:PricingService |  | PricingService/PriceItems.material | PriceItems.material narrows its maxLength from 40 to 18 | type_narrowed|PricingService|PriceItems.material | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-010: Price items are keyed by material instead of their ID 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | odata_contract | key_changed | EDMX:PricingService |  | PricingService/PriceItems | PriceItems changes its key from (ID) to (material) | key_changed|PricingService|PriceItems | ",
+    "BLOCK | odata_contract | property_removed | EDMX:PricingService |  | PricingService/PriceItems.ID | PriceItems.ID is removed | property_removed|PricingService|PriceItems.ID | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-011: The priceFor function loses its currency parameter 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | odata_contract | parameter_removed | EDMX:PricingService |  | PricingService/priceFor(currency) | Parameter currency of priceFor is removed: callers that send it fail | parameter_removed|PricingService|priceFor(currency) | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-BTP-012: The S/4HANA service gains an optional field and a longer description 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [
+    "INFO | odata_contract | type_widened | EDMX:ZKST_PRICE_SRV |  | ZKST_PRICE_SRV/PriceConditions.Description | PriceConditions.Description widens its maxLength from 40 to 80 | type_widened|ZKST_PRICE_SRV|PriceConditions.Description | ",
+    "INFO | odata_contract | property_added | EDMX:ZKST_PRICE_SRV |  | ZKST_PRICE_SRV/PriceConditions.PriceGroup | PriceConditions.PriceGroup is added | property_added|ZKST_PRICE_SRV|PriceConditions.PriceGroup | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-001: Demo: the PRD values point at the QA host and switch payload logging on 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | non_production_endpoint | IFLW:Pricing_Replication |  | adapter:MessageFlow_2 | HTTP receiver PricingService calls pricing-qa.kestrel.internal, a non-production host, in a package headed for K4P (from {{PricingEndpoint}} for K4P) | non_production_endpoint|npe|MessageFlow_2|pricing-qa.kestrel.internal | ",
+    "BLOCK | cpi_rules | payload_logging | IFLW:Pricing_Replication | 8 | script:src/main/resources/script/LogPayload.groovy | src/main/resources/script/LogPayload.groovy attaches the payload to the message processing log in step Log payload, and EnablePayloadLogging is true for K4P (from {{EnablePayloadLogging}}: set it off in the parameter manager) | payload_logging|attach|src/main/resources/script/LogPayload.groovy|8 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-002: Demo, fixed: PRD's endpoint and logging switch set in the parameter manager 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-003: A receiver address written into the adapter points at the dev system 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | non_production_endpoint | IFLW:Pricing_Replication |  | adapter:MessageFlow_2 | HTTP receiver PricingService calls pricing-dev.kestrel.internal, a non-production host, in a package headed for K4P | non_production_endpoint|npe|MessageFlow_2|pricing-dev.kestrel.internal | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-004: Payload logging on in the QA tenant is a warning, not a block 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | payload_logging | IFLW:Pricing_Replication | 8 | script:src/main/resources/script/LogPayload.groovy | src/main/resources/script/LogPayload.groovy attaches the payload to the message processing log in step Log payload, and EnablePayloadLogging is true for K4Q (from {{EnablePayloadLogging}}: set it off in the parameter manager) | payload_logging|attach|src/main/resources/script/LogPayload.groovy|8 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-005: The PRD value names a load-test box the landscape lists as non-production 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | non_production_endpoint | IFLW:Pricing_Replication |  | adapter:MessageFlow_2 | HTTP receiver PricingService calls perf01.kestrel.internal, a non-production host, in a package headed for K4P (from {{PricingEndpoint}} for K4P) | non_production_endpoint|npe|MessageFlow_2|perf01.kestrel.internal | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-006: A production host on the .dev domain is not a test system 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-007: Server trace switched on in the iFlow's runtime configuration 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | payload_logging | IFLW:Pricing_Replication |  | iflow | Server trace is switched on: every message's payload is kept in the trace | payload_logging|trace | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-008: A script attaches the payload to the log with no switch around it 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | payload_logging | IFLW:Pricing_Replication | 7 | script:src/main/resources/script/LogPayload.groovy | src/main/resources/script/LogPayload.groovy attaches the payload to the message processing log in step Log payload, and nothing switches it off for K4P | payload_logging|attach|src/main/resources/script/LogPayload.groovy|7 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-009: A message broker password typed into the AMQP receiver 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | hardcoded_credential | IFLW:Pricing_Replication |  | adapter:MessageFlow_3 | AMQP receiver PriceEvents has a credential written into property password: keep it in the tenant's security material and reference its alias | hardcoded_credential|cred|adapter:MessageFlow_3|password | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-010: A constant API key set as a header in a Content Modifier 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | hardcoded_credential | IFLW:Pricing_Replication |  | step:CallActivity_1 | Step Set switches sets x-api-key to a constant credential: keep it in the tenant's security material | hardcoded_credential|cred|step:CallActivity_1|row|x-api-key | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-011: The archive ships a value for the broker password parameter 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | hardcoded_credential | IFLW:Pricing_Replication |  | param:BrokerPassword | The archive ships a value for {{BrokerPassword}}, which holds a credential: anyone with the package has it | hardcoded_credential|cred|param|BrokerPassword | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-012: A credential alias and harmless string literals are not secrets 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-013: The exception subprocess is removed from the integration process 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | missing_exception_subprocess | IFLW:Pricing_Replication |  | process:Process_1 | Integration process Integration Process has no exception subprocess: a failing message ends without handling, alerting or a clean response | missing_exception_subprocess|exc|Process_1 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-014: A local process without its own exception subprocess is covered by the main one 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-015: CSRF protection switched off for PRD through a parameter 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | csrf_disabled | IFLW:Pricing_Replication |  | adapter:MessageFlow_1 | HTTPS sender Commerce has CSRF protection off (from {{CsrfProtection}} for K4P): a browser with a session can be made to post to it | csrf_disabled|csrf|MessageFlow_1 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-016: The pricing receiver's timeout is set to 0, which waits forever 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | no_timeout | IFLW:Pricing_Replication |  | adapter:MessageFlow_2 | HTTP receiver PricingService waits forever: httpRequestTimeout is 0 | no_timeout|timeout|MessageFlow_2|httpRequestTimeout | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-017: A looping process call polls the release status with no iteration limit 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | unbounded_retry | IFLW:Pricing_Replication |  | step:CallActivity_6 | Looping process call Poll the release status has no maximum number of iterations: if its condition never turns false, it loops forever | unbounded_retry|loop|CallActivity_6 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-018: A JMS sender retries failed messages without a dead-letter queue 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | unbounded_retry | IFLW:Pricing_Replication |  | adapter:MessageFlow_4 | JMS sender PriceQueue retries without a dead-letter queue: a message that keeps failing is retried until it expires | unbounded_retry|jms|MessageFlow_4 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-019: HTTP receiver version 1.6 is older than K4P's oldest supported 1.10 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | deprecated_adapter | IFLW:Pricing_Replication |  | adapter:MessageFlow_2 | HTTP receiver PricingService uses adapter version 1.6; K4P supports 1.10 and later | deprecated_adapter|adapter|MessageFlow_2 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-020: A script evaluates a discount rule read from the message 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | groovy_dynamic_eval | IFLW:Pricing_Replication | 5 | script:src/main/resources/script/ApplyRule.groovy | src/main/resources/script/ApplyRule.groovy line 5 evaluates code or runs a command at run time (Eval.x): message content can end up executed | groovy_dynamic_eval|eval|src/main/resources/script/ApplyRule.groovy|5 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-021: A script loops with no way out 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | groovy_unbounded_loop | IFLW:Pricing_Replication | 5 | script:src/main/resources/script/WaitForRelease.groovy | src/main/resources/script/WaitForRelease.groovy line 5 loops with no way out: nothing in the loop breaks, returns or throws | groovy_unbounded_loop|loop|src/main/resources/script/WaitForRelease.groovy|5 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-022: A script writes the customer's email address to the message log 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | groovy_personal_data_log | IFLW:Pricing_Replication | 6 | script:src/main/resources/script/LogCustomer.groovy | src/main/resources/script/LogCustomer.groovy line 6 writes personal data (email) to the message processing log, where anyone who monitors messages can read it | groovy_personal_data_log|pii|src/main/resources/script/LogCustomer.groovy|6 | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-023: An XPath evaluation, a log label and a bounded loop are not risky Groovy 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-024: A new receiver's endpoint parameter has no value for PRD 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | parameter_missing | IFLW:Pricing_Replication |  | param:ArchiveEndpoint | {{ArchiveEndpoint}} has no value for K4P, and the archive ships none: the iFlow can't run there as configured | parameter_missing|param|ArchiveEndpoint | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-025: PRD's endpoint still holds the sample configuration's placeholder 1`] = `
+{
+  "cycle": undefined,
+  "decision": "BLOCK",
+  "findings": [
+    "BLOCK | cpi_rules | parameter_missing | IFLW:Pricing_Replication |  | param:PricingEndpoint | {{PricingEndpoint}} still holds the sample's placeholder for K4P: set a real value in the parameter manager | parameter_missing|param|PricingEndpoint | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-026: A timeout parameter set to text for PRD 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | parameter_invalid | IFLW:Pricing_Replication |  | param:PricingTimeout | httpRequestTimeout resolves to "60s" in K4P, which isn't a number | parameter_invalid|param|PricingTimeout | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-027: A new currency mapping no regression case runs 1`] = `
+{
+  "cycle": undefined,
+  "decision": "WARN",
+  "findings": [
+    "WARN | cpi_rules | mapping_without_regression | IFLW:Pricing_Replication |  | mapping:src/main/resources/mapping/Currency.mmap | src/main/resources/mapping/Currency.mmap is new since version 2.0.3, and no regression case runs it | mapping_without_regression|map|src/main/resources/mapping/Currency.mmap | ",
+  ],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
+exports[`golden set G > G-CPI-028: A changed mapping that a regression case covers 1`] = `
+{
+  "cycle": undefined,
+  "decision": "PASS",
+  "findings": [],
+  "order": undefined,
+  "rc": undefined,
+}
+`;
+
 exports[`golden set G > G-PLAN-001: Hero: the planner moves K4DK900224 ahead of Priya's report 1`] = `
 {
   "cycle": false,

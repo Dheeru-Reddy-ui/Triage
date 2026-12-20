@@ -10,6 +10,8 @@ import { type LandscapeIndex, type Simulation, simulateImportsAsync } from "@tri
 import { schema, type Tx } from "@triage/db";
 import type { DeployResult, ItemKind, ReleaseItem, VerifyResult } from "@triage/workflows/release";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { restoreBackup, takeBackup } from "../integration/backups";
+import { readParameterValues, withParameters } from "../integration/index";
 
 const { deployments, rollbacks } = schema;
 
@@ -54,6 +56,13 @@ export const SAMPLE_ARTIFACTS: Artifact[] = [
     title: "Price list sync (Cloud Integration)",
     baseline: { K4Q: "2.0.3", K4P: "2.0.3" },
     versions: [{ version: "2.0.3" }, { version: "2.1.0" }],
+  },
+  {
+    kind: "mta_archive",
+    ref: "kestrel.pricing",
+    title: "Pricing service (CAP on BTP)",
+    baseline: { K4Q: "1.4.0", K4P: "1.4.0" },
+    versions: [{ version: "1.4.0" }, { version: "1.5.0" }],
   },
   {
     kind: "mta_archive",
@@ -237,10 +246,33 @@ export async function deployArtifact(c: DeployContext): Promise<DeployResult> {
   if (v.deploys === false)
     return record(c, { ok: false, rc: 8, message: v.note ?? "the deploy failed", restore: { previous } });
   const what = c.item.kind === "cpi_package" ? "deployed to the tenant" : "deployed to the space";
-  return record(c, { ok: true, rc: 0, message: `${c.item.ref} ${v.version} ${what}`, restore: { previous } });
+  const deployed = await record(c, {
+    ok: true,
+    rc: 0,
+    message: `${c.item.ref} ${v.version} ${what}`,
+    restore: { previous },
+  });
+  // A copy of what it replaced, with the parameter values in effect: the rollback restores it (P11).
+  if (previous !== undefined && previous !== v.version) {
+    const values = await readParameterValues(c.tx, c.workspaceId);
+    await takeBackup(c.tx, {
+      workspaceId: c.workspaceId,
+      system: c.system,
+      kind: a.kind,
+      ref: a.ref,
+      version: previous,
+      deploymentId: deployed.deploymentId,
+      key: c.key,
+      landscape: withParameters(c.landscape.landscape, values),
+    });
+  }
+  return deployed;
 }
 
-/** Undoes one deploy: back to the object versions (ABAP) or the version (CPI, MTA) it replaced. */
+/**
+ * Undoes one deploy: back to the object versions (ABAP) or the version (CPI, MTA) it replaced, restored
+ * from the backup the deploy took. A backup that fails its hash check is not restored.
+ */
 export async function undeploy(c: {
   tx: Tx;
   workspaceId: string;
@@ -262,10 +294,13 @@ export async function undeploy(c: {
     };
   const [d] = await c.tx.select().from(deployments).where(eq(deployments.id, c.deploymentId)).limit(1);
   if (!d) throw new Error(`no deployment ${c.deploymentId}`);
+  // A CPI package or MTA goes back to the copy its deploy took, if its hash still holds (P11).
+  const backup = d.kind === "transport" ? undefined : await restoreBackup(c.tx, c.workspaceId, d.id);
+  if (backup?.intact === false) return { ok: false, restored: backup, again: false };
   const restored =
     d.kind === "transport"
       ? ((d.restore as { objects?: unknown } | null)?.objects ?? [])
-      : { version: (d.restore as { previous?: string } | null)?.previous ?? null };
+      : { version: (d.restore as { previous?: string } | null)?.previous ?? null, ...backup };
   await c.tx
     .update(deployments)
     .set({ status: "rolled_back", rolledBackAt: new Date(c.at) })

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { asPersona, cleanCoreReady, waitForVerdict } from "../helpers";
+import { asPersona, cleanCoreReady, clearParameters, firstChange, waitForVerdict } from "../helpers";
 
 /**
  * Visual snapshots of the screens in light and dark (plan P7). What changes from run to run (times,
@@ -46,7 +46,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     test("changes", async ({ page }) => {
       await page.goto("/app/changes");
-      await expect(page.getByRole("link", { name: "K4DK900231" }).first()).toBeVisible();
+      await expect(firstChange(page)).toBeVisible();
       // The rows' clean-core levels arrive after the rows (K4P's code loads first on a fresh API).
       await expect(page.getByText("Clean core being rated")).toHaveCount(0, { timeout: 120_000 });
       await expect(page).toHaveScreenshot(`changes-${scheme}.png`, { mask: [page.locator("time")] });
@@ -114,6 +114,27 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("heading", { name: "Drift radar" })).toBeVisible();
       await expect(page.locator(".react-flow__node").first()).toBeVisible();
       await expect(page).toHaveScreenshot(`landscape-${scheme}.png`, { mask: [page.locator("time")] });
+    });
+
+    test("integration", async ({ page }) => {
+      await page.goto("/app/integration?target=K4P");
+      await expect(page.getByRole("heading", { name: /SD-1057/ })).toBeVisible();
+      await expect(page).toHaveScreenshot(`integration-${scheme}.png`, {
+        fullPage: true,
+        mask: [page.locator("time")],
+      });
+    });
+
+    test("iflow", async ({ page }) => {
+      // As the tenant holds the values: the two CPI findings of the demo story.
+      await page.goto("/app/integration?target=K4P");
+      await clearParameters(page, "Pricing_Replication", "K4P", ["PricingEndpoint", "EnablePayloadLogging"]);
+      await page.goto("/app/integration/iflows/Pricing_Replication?target=K4P");
+      await expect(page.getByRole("status", { name: "Decision: Block" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`iflow-${scheme}.png`, {
+        fullPage: true,
+        mask: [page.locator("time")],
+      });
     });
 
     test("clean core", async ({ page }) => {

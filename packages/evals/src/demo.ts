@@ -1,4 +1,5 @@
-import type { ChangeSet, Landscape, RepoObject } from "@triage/core";
+import { type ChangeSet, INTEGRATION_TYPES, type Landscape, type RepoObject } from "@triage/core";
+import { prepareIntegration } from "@triage/ingest";
 import { toLandscape } from "./run/gate-eval";
 import { loadSet } from "./run/sets";
 
@@ -15,6 +16,65 @@ export const AI_ONLY_CHANGE = "K4DK900240";
  */
 export const CLEAN_CORE_SCENARIO = "G-ABAP-192";
 export const CLEAN_CORE_CHANGE = "K4DK900592";
+
+/**
+ * M6's demo (plan P11, the 1:15 beat): the hero's business change also ships G-CPI-001's iFlow
+ * package, whose values for PRD point at the QA host and switch payload logging on, and G-BTP-007's
+ * MTA, which only adds a service. The fix goes through the parameter manager (G-CPI-002).
+ */
+export const INTEGRATION_SCENARIO = "G-CPI-001";
+export const INTEGRATION_CHANGE = "com.kestrel.pricing";
+export const MTA_SCENARIO = "G-BTP-007";
+export const MTA_CHANGE = "kestrel.pricing-1.5.0";
+
+const isIntegration = (key: string) => INTEGRATION_TYPES.has(key.slice(0, 4));
+
+/** The integration scenarios' artifacts, changes and tenant state, added to the hero's landscape. */
+function withIntegration(
+  L: Landscape,
+  set: ReturnType<typeof loadSet>["scenarios"],
+  ticket: string,
+): Landscape {
+  const prepared = (id: string) => {
+    const s = set.find((x) => x.id === id);
+    if (!s) throw new Error(`the integration scenario ${id} is missing from evals/golden`);
+    return prepareIntegration(toLandscape(s));
+  };
+  const cpi = prepared(INTEGRATION_SCENARIO);
+  const mta = prepared(MTA_SCENARIO);
+  const objects = new Map<string, RepoObject>();
+  for (const o of [...cpi.objects, ...mta.objects]) {
+    if (!isIntegration(o.key)) continue;
+    const had = objects.get(o.key);
+    objects.set(
+      o.key,
+      had
+        ? {
+            ...had,
+            versions: [...had.versions, ...o.versions.filter((v) => !had.versions.some((x) => x.v === v.v))],
+          }
+        : o,
+    );
+  }
+  const change = (l: Landscape, id: string): ChangeSet => {
+    const c = l.transports.find((t) => t.id === id);
+    if (!c) throw new Error(`the integration scenarios have no change ${id}`);
+    return { ...c, ticket };
+  };
+  const state = Object.fromEntries(
+    Object.entries(L.state).map(([sid, st]) => {
+      const from = cpi.state[sid];
+      const own = Object.fromEntries(Object.entries(from?.objects ?? {}).filter(([k]) => isIntegration(k)));
+      return [sid, { ...st, objects: { ...st.objects, ...own }, integration: from?.integration }];
+    }),
+  );
+  return {
+    ...L,
+    objects: [...L.objects, ...objects.values()],
+    transports: [...L.transports, change(cpi, INTEGRATION_CHANGE), change(mta, MTA_CHANGE)],
+    state,
+  };
+}
 
 const DISCOUNT_RUN_V1 = `REPORT zr_sd_discount_run.
 
@@ -103,5 +163,10 @@ export function demoLandscape(root?: string): Landscape {
       ? { ...o, versions: [...o.versions.filter((v) => v.v !== postingV2.v), postingV2] }
       : o,
   );
-  return { ...L, objects: [...objects, run], transports: [...L.transports, change, inDevelopment] };
+  const heroChange = L.transports.find((t) => t.id === hero.review.change);
+  return withIntegration(
+    { ...L, objects: [...objects, run], transports: [...L.transports, change, inDevelopment] },
+    set,
+    heroChange?.ticket ?? "SD-1057",
+  );
 }

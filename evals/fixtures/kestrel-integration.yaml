@@ -1,0 +1,270 @@
+# Kestrel Retail's integration landscape (M6, P11): the three stages, each with a Cloud Integration
+# tenant and the parameter manager's values for it, and a BTP subaccount. Deployed everywhere: the
+# Pricing iFlow 2.0.3 (package com.kestrel.pricing), the pricing CAP app's MTA 1.4.0, its OData
+# service PricingService, and the S/4HANA OData V2 service ZKST_PRICE_SRV it reads conditions from.
+# Hosts are under kestrel.internal, a private name: pricing-dev and pricing-qa are the test systems,
+# pricing the production one; perf01 is a load-test box, listed for K4P. Golden cases add a version
+# 2 that extends version 1 (`meta.extends`) and say only what changed.
+kind: fixture
+id: kestrel-integration
+title: Kestrel Retail integration landscape
+landscape:
+  systems:
+    - { sid: K4D, role: DEV }
+    - { sid: K4Q, role: QAS }
+    - { sid: K4P, role: PRD }
+  state:
+    K4D:
+      objects:
+        {
+          "IFLW:Pricing_Replication": 1,
+          "MTAR:kestrel.pricing": 1,
+          "EDMX:PricingService": 1,
+          "EDMX:ZKST_PRICE_SRV": 1,
+        }
+      integration:
+        adapterMinimum: { HTTP/receiver: "1.10", HTTPS/sender: "1.4", JMS/sender: "1.2" }
+        parameters:
+          Pricing_Replication:
+            PricingEndpoint: https://pricing-dev.kestrel.internal/api/prices
+            PricingCredential: PRICING_DEV
+            EnablePayloadLogging: "true"
+    K4Q:
+      objects:
+        {
+          "IFLW:Pricing_Replication": 1,
+          "MTAR:kestrel.pricing": 1,
+          "EDMX:PricingService": 1,
+          "EDMX:ZKST_PRICE_SRV": 1,
+        }
+      integration:
+        adapterMinimum: { HTTP/receiver: "1.10", HTTPS/sender: "1.4", JMS/sender: "1.2" }
+        parameters:
+          Pricing_Replication:
+            PricingEndpoint: https://pricing-qa.kestrel.internal/api/prices
+            PricingCredential: PRICING_QA
+            EnablePayloadLogging: "true"
+        regressionCases:
+          Pricing_Replication:
+            - { name: "Price list, EUR and USD", mappings: [src/main/resources/mapping/PriceList.mmap] }
+    K4P:
+      objects:
+        {
+          "IFLW:Pricing_Replication": 1,
+          "MTAR:kestrel.pricing": 1,
+          "EDMX:PricingService": 1,
+          "EDMX:ZKST_PRICE_SRV": 1,
+        }
+      integration:
+        adapterMinimum: { HTTP/receiver: "1.10", HTTPS/sender: "1.4", JMS/sender: "1.2" }
+        nonProductionHosts: [perf01.kestrel.internal]
+        parameters:
+          Pricing_Replication:
+            PricingEndpoint: https://pricing.kestrel.internal/api/prices
+            PricingCredential: PRICING_PRD
+            EnablePayloadLogging: "false"
+        regressionCases:
+          Pricing_Replication:
+            - { name: "Price list, EUR and USD", mappings: [src/main/resources/mapping/PriceList.mmap] }
+  objects:
+    - key: IFLW:Pricing_Replication
+      package: com.kestrel.pricing
+      versions:
+        - v: 1
+          meta:
+            iflow:
+              id: Pricing_Replication
+              name: Replicate price lists to the pricing service
+              version: 2.0.3
+              properties: { log: All events, ServerTrace: "false" }
+              parameters:
+                PricingEndpoint: https://pricing-dev.kestrel.internal/api/prices
+                PricingCredential: PRICING_DEV
+                EnablePayloadLogging: "true"
+              adapters:
+                - id: MessageFlow_1
+                  type: HTTPS
+                  direction: sender
+                  participant: Commerce
+                  properties: { urlPath: /kestrel/pricing, xsrfProtection: "1", componentVersion: "1.5" }
+                - id: MessageFlow_2
+                  type: HTTP
+                  direction: receiver
+                  participant: PricingService
+                  properties:
+                    httpAddressWithoutQuery: "{{PricingEndpoint}}"
+                    httpMethod: POST
+                    authenticationMethod: Basic
+                    credentialName: "{{PricingCredential}}"
+                    httpRequestTimeout: "60000"
+                    componentVersion: "1.16"
+              steps:
+                - id: CallActivity_1
+                  name: Set switches
+                  activityType: Enricher
+                  properties:
+                    propertyTable: "<row><cell id='Action'>Create</cell><cell id='Type'>constant</cell><cell id='Value'>{{EnablePayloadLogging}}</cell><cell id='Default'></cell><cell id='Name'>EnablePayloadLogging</cell><cell id='Datatype'></cell></row>"
+                - id: CallActivity_2
+                  name: Map prices
+                  activityType: Mapping
+                  properties: { mappinguri: src/main/resources/mapping/PriceList.mmap }
+                - id: CallActivity_3
+                  name: Log payload
+                  activityType: Script
+                  properties: { script: LogPayload.groovy, scriptFunction: processData }
+                - id: ServiceTask_1
+                  name: Send prices
+                  element: serviceTask
+                  activityType: ExternalCall
+                - id: SubProcess_1
+                  name: Exception Subprocess
+                  element: subProcess
+                  activityType: ErrorEventSubProcessTemplate
+              mappings: [src/main/resources/mapping/PriceList.mmap]
+              hashes: { src/main/resources/mapping/PriceList.mmap: 3f2a9c1e0b7d4a55 }
+              scripts:
+                - path: src/main/resources/script/LogPayload.groovy
+                  source: |
+                    import com.sap.gateway.ip.core.customdev.util.Message
+
+                    def Message processData(Message message) {
+                        def body = message.getBody(String)
+                        def messageLog = messageLogFactory.getMessageLog(message)
+                        def logging = message.getProperty("EnablePayloadLogging")
+                        if (messageLog != null && logging == "true") {
+                            messageLog.addAttachmentAsString("Price list", body, "text/xml")
+                        }
+                        return message
+                    }
+    - key: MTAR:kestrel.pricing
+      package: kestrel.pricing
+      versions:
+        - v: 1
+          meta:
+            mta: |
+              _schema-version: "3.1"
+              ID: kestrel.pricing
+              version: 1.4.0
+              modules:
+                - name: kestrel-pricing-srv
+                  type: nodejs
+                  path: gen/srv
+                  requires:
+                    - name: kestrel-pricing-db
+                    - name: kestrel-pricing-uaa
+                    - name: kestrel-pricing-destination
+                  provides:
+                    - name: srv-api
+                      properties:
+                        srv-url: ${default-url}
+                - name: kestrel-pricing-db-deployer
+                  type: hdb
+                  path: gen/db
+                  requires:
+                    - name: kestrel-pricing-db
+                - name: kestrel-pricing-approuter
+                  type: approuter.nodejs
+                  path: app/router
+                  requires:
+                    - name: srv-api
+                      group: destinations
+                      properties:
+                        name: srv-api
+                        url: ~{srv-url}
+                    - name: kestrel-pricing-uaa
+              resources:
+                - name: kestrel-pricing-db
+                  type: com.sap.xs.hdi-container
+                  parameters:
+                    service: hana
+                    service-plan: hdi-shared
+                - name: kestrel-pricing-uaa
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: xsuaa
+                    service-plan: application
+                    path: ./xs-security.json
+                - name: kestrel-pricing-destination
+                  type: org.cloudfoundry.managed-service
+                  parameters:
+                    service: destination
+                    service-plan: lite
+            files:
+              xs-security.json: |
+                {
+                  "xsappname": "kestrel-pricing",
+                  "tenant-mode": "dedicated",
+                  "scopes": [
+                    { "name": "$XSAPPNAME.PriceViewer", "description": "Read price lists" },
+                    { "name": "$XSAPPNAME.PriceAdmin", "description": "Maintain and release price lists" }
+                  ],
+                  "role-templates": [
+                    { "name": "PriceViewer", "scope-references": ["$XSAPPNAME.PriceViewer"] },
+                    { "name": "PriceAdmin", "scope-references": ["$XSAPPNAME.PriceViewer", "$XSAPPNAME.PriceAdmin"] }
+                  ],
+                  "role-collections": [
+                    { "name": "Kestrel Pricing Admin", "role-template-references": ["$XSAPPNAME.PriceAdmin"] },
+                    { "name": "Kestrel Pricing Viewer", "role-template-references": ["$XSAPPNAME.PriceViewer"] }
+                  ]
+                }
+    - key: EDMX:PricingService
+      package: kestrel.pricing
+      versions:
+        - v: 1
+          meta:
+            service: PricingService
+            cds:
+              db/schema.cds: |
+                namespace kestrel.pricing;
+                using { cuid, managed, Currency } from '@sap/cds/common';
+
+                entity PriceLists : cuid, managed {
+                  name      : String(60) not null;
+                  validFrom : Date;
+                  validTo   : Date;
+                  currency  : Currency;
+                  items     : Composition of many PriceItems on items.priceList = $self;
+                }
+
+                entity PriceItems : cuid {
+                  priceList : Association to PriceLists;
+                  material  : String(40) not null;
+                  amount    : Decimal(15, 2);
+                  unit      : String(3);
+                }
+              srv/pricing-service.cds: |
+                using { kestrel.pricing as db } from '../db/schema';
+
+                service PricingService @(path: '/pricing') {
+                  entity PriceLists as projection on db.PriceLists actions {
+                    action release(validFrom : Date) returns PriceLists;
+                  };
+                  entity PriceItems as projection on db.PriceItems;
+                  function priceFor(material : String(40), currency : String(3)) returns Decimal(15, 2);
+                }
+    - key: EDMX:ZKST_PRICE_SRV
+      package: ZKST_SD
+      versions:
+        - v: 1
+          meta:
+            edmx: |
+              <?xml version="1.0" encoding="utf-8"?>
+              <edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+                <edmx:DataServices m:DataServiceVersion="2.0">
+                  <Schema Namespace="ZKST_PRICE_SRV" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+                    <EntityType Name="PriceCondition" sap:content-version="1">
+                      <Key><PropertyRef Name="ConditionRecord"/></Key>
+                      <Property Name="ConditionRecord" Type="Edm.String" Nullable="false" MaxLength="10"/>
+                      <Property Name="Material" Type="Edm.String" MaxLength="40"/>
+                      <Property Name="Customer" Type="Edm.String" MaxLength="10"/>
+                      <Property Name="Amount" Type="Edm.Decimal" Precision="15" Scale="2"/>
+                      <Property Name="Currency" Type="Edm.String" MaxLength="5"/>
+                      <Property Name="Description" Type="Edm.String" MaxLength="40"/>
+                      <Property Name="ValidFrom" Type="Edm.DateTime" Precision="0"/>
+                    </EntityType>
+                    <EntityContainer Name="ZKST_PRICE_SRV_Entities" m:IsDefaultEntityContainer="true">
+                      <EntitySet Name="PriceConditions" EntityType="ZKST_PRICE_SRV.PriceCondition"/>
+                    </EntityContainer>
+                  </Schema>
+                </edmx:DataServices>
+              </edmx:Edmx>

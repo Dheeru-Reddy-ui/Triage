@@ -420,9 +420,9 @@ describe("blocks, overrides and failures", () => {
 
   it("stops on a CAB rejection without deploying to production", async () => {
     const { id } = await createRelease(w.c, w.ws, w.people.rm, {
-      name: "Pricing sync",
+      name: "Order sync",
       kind: "urgent",
-      items: [{ kind: "cpi_package", ref: "com.kestrel.pricing", version: "2.1.0" }],
+      items: [{ kind: "cpi_package", ref: "com.kestrel.orders", version: "1.4.2" }],
       via: "ui",
     });
     await w.engine.runUntilIdle();
@@ -476,9 +476,9 @@ describe("signed approval links", () => {
   it("open the stage they name, in their own workspace, until they expire", async () => {
     const w = await world();
     const { id } = await createRelease(w.c, w.ws, w.people.rm, {
-      name: "Pricing sync",
+      name: "Order sync",
       kind: "urgent",
-      items: [{ kind: "cpi_package", ref: "com.kestrel.pricing", version: "2.1.0" }],
+      items: [{ kind: "cpi_package", ref: "com.kestrel.orders", version: "1.4.2" }],
       via: "ui",
     });
     await w.engine.runUntilIdle();

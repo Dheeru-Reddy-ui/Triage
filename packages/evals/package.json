@@ -25,7 +25,8 @@
     "ai": "tsx src/cli/ai.ts",
     "judge": "tsx src/cli/judge.ts",
     "publish": "tsx src/cli/publish.ts",
-    "gate": "tsx src/cli/evals.ts run --set G --no-write"
+    "gate": "tsx src/cli/evals.ts run --set G --no-write",
+    "integration": "tsx src/cli/integration.ts"
   },
   "dependencies": {
     "@abaplint/core": "2.120.146",

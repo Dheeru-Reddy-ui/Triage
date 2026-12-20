@@ -132,7 +132,9 @@ export function ChangesTable() {
     count: rows.length,
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW,
-    overscan: 12,
+    // Rows past the fold cost every restyle of the page: 12 a side made a theme switch about 40 ms
+    // slower at 4x CPU (INP, plan I.1). j and k need only the next row to exist.
+    overscan: 4,
   });
 
   // Clean-core levels for the rows on screen, a chunk of the list at a time.

@@ -23,6 +23,17 @@ export async function expectAccessible(page: Page, include?: string) {
   return violations.length;
 }
 
+/**
+ * The changes list's first row. The list renders only the rows near the screen, so a particular change
+ * shows only when it is among the newest: wait for this to know the list is in.
+ */
+export function firstChange(page: Page): Locator {
+  return page
+    .getByRole("table", { name: /^Changes, reviewed against/ })
+    .getByRole("link", { name: /^K4DK9\d+$/ })
+    .first();
+}
+
 /** Presses Tab until `target` has focus: the keyboard-only way to reach a control. */
 export async function tabTo(page: Page, target: Locator, max = 80) {
   const handle = await target.elementHandle();
@@ -69,4 +80,24 @@ export async function cleanCoreReady(page: Page): Promise<"ok" | "no_catalog"> {
     .not.toBe("loading");
   if (state !== "ok" && state !== "no_catalog") throw new Error(`clean core answered ${state}`);
   return state;
+}
+
+/**
+ * Takes the parameter manager's values for one iFlow and stage back to the tenant's, from inside the
+ * app (a same-origin fetch, as the screen's own buttons do). The page must be on the app.
+ */
+export async function clearParameters(page: Page, iflow: string, system: string, keys: string[]) {
+  await page.evaluate(
+    async (a) => {
+      for (const key of a.keys) {
+        const r = await fetch(`/v1/integration/iflows/${encodeURIComponent(a.iflow)}/parameters`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ system: a.system, key, value: null }),
+        });
+        if (!r.ok) throw new Error(`clearing ${key} for ${a.system}: ${r.status}`);
+      }
+    },
+    { iflow, system, keys },
+  );
 }

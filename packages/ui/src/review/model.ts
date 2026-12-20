@@ -79,6 +79,8 @@ export interface OfflinePart {
 
 export interface ReviewOutcome {
   change: string;
+  /** A transport, an iFlow package or an MTA; reviews stored before P11 have none (a transport). */
+  kind?: "transport" | "iflow" | "mta";
   target: string;
   decision: Decision;
   rc: number;
@@ -125,7 +127,12 @@ export function traceItem(event: string, data: Record<string, unknown>, n: numbe
       return {
         key,
         kind: "gate",
-        title: `14 checks: ${data.decision}, predicted RC ${data.rc}`,
+        title:
+          data.kind === "iflow"
+            ? `CPI rules: ${data.decision}`
+            : data.kind === "mta"
+              ? `MTA and contract diffs: ${data.decision}`
+              : `14 checks: ${data.decision}, predicted RC ${data.rc}`,
         detail: `${plural(Number(data.findings), "finding")} in ${data.ms} ms`,
         tone: tone(data.decision),
       };

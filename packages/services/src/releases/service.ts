@@ -17,6 +17,7 @@ import {
   defaultStages,
   ITEM_KINDS,
   type ItemKind,
+  RELEASE_REVISION,
   type ReleaseInput,
   type ReleaseItem,
   type RollbackInput,
@@ -322,6 +323,7 @@ export async function submitRelease(
       items,
       stages,
       manifestHash: hash,
+      revision: RELEASE_REVISION,
     } satisfies ReleaseInput;
   });
   await c.workflows.start(runOf(workspaceId, releaseId), "release", input);
@@ -525,7 +527,12 @@ export async function getRelease(db: Db, workspaceId: string, releaseId: string)
         at: iso(d.deployedAt),
         rolledBackAt: iso(d.rolledBackAt),
       })),
-      rollbacks: backs.map((b) => ({ id: b.id, deploymentId: b.deploymentId, at: iso(b.at) })),
+      rollbacks: backs.map((b) => ({
+        id: b.id,
+        deploymentId: b.deploymentId,
+        at: iso(b.at),
+        restored: (b.result as { restored?: unknown } | null)?.restored ?? null,
+      })),
       notifications: notes.map((n) => ({
         channel: n.channel,
         recipient: n.recipient,

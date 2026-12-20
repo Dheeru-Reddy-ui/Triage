@@ -1,4 +1,8 @@
-@import "tailwindcss";
+/* Tailwind's three layers, with the design system's copy of its preflight (see preflight.css). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "@triage/ui/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
 @import "@triage/ui/tokens.css";
 
 @source "../../../packages/ui/src";

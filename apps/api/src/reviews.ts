@@ -10,12 +10,13 @@ import {
   reviewContext,
   stateHash,
 } from "@triage/ai";
-import type { Landscape } from "@triage/core";
+import { isIntegrationChange, type Landscape } from "@triage/core";
 import {
   type Allowance,
   actorOf,
   event,
   getReview,
+  integrationGate,
   type KeySource,
   listReviews,
   type Principal,
@@ -74,6 +75,9 @@ const Outcome = z
   .looseObject({
     id: z.string().openapi({ description: "The stored review" }),
     change: z.string(),
+    kind: z.enum(["transport", "iflow", "mta"]).optional().openapi({
+      description: "A transport (the 14 checks), an iFlow package or an MTA (the CPI and BTP rules)",
+    }),
     target: z.string(),
     decision: z.enum(["PASS", "WARN", "BLOCK"]),
     rc: z.number(),
@@ -136,15 +140,23 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform, lan
     const idx = indexOf();
     const now = platform.now?.() ?? new Date();
 
+    // An iFlow package or MTA: the CPI rules and the MTA and contract diffs decide, with this
+    // workspace's parameter values. The agent reads ABAP: it isn't asked, and no AI quota is spent.
+    const change = idx.transports.get(req.change);
+    const gate =
+      change && isIntegrationChange(change)
+        ? await integrationGate(platform.db, ws.id, idx.landscape, req)
+        : undefined;
+
     let router: AiRouter | undefined;
     let keySource: KeySource = "none";
     let offlineReason = deps.offlineReason;
     let release: (() => Promise<void>) | undefined;
-    const own = await platform.routers.get(ws.id);
+    const own = gate ? undefined : await platform.routers.get(ws.id);
     if (own) {
       router = own.router;
       keySource = "byok";
-    } else if (deps.router) {
+    } else if (deps.router && !gate) {
       const r = await reserveSharedAi(platform.db, ws, now);
       if (r.ok) {
         router = deps.router;
@@ -169,6 +181,7 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform, lan
       outcome = await review({
         landscape: idx,
         request: req,
+        gate,
         router,
         offlineReason,
         retriever,

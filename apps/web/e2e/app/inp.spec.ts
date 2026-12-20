@@ -1,4 +1,5 @@
 import { type CDPSession, expect, type Page, test } from "@playwright/test";
+import { firstChange } from "../helpers";
 
 /**
  * Interaction latency (plan I.1: INP at most 200 ms), measured as the browser reports it: Event Timing
@@ -64,9 +65,9 @@ test("interactions answer within 200 ms on a CPU four times slower", async ({ pa
   const cdp = await page.context().newCDPSession(page);
   const worst: Array<Interaction & { where: string }> = [];
 
-  // The changes list: 5,125 rows, filtered as you type, and moved through with j and k.
+  // The changes list: some 5,100 rows, filtered as you type, and moved through with j and k.
   await page.goto("/app/changes");
-  await expect(page.getByRole("link", { name: "K4DK900231" }).first()).toBeVisible();
+  await expect(firstChange(page)).toBeVisible();
   await observe(page);
   await throttle(cdp, 4);
   const search = page.getByRole("searchbox").first();

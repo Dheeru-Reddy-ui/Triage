@@ -23,6 +23,7 @@
       "!packages/sdk/src/gen",
       "!packages/db/drizzle/meta",
       "!packages/policies/wasm",
+      "!packages/ui/preflight.css",
       "!infra/helm/**/templates",
       "!infra/tofu/*.tftpl"
     ]

@@ -2,44 +2,12 @@
  * A light CDS (CAP) reader: namespace, `using`, services and their entities, entities with keys and
  * typed elements, associations, compositions, projections and type definitions. Annotations and
  * `annotate` blocks are skipped; expressions after `on`, `default` and `where` are not interpreted.
- * Enough for the MTA and OData contract diffs (M6), not a compiler.
+ * Projections keep their select lists (columns, aliases, `excluding`), so a service's exposed elements
+ * can be resolved. Enough for the MTA and OData contract diffs (M6), not a compiler.
  */
+import type { CdsColumn, CdsElement, CdsEntity, CdsModel, CdsOperation, CdsService } from "@triage/core";
 
-export interface CdsElement {
-  name: string;
-  key: boolean;
-  /** Type name; `Association`/`Composition` for relations. */
-  type: string;
-  /** Length, or precision and scale: `String(1024)` → [1024], `Decimal(16,3)` → [16, 3]. */
-  args?: number[] | undefined;
-  /** Relation target. */
-  target?: string | undefined;
-  many?: boolean | undefined;
-}
-
-export interface CdsEntity {
-  /** Qualified by the namespace, and by the service for service entities. */
-  name: string;
-  /** `projection on X` / `select from X`. */
-  projectionOf?: string | undefined;
-  /** Aspects after `:`, e.g. managed, cuid. */
-  includes: string[];
-  elements: CdsElement[];
-  actions: string[];
-}
-
-export interface CdsService {
-  name: string;
-  entities: CdsEntity[];
-}
-
-export interface CdsModel {
-  namespace?: string | undefined;
-  using: Array<{ names: string[]; from?: string | undefined }>;
-  entities: CdsEntity[];
-  services: CdsService[];
-  types: Array<{ name: string; type: string }>;
-}
+export type { CdsColumn, CdsElement, CdsEntity, CdsModel, CdsOperation, CdsService } from "@triage/core";
 
 type Tok = { t: "id" | "str" | "num" | "p"; v: string };
 
@@ -193,8 +161,10 @@ function readElement(r: Reader): CdsElement | undefined {
     return undefined;
   }
   let key = false;
+  let virtual = false;
   while (r.isWord("key") || r.isWord("virtual") || r.isWord("masked") || r.isWord("element")) {
     if (r.isWord("key")) key = true;
+    if (r.isWord("virtual")) virtual = true;
     r.i++;
   }
   const nameTok = r.next();
@@ -209,6 +179,7 @@ function readElement(r: Reader): CdsElement | undefined {
   }
   r.i++;
   const el: CdsElement = { name: nameTok.v, key, type: "" };
+  if (virtual) el.virtual = true;
   if (r.isWord("association") || r.isWord("composition")) {
     el.type = r.isWord("association") ? "Association" : "Composition";
     r.i++;
@@ -231,6 +202,11 @@ function readElement(r: Reader): CdsElement | undefined {
   } else {
     const t = r.next();
     el.type = t?.t === "id" ? t.v : "";
+    // A reference to another definition's element type: `managed:createdAt`.
+    if (r.is(":") && r.peek(1)?.t === "id") {
+      el.type += `:${(r.peek(1) as Tok).v}`;
+      r.i += 2;
+    }
     if (r.is("(")) {
       r.i++;
       const args: number[] = [];
@@ -242,12 +218,168 @@ function readElement(r: Reader): CdsElement | undefined {
       if (args.length > 0) el.args = args;
     }
   }
-  r.skipStatement();
+  if (tail(r, ";")) el.notNull = true;
   return el;
 }
 
-function readEntity(r: Reader, qualified: string): CdsEntity {
+/**
+ * Skips the rest of an element or parameter (defaults, enums, annotations, `on` conditions) up to its
+ * end, and says whether it declares `not null`. Ends after a `;`, or before a `}` or the `stop` mark.
+ */
+function tail(r: Reader, stop: ";" | ","): boolean {
+  let notNull = false;
+  while (!r.eof()) {
+    const t = r.peek() as Tok;
+    if (t.t === "p" && t.v === ";") {
+      r.i++;
+      return notNull;
+    }
+    if (t.t === "p" && (t.v === "}" || t.v === ")" || (stop === "," && t.v === ","))) return notNull;
+    if (r.isWord("not") && r.isWord("null", 1)) {
+      notNull = true;
+      r.i += 2;
+    } else if (t.t === "p" && OPEN[t.v]) r.skipGroup();
+    else r.i++;
+  }
+  return notNull;
+}
+
+/** The numbers in a `(…)` after a type: `String(10)`, `Decimal(16, 3)`. */
+function typeArgs(r: Reader): number[] | undefined {
+  if (!r.is("(")) return undefined;
+  r.i++;
+  const args: number[] = [];
+  while (!r.eof() && !r.is(")")) {
+    const a = r.next() as Tok;
+    if (a.t === "num") args.push(Number(a.v));
+  }
+  r.i++;
+  return args.length > 0 ? args : undefined;
+}
+
+/** `action name(p: T not null, …) returns X;` after the keyword. */
+function readOperation(r: Reader, kind: "action" | "function"): CdsOperation | undefined {
+  const nm = r.next();
+  if (nm?.t !== "id") {
+    r.skipStatement();
+    return undefined;
+  }
+  const op: CdsOperation = { name: nm.v, kind, parameters: [] };
+  if (r.is("(")) {
+    r.i++;
+    while (!r.eof() && !r.is(")")) {
+      r.skipAnnotations();
+      if (r.is(",")) {
+        r.i++;
+        continue;
+      }
+      const p = r.next();
+      if (p?.t !== "id") continue;
+      const el: CdsElement = { name: p.v, key: false, type: "" };
+      if (r.is(":")) {
+        r.i++;
+        if (r.isWord("many") || r.isWord("array")) {
+          el.many = true;
+          r.i++;
+          if (r.isWord("of")) r.i++;
+        }
+        const t = r.next();
+        el.type = t?.t === "id" ? t.v : "";
+        const args = typeArgs(r);
+        if (args) el.args = args;
+      }
+      if (tail(r, ",")) el.notNull = true;
+      op.parameters.push(el);
+    }
+    r.i++;
+  }
+  r.skipAnnotations();
+  if (r.isWord("returns")) {
+    r.i++;
+    let many = false;
+    if (r.isWord("many") || r.isWord("array")) {
+      many = true;
+      r.i++;
+      if (r.isWord("of")) r.i++;
+    }
+    const t = r.next();
+    const args = typeArgs(r);
+    op.returns = `${many ? "many " : ""}${t?.v ?? ""}${args ? `(${args.join(",")})` : ""}`;
+  }
+  r.skipStatement();
+  return op;
+}
+
+/** A projection's select list, from its `{`: columns, aliases, `key`, declared types, `*`. */
+function readColumns(r: Reader, ent: CdsEntity): void {
+  r.i++;
+  const columns: CdsColumn[] = [];
+  while (!r.eof() && !r.is("}")) {
+    r.skipAnnotations();
+    if (r.is(",")) {
+      r.i++;
+      continue;
+    }
+    if (r.is("}")) break;
+    if (r.is("*")) {
+      ent.wildcard = true;
+      r.i++;
+      continue;
+    }
+    const col: CdsColumn = {};
+    while (r.isWord("key") || r.isWord("virtual")) {
+      if (r.isWord("key")) col.key = true;
+      r.i++;
+    }
+    // The column's tokens up to the `,` or `}` that ends it.
+    const toks: Tok[] = [];
+    let depth = 0;
+    while (!r.eof()) {
+      const t = r.peek() as Tok;
+      if (depth === 0 && t.t === "p" && (t.v === "," || t.v === "}")) break;
+      if (t.t === "p" && OPEN[t.v]) depth++;
+      else if (t.t === "p" && (t.v === ")" || t.v === "]" || t.v === "}")) depth--;
+      toks.push(t);
+      r.i++;
+    }
+    // Split off `: Type(args)` or `: redirected to X`, then the alias after the last `as`.
+    let colon = -1;
+    let as = -1;
+    depth = 0;
+    for (let k = 0; k < toks.length; k++) {
+      const t = toks[k] as Tok;
+      if (t.t === "p" && OPEN[t.v]) depth++;
+      else if (t.t === "p" && (t.v === ")" || t.v === "]" || t.v === "}")) depth--;
+      else if (depth === 0 && t.t === "p" && t.v === ":" && colon < 0) colon = k;
+      else if (depth === 0 && t.t === "id" && t.v.toLowerCase() === "as" && colon < 0) as = k;
+    }
+    // Annotations written after a column (`a @title: 'x'`) end its expression.
+    const at = toks.findIndex((t) => t.t === "p" && t.v === "@");
+    const headEnd = Math.min(...[as, colon, at, toks.length].filter((k) => k >= 0));
+    const head = toks.slice(0, headEnd);
+    if (as >= 0 && toks[as + 1]?.t === "id") col.alias = (toks[as + 1] as Tok).v;
+    if (head.length === 1 && head[0]?.t === "id") col.ref = head[0].v;
+    if (colon >= 0) {
+      const spec = toks.slice(colon + 1);
+      if (spec[0]?.t === "id" && spec[0].v.toLowerCase() === "redirected") {
+        const target = spec.find((t, k) => k > 1 && t.t === "id");
+        if (target) col.target = target.v;
+      } else if (spec[0]?.t === "id") {
+        col.type = spec[0].v;
+        const args = spec.filter((t) => t.t === "num").map((t) => Number(t.v));
+        if (args.length > 0 && spec[1]?.v === "(") col.args = args;
+      }
+    }
+    if (col.ref === undefined && col.alias === undefined) continue; // an expand or inline we don't read
+    columns.push(col);
+  }
+  r.i++;
+  ent.columns = columns;
+}
+
+function readEntity(r: Reader, qualified: string, aspect = false): CdsEntity {
   const ent: CdsEntity = { name: qualified, includes: [], elements: [], actions: [] };
+  if (aspect) ent.aspect = true;
   r.skipAnnotations();
   if (r.is("(")) r.skipGroup(); // parameters
   if (r.is(":")) {
@@ -269,7 +401,7 @@ function readEntity(r: Reader, qualified: string): CdsEntity {
   r.skipAnnotations();
   if (r.is("{")) {
     // A projection's braces list columns, not element definitions.
-    if (ent.projectionOf) r.skipGroup();
+    if (ent.projectionOf) readColumns(r, ent);
     else {
       r.i++;
       while (!r.eof() && !r.is("}")) {
@@ -284,7 +416,16 @@ function readEntity(r: Reader, qualified: string): CdsEntity {
     r.skipAnnotations();
     if (r.isWord("excluding")) {
       r.i++;
-      if (r.is("{")) r.skipGroup();
+      if (r.is("{")) {
+        r.i++;
+        const names: string[] = [];
+        while (!r.eof() && !r.is("}")) {
+          const t = r.next() as Tok;
+          if (t.t === "id") names.push(t.v);
+        }
+        r.i++;
+        ent.excluding = names;
+      }
     } else if (r.isWord("actions")) {
       r.i++;
       if (!r.is("{")) continue;
@@ -292,11 +433,15 @@ function readEntity(r: Reader, qualified: string): CdsEntity {
       while (!r.eof() && !r.is("}")) {
         r.skipAnnotations();
         if (r.isWord("action") || r.isWord("function")) {
+          const kind = r.isWord("action") ? "action" : "function";
           r.i++;
-          const nm = r.next();
-          if (nm?.t === "id") ent.actions.push(nm.v);
-        }
-        r.skipStatement();
+          const op = readOperation(r, kind);
+          if (op) {
+            ent.actions.push(op.name);
+            ent.operations ??= [];
+            ent.operations.push(op);
+          }
+        } else r.skipStatement();
       }
       r.i++;
     } else if (
@@ -332,24 +477,30 @@ export function parseCds(src: string): CdsModel {
       } else if (r.isWord("using")) {
         r.i++;
         const names: string[] = [];
+        const aliases: Record<string, string> = {};
+        const one = () => {
+          const t = r.next() as Tok;
+          names.push(t.v);
+          if (r.isWord("as")) {
+            r.i++;
+            const a = r.next();
+            if (a?.t === "id") aliases[a.v] = t.v;
+          }
+        };
         if (r.is("{")) {
           r.i++;
           while (!r.eof() && !r.is("}")) {
-            const t = r.next() as Tok;
-            if (t.t === "id" && t.v.toLowerCase() !== "as") names.push(t.v);
-            if (t.t === "id" && t.v.toLowerCase() === "as") r.i++;
+            if (r.peek()?.t === "id") one();
+            else r.i++;
           }
           r.i++;
-        } else if (r.peek()?.t === "id" && !r.isWord("from")) {
-          names.push((r.next() as Tok).v);
-          if (r.isWord("as")) r.i += 2;
-        }
+        } else if (r.peek()?.t === "id" && !r.isWord("from")) one();
         let from: string | undefined;
         if (r.isWord("from")) {
           r.i++;
           from = r.next()?.v;
         }
-        model.using.push({ names, from });
+        model.using.push({ names, from, ...(Object.keys(aliases).length > 0 ? { aliases } : {}) });
         r.skipStatement();
       } else if (r.isWord("service")) {
         r.i++;
@@ -370,19 +521,36 @@ export function parseCds(src: string): CdsModel {
         const name = r.next()?.v ?? "";
         const ent = readEntity(r, service ? `${service.name}.${name}` : qualify(ns, name));
         (service ? service.entities : model.entities).push(ent);
+      } else if (r.isWord("aspect") || (r.isWord("define") && r.isWord("aspect", 1))) {
+        if (r.isWord("define")) r.i++;
+        r.i++;
+        const name = r.next()?.v ?? "";
+        model.entities.push(readEntity(r, qualify(ns, name), true));
+      } else if (service && (r.isWord("action") || r.isWord("function"))) {
+        const kind = r.isWord("action") ? "action" : "function";
+        r.i++;
+        const op = readOperation(r, kind);
+        if (op) {
+          service.operations ??= [];
+          service.operations.push(op);
+        }
       } else if (r.isWord("type") || (r.isWord("define") && r.isWord("type", 1))) {
         if (r.isWord("define")) r.i++;
         r.i++;
         const name = qualify(ns, r.next()?.v ?? "");
         r.skipAnnotations();
         let type = "";
+        let args: number[] | undefined;
         if (r.is(":")) {
           r.i++;
           if (r.is("{")) type = "struct";
           else if (r.isWord("association") || r.isWord("composition")) type = (r.peek() as Tok).v;
-          else type = r.next()?.v ?? "";
+          else {
+            type = r.next()?.v ?? "";
+            args = typeArgs(r);
+          }
         }
-        model.types.push({ name, type });
+        model.types.push({ name, type, ...(args ? { args } : {}) });
         r.skipDefinition();
       } else if (r.is(";")) {
         r.i++;

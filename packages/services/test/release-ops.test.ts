@@ -372,9 +372,9 @@ describe("approving from Slack", () => {
 
   it("turns a signed button press by a linked CAB member into the approval signal", async () => {
     const { id } = await createRelease(w.c, w.ws, w.rm, {
-      name: "Pricing sync",
+      name: "Order sync",
       kind: "urgent",
-      items: [{ kind: "cpi_package", ref: "com.kestrel.pricing", version: "2.1.0" }],
+      items: [{ kind: "cpi_package", ref: "com.kestrel.orders", version: "1.4.2" }],
       via: "ui",
     });
     await w.engine.runUntilIdle();

@@ -1,74 +1,33 @@
+import { createHash } from "node:crypto";
+import type {
+  IflowAdapter,
+  IflowModel,
+  IflowProcess,
+  IflowScript,
+  IflowStep,
+  SecurityRef,
+  ValueMappingModel,
+} from "@triage/core";
 import { XMLParser } from "fast-xml-parser";
 import { readZip, type ZipEntry, type ZipLimits } from "./zip";
 
 /**
  * Parses an SAP Cloud Integration iFlow archive: the BPMN model (`*.iflw`), its externalized
  * parameters (`parameters.prop`, `parameters.propdef`), scripts, mappings and the bundle manifest.
- * The model keeps every adapter and step property, so the CPI rules (M6) can read what they need.
+ * The model keeps every adapter and step property, so the CPI rules (M6) can read what they need. Its
+ * types live in `@triage/core`, which the rules are part of.
  */
 
-export interface IflowAdapter {
-  id: string;
-  /** Adapter label on the message flow, e.g. "HTTPS". */
-  name: string;
-  direction: "sender" | "receiver";
-  /** `ComponentType`: HTTPS, SOAP, HTTP, OData, SFTP, Mail, IDOC, ProcessDirect, JMS, … */
-  type: string;
-  /** Sender or receiver participant name. */
-  participant: string;
-  properties: Record<string, string>;
-  address?: string | undefined;
-}
-
-export interface IflowStep {
-  id: string;
-  name: string;
-  /** BPMN element: callActivity, serviceTask, exclusiveGateway, startEvent, … */
-  element: string;
-  /** Process the step belongs to. */
-  process: string;
-  activityType?: string | undefined;
-  properties: Record<string, string>;
-}
-
-export interface IflowScript {
-  path: string;
-  language: "groovy" | "javascript";
-  source: string;
-}
-
-export interface SecurityRef {
-  /** Property key, e.g. credentialName, privateKeyAlias. */
-  key: string;
-  /** Name of the security material, or the `{{parameter}}` that holds it. */
-  name: string;
-  /** Adapter or step id. */
-  where: string;
-}
-
-export interface IflowModel {
-  /** Bundle-SymbolicName. */
-  id: string;
-  name: string;
-  version: string;
-  description?: string | undefined;
-  /** Path of the BPMN file inside the archive. */
-  file: string;
-  /** Integration flow properties (collaboration level): log level, server trace, … */
-  properties: Record<string, string>;
-  adapters: IflowAdapter[];
-  steps: IflowStep[];
-  scripts: IflowScript[];
-  /** Message mappings, XSLT and operation mappings. */
-  mappings: string[];
-  /** Every other resource: schemas, WSDL, EDMX, value mappings, … */
-  resources: string[];
-  /** Externalized parameter values. */
-  parameters: Record<string, string>;
-  /** Parameters the model references as `{{name}}`, sorted. */
-  parameterRefs: string[];
-  securityRefs: SecurityRef[];
-}
+export type {
+  IflowAdapter,
+  IflowLoop,
+  IflowModel,
+  IflowProcess,
+  IflowScript,
+  IflowStep,
+  SecurityRef,
+  ValueMappingModel,
+} from "@triage/core";
 
 const REPEATED = new Set([
   "property",
@@ -179,10 +138,26 @@ function addressOf(p: Record<string, string>): string | undefined {
   return undefined;
 }
 
+/** Text of an element that may carry attributes (`{ "#text": … }`) or none (a plain string). */
+const text = (v: unknown): string => (typeof v === "string" ? v : str(node(v)["#text"]));
+
+/** A looping process call's `standardLoopCharacteristics`: its maximum and condition. */
+function loopOf(el: Node): IflowStep["loop"] {
+  if (!("standardLoopCharacteristics" in el)) return undefined;
+  const loop = node(el.standardLoopCharacteristics);
+  const max = str(loop["@_loopMaximum"]);
+  const condition = text(loop.loopCondition).trim();
+  return {
+    maximum: /^\d+$/.test(max) ? Number(max) : undefined,
+    condition: condition === "" ? undefined : condition,
+  };
+}
+
 function stepsOf(proc: Node, procName: string, out: IflowStep[]): void {
   for (const element of STEP_ELEMENTS) {
     for (const el of list(proc[element])) {
       const properties = props(el);
+      const loop = loopOf(el);
       out.push({
         id: str(el["@_id"]),
         name: str(el["@_name"]),
@@ -190,6 +165,7 @@ function stepsOf(proc: Node, procName: string, out: IflowStep[]): void {
         process: procName,
         activityType: properties.activityType || undefined,
         properties,
+        ...(loop ? { loop } : {}),
       });
       // Exception subprocesses hold steps of their own.
       if (element === "subProcess") stepsOf(el, procName, out);
@@ -201,7 +177,10 @@ function stepsOf(proc: Node, procName: string, out: IflowStep[]): void {
 export function parseIflowXml(
   xml: string,
   file = "model.iflw",
-): Omit<IflowModel, "id" | "name" | "version" | "scripts" | "mappings" | "resources" | "parameters"> {
+): Omit<
+  IflowModel,
+  "id" | "name" | "version" | "scripts" | "mappings" | "resources" | "hashes" | "parameters"
+> {
   const doc = node(parser.parse(xml.replace(/^﻿/, "")));
   const defs = node(doc.definitions);
   const collab = node(Array.isArray(defs.collaboration) ? defs.collaboration[0] : defs.collaboration);
@@ -233,7 +212,15 @@ export function parseIflowXml(
   }
 
   const steps: IflowStep[] = [];
-  for (const proc of list(defs.process)) stepsOf(proc, str(proc["@_name"]) || str(proc["@_id"]), steps);
+  const procs = list(defs.process).map((proc) => {
+    const id = str(proc["@_id"]);
+    const name = str(proc["@_name"]) || id;
+    stepsOf(proc, name, steps);
+    return { id, name };
+  });
+  // Every process has a participant, local ones too: a local process is one a process call names.
+  const called = new Set(steps.map((s) => s.properties.processId).filter((p): p is string => !!p));
+  const processes: IflowProcess[] = procs.map((p) => ({ ...p, main: !called.has(p.id) }));
 
   const properties = props(collab);
   const refs = new Set<string>();
@@ -249,7 +236,7 @@ export function parseIflowXml(
   for (const a of adapters) scan(a.id, a.properties);
   for (const s of steps) scan(s.id, s.properties);
 
-  return { file, properties, adapters, steps, parameterRefs: [...refs].sort(), securityRefs };
+  return { file, properties, adapters, steps, processes, parameterRefs: [...refs].sort(), securityRefs };
 }
 
 /** Parses an iFlow archive already read into entries. Returns undefined when it holds no `.iflw`. */
@@ -267,6 +254,7 @@ export function parseIflowEntries(entries: ZipEntry[]): IflowModel | undefined {
   const scripts: IflowScript[] = [];
   const mappings: string[] = [];
   const resources: string[] = [];
+  const hashes: Record<string, string> = {};
   for (const e of entries) {
     const n = e.name;
     if (
@@ -275,6 +263,7 @@ export function parseIflowEntries(entries: ZipEntry[]): IflowModel | undefined {
       /(^|\/)(metainfo\.prop|parameters\.prop|parameters\.propdef|\.project)$/.test(n)
     )
       continue;
+    hashes[n] = createHash("sha256").update(e.data).digest("hex").slice(0, 16);
     if (/\.(groovy|gsh)$/i.test(n))
       scripts.push({ path: n, language: "groovy", source: e.data.toString("utf8") });
     else if (/\.js$/i.test(n))
@@ -292,16 +281,9 @@ export function parseIflowEntries(entries: ZipEntry[]): IflowModel | undefined {
     scripts: scripts.sort((a, b) => (a.path < b.path ? -1 : 1)),
     mappings: mappings.sort(),
     resources: resources.sort(),
+    hashes: Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1))),
     parameters: params,
   };
-}
-
-export interface ValueMappingModel {
-  id: string;
-  name: string;
-  version: string;
-  /** Value mapping groups (one per mapped value set). */
-  groups: number;
 }
 
 export interface ArchiveContents {

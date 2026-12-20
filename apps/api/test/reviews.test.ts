@@ -199,11 +199,17 @@ describe("reviews API, offline", () => {
     };
     expect(Object.keys(doc.paths).sort()).toEqual([
       "/healthz",
+      "/v1/business-changes",
       "/v1/changes",
       "/v1/changes/{id}",
+      "/v1/changes/{id}/business-change",
       "/v1/dashboard",
       "/v1/demo",
       "/v1/demo/personas",
+      "/v1/integration",
+      "/v1/integration/artifacts/{kind}/{ref}/history",
+      "/v1/integration/iflows/{id}",
+      "/v1/integration/iflows/{id}/parameters",
       "/v1/landscape",
       "/v1/me",
       "/v1/meta",

@@ -170,6 +170,9 @@ export function mergeLandscapes(base: LandscapeDef, overlay: LandscapeDef): Land
       all: o.all ?? b.all,
       objects: { ...b.objects, ...o.objects },
       customizing: [...cust.values()],
+      ...(b.integration || o.integration
+        ? { integration: mergeIntegration(b.integration, o.integration) }
+        : {}),
     };
   }
 
@@ -179,6 +182,30 @@ export function mergeLandscapes(base: LandscapeDef, overlay: LandscapeDef): Land
     transports: [...transports.values()],
     state,
     config: { ...base.config, ...overlay.config },
+  };
+}
+
+type IntegrationState = NonNullable<SystemStateDef["integration"]>;
+
+/** An overlay's integration settings over the base's; parameter values merge per iFlow. */
+function mergeIntegration(
+  b: IntegrationState | undefined,
+  o: IntegrationState | undefined,
+): IntegrationState {
+  if (!b) return o as IntegrationState;
+  if (!o) return b;
+  const perIflow = <T>(x?: Record<string, Record<string, T>>, y?: Record<string, Record<string, T>>) => {
+    if (!x && !y) return undefined;
+    const out: Record<string, Record<string, T>> = { ...x };
+    for (const [id, values] of Object.entries(y ?? {})) out[id] = { ...out[id], ...values };
+    return out;
+  };
+  return {
+    ...b,
+    ...o,
+    parameters: perIflow(b.parameters, o.parameters),
+    deployed: perIflow(b.deployed, o.deployed),
+    regressionCases: { ...b.regressionCases, ...o.regressionCases },
   };
 }
 

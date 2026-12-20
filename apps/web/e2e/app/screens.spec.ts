@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { asPersona, cleanCoreReady, expectAccessible } from "../helpers";
+import { asPersona, cleanCoreReady, expectAccessible, firstChange } from "../helpers";
 
 /**
  * Every screen (plan I.4) through axe, in light and in dark: no serious or critical violation (WCAG 2.2
@@ -21,7 +21,7 @@ const SCREENS: Array<{
   {
     name: "changes",
     path: "/app/changes",
-    ready: (p) => expect(p.getByRole("link", { name: "K4DK900231" }).first()).toBeVisible(),
+    ready: (p) => expect(firstChange(p)).toBeVisible(),
   },
   {
     name: "change",
@@ -50,6 +50,16 @@ const SCREENS: Array<{
         }),
       ).toBeVisible({ timeout: 120_000 });
     },
+  },
+  {
+    name: "integration",
+    path: "/app/integration?target=K4P",
+    ready: (p) => expect(p.getByRole("heading", { name: /SD-1057/ })).toBeVisible(),
+  },
+  {
+    name: "iflow",
+    path: "/app/integration/iflows/Pricing_Replication?target=K4P",
+    ready: (p) => expect(p.getByRole("region", { name: "Review for K4P" })).toBeVisible(),
   },
   {
     name: "landscape",

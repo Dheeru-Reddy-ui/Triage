@@ -111,6 +111,26 @@ export interface EvalReport {
         shownPass: Proportion;
       };
     };
+    I?: {
+      date: string;
+      commit: string;
+      seed: number;
+      perOperator: number;
+      sources: Array<{ source: string; commit: string; files?: number; iflows?: number }>;
+      counts: { contract: number; cpi: number; mta: number; iflows: number };
+      metrics: {
+        contractCaught: Proportion;
+        contractExact: Proportion;
+        contractFalseBlock: Proportion;
+        cpiCaught: Proportion;
+        cpiExactLine: Proportion;
+        cpiFalseBlock: Proportion;
+        mtaCaught: Proportion;
+        mtaFalseBlock: Proportion;
+        decisions: Proportion;
+      };
+      baseline: Record<string, { findings: number; iflows: number }>;
+    };
     R?: {
       commits: number;
       buggy: number;

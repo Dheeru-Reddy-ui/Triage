@@ -744,3 +744,136 @@ export type CleanCoreFix =
       newIssues?: Array<{ row?: number; message: string }>;
     }
   | { status: "none"; object: string; use: string; reason: string; modelMay?: true };
+
+/** Integration Suite and BTP (P11): /v1/integration, the iFlow page and business changes. */
+export type IntegrationType = "IFLW" | "MTAR" | "EDMX";
+export type ArtifactKind = "cpi_package" | "mta_archive";
+
+export interface IntegrationChange {
+  id: string;
+  kind: "transport" | "iflow" | "mta";
+  ticket?: string;
+  description: string;
+  author: string;
+  status: string;
+  v: number;
+  version?: string;
+  artifact?: { kind: ArtifactKind; ref: string; version?: string };
+  /** The integration review for the target, with this workspace's parameter values. */
+  decision?: "PASS" | "WARN" | "BLOCK";
+}
+
+export interface IntegrationArtifact {
+  key: string;
+  type: IntegrationType;
+  id: string;
+  name: string;
+  package?: string;
+  versions: Array<{ v: number; version?: string }>;
+  stages: Array<{ system: string; role: string; v?: number; version?: string }>;
+  changes: IntegrationChange[];
+}
+
+export interface BusinessChangeMember {
+  change: string;
+  kind: "transport" | "iflow" | "mta";
+  description: string;
+  author: string;
+  status: string;
+  item: { kind: "transport" | ArtifactKind; ref: string; version?: string };
+  objects: string[];
+  /** Absent: a transport no one has reviewed for the stage yet. */
+  decision?: "PASS" | "WARN" | "BLOCK";
+  reviewId?: string;
+  reviewedAt?: string;
+  findings: number;
+  blockers: string[];
+}
+
+export interface BusinessChange {
+  /** The ticket. */
+  id: string;
+  title: string;
+  target: string;
+  decision?: "PASS" | "WARN" | "BLOCK";
+  ready: boolean;
+  counts: { transport: number; iflow: number; mta: number };
+  members: BusinessChangeMember[];
+}
+
+export interface IntegrationOverview {
+  about: string;
+  target: string;
+  systems: Array<{ sid: string; role: string }>;
+  artifacts: IntegrationArtifact[];
+  businessChanges: BusinessChange[];
+}
+
+export type ParameterKind = "endpoint" | "host" | "path" | "name" | "number" | "flag" | "credential" | "text";
+
+export interface ParameterCell {
+  system: string;
+  role: string;
+  value?: string;
+  /** manager: set in this workspace's parameter manager; environment: what the stage's tenant holds. */
+  source: "manager" | "environment" | "archive" | "placeholder" | "none";
+  updatedByName?: string | null;
+  updatedAt?: string;
+  issue?: { problem: string; message: string; required?: boolean };
+}
+
+export interface IntegrationFinding {
+  check: string;
+  rule?: string;
+  severity: "BLOCK" | "WARN" | "INFO";
+  object?: string;
+  ref?: string;
+  line?: number;
+  message: string;
+  excerpt?: string;
+  fix?: string;
+}
+
+export interface IflowDetail {
+  artifact: IntegrationArtifact;
+  v: number;
+  version: string;
+  name: string;
+  change?: IntegrationChange;
+  adapters: Array<{
+    id: string;
+    type: string;
+    direction: "sender" | "receiver";
+    participant: string;
+    version?: string;
+    address?: string;
+    endpoints: Array<{ system: string; value?: string }>;
+  }>;
+  steps: number;
+  scripts: string[];
+  mappings: string[];
+  parameters: Array<{
+    name: string;
+    kind: ParameterKind;
+    usedIn: string[];
+    shipped?: string;
+    cells: ParameterCell[];
+  }>;
+  drift: Array<{
+    name: string;
+    kind: string;
+    environment: string;
+    other?: string;
+    value?: string;
+    deployed?: string;
+    message: string;
+  }>;
+  diff?: { system: string; from: number; to: number; changes: Array<Record<string, unknown>> };
+  target: string;
+  review?: {
+    change: string;
+    target: string;
+    decision: "PASS" | "WARN" | "BLOCK";
+    findings: IntegrationFinding[];
+  };
+}

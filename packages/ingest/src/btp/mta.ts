@@ -1,40 +1,9 @@
+import type { MtaDependency, MtaModel } from "@triage/core";
 import { parse } from "yaml";
 
+export type { MtaDependency, MtaModel, MtaModule, MtaResource } from "@triage/core";
+
 /** An MTA descriptor (`mta.yaml`): modules, resources and what they require and provide. */
-
-export interface MtaDependency {
-  name: string;
-  parameters?: Record<string, unknown> | undefined;
-  properties?: Record<string, unknown> | undefined;
-}
-
-export interface MtaModule {
-  name: string;
-  type: string;
-  path?: string | undefined;
-  requires: MtaDependency[];
-  provides: MtaDependency[];
-  parameters: Record<string, unknown>;
-  buildParameters: Record<string, unknown>;
-}
-
-export interface MtaResource {
-  name: string;
-  type: string;
-  parameters: Record<string, unknown>;
-  properties: Record<string, unknown>;
-  requires: MtaDependency[];
-}
-
-export interface MtaModel {
-  id: string;
-  version: string;
-  schemaVersion: string;
-  description?: string | undefined;
-  parameters: Record<string, unknown>;
-  modules: MtaModule[];
-  resources: MtaResource[];
-}
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});

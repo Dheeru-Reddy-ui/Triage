@@ -9,6 +9,7 @@ import {
   Scale,
   Settings,
   ShieldCheck,
+  Workflow,
 } from "lucide-react";
 
 /** The app's screens (I.4), with the key that follows "g" to jump to each. */
@@ -18,6 +19,7 @@ export const NAV = [
   { href: "/app/releases", label: "Releases", key: "r", icon: Rocket },
   { href: "/app/landscape", label: "Landscape", key: "l", icon: Network },
   { href: "/app/clean-core", label: "Clean core", key: "o", icon: Leaf },
+  { href: "/app/integration", label: "Integration", key: "i", icon: Workflow },
   { href: "/app/reviews", label: "Reviews", key: "v", icon: History },
   { href: "/app/policies", label: "Policies", key: "p", icon: Scale },
   { href: "/app/audit", label: "Audit", key: "a", icon: ShieldCheck },

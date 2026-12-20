@@ -56,7 +56,7 @@ The key is not in git. Without `.secrets/heldout.agekey`, H can't be opened, so 
 
 ## Limitations
 
-- The same builder (Claude, an AI model, in one working session) wrote H and then writes the engine.
+- The same builder, in one working session, wrote H and then writes the engine.
   Sealing stops anyone from re-reading or tuning against H's exact content from now on; it can't
   remove what the author already knows about the case designs. Read H's results as a check against
   labels fixed before any engine code existed, not as an independent blind test. The live set (L) and

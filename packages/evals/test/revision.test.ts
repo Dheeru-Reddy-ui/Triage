@@ -33,10 +33,15 @@ describe("revision: the code a run measured", () => {
     expect(describeRevision(r)).toBe(r.commit);
   });
 
-  it("ignores docs, notes, published reports and local tool config", () => {
+  it("ignores docs, notes and published reports", () => {
     write("docs/x.md", "changed\n");
     write("evals/published/latest.json", '{"changed":true}\n');
-    write(".claude/launch.json", "{}\n");
+    expect(revision(dir).dirty).toBe(false);
+  });
+
+  it("ignores local files git is told to ignore", () => {
+    write(".git/info/exclude", "local/\n");
+    write("local/launch.json", "{}\n");
     expect(revision(dir).dirty).toBe(false);
   });
 

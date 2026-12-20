@@ -320,7 +320,8 @@ def build(root: Path, repo_ids: list[str] | None, maturity_days: int) -> dict:
 def code_revision(root: Path) -> dict:
     """The code that produced a summary: its commit, and whether the tree differed from it.
 
-    Mirrors packages/evals/src/run/revision.ts: docs, notes, published reports and .claude/ don't count.
+    Mirrors packages/evals/src/run/revision.ts: docs, notes and published reports don't count, nor do
+    files git ignores.
     """
 
     def git(*args: str) -> str:
@@ -330,9 +331,7 @@ def code_revision(root: Path) -> dict:
 
     try:
         commit = git("rev-parse", "--short", "HEAD")
-        changes = git(
-            "status", "--porcelain", "--", ".", ":!docs", ":!evals/published", ":!evals/notes", ":!.claude"
-        )
+        changes = git("status", "--porcelain", "--", ".", ":!docs", ":!evals/published", ":!evals/notes")
         return {"commit": commit, "dirty": bool(changes)}
     except (OSError, subprocess.CalledProcessError):
         return {"commit": "unknown", "dirty": True}

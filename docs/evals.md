@@ -100,8 +100,8 @@ targets, leaderboard with McNemar tests, confusion matrices, reliability bins, t
 provenance. That file is committed. The API serves it at `GET /v1/evals/latest` and the web app
 shows it at `/evals`.
 
-Every run records its commit and whether the tree had uncommitted changes (docs, notes, published
-reports and `.claude/` don't count). Publish warns, and `/evals` shows a banner, unless every set
+Every run records its commit and whether the tree had uncommitted changes (docs, notes and published
+reports don't count, nor do files git ignores). Publish warns, and `/evals` shows a banner, unless every set
 and leaderboard row ran on the current commit with a clean tree. So:
 
 1. commit the code;

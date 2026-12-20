@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
-/** Paths that can't change a run's numbers: notes, docs, published reports and local tool config. */
-const IRRELEVANT = [":!docs", ":!evals/published", ":!evals/notes", ":!.claude"];
+/** Paths that can't change a run's numbers: notes, docs and published reports. Files git ignores never count. */
+const IRRELEVANT = [":!docs", ":!evals/published", ":!evals/notes"];
 
 /** The code a run measured. */
 export interface Revision {

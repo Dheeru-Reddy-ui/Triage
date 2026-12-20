@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { writeFileAtomic } from "./atomic";
 
 /**
  * Record/replay cassettes for provider calls (plan P5, E.5). A cassette wraps fetch. Recording keeps
@@ -123,12 +123,9 @@ export class Cassette {
   /** Writes the cassette, sorted by key so re-recordings diff cleanly. Replay never writes. */
   save(): void {
     if (this.mode !== "record") return;
-    mkdirSync(dirname(this.path), { recursive: true });
     const lines = [...this.entries.values()]
       .sort((a, b) => a.key.localeCompare(b.key))
       .map((e) => JSON.stringify(e));
-    const tmp = `${this.path}.tmp`;
-    writeFileSync(tmp, `${lines.join("\n")}\n`);
-    renameSync(tmp, this.path);
+    writeFileAtomic(this.path, `${lines.join("\n")}\n`);
   }
 }

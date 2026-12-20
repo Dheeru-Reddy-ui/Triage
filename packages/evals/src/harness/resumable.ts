@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { writeFileAtomic } from "./atomic";
 
 /**
  * The core of EvalRunWorkflow (plan P5, E.5): a long eval run that keeps its state on disk, holds
@@ -73,10 +73,7 @@ function load<R>(path: string, id: string, now: number): RunState<R> {
 }
 
 function save<R>(path: string, state: RunState<R>): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(state, null, 1)}\n`);
-  renameSync(tmp, path);
+  writeFileAtomic(path, `${JSON.stringify(state, null, 1)}\n`);
 }
 
 export async function runResumable<C, R>(opts: ResumableOptions<C, R>): Promise<ResumableResult<R>> {

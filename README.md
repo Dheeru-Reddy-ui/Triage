@@ -126,22 +126,22 @@ checks. [The build log](docs/build-log.md) records every phase's evidence, and t
   child_process, the database and AI packages, and more), and Node's globals don't typecheck in it.
 - **The 14 gate checks**, in policy order:
 
-| #  | Check                  | What it catches                                                                                                     |
-| -- | ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 1  | `missing_dependency`   | an object, field or parameter the change uses that the target lacks, naming the transport that ships it             |
-| 2  | `sequence`             | an overtake or wrong import sequence against other transports of the same objects                                   |
-| 3  | `downgrade`            | an older version about to overwrite a newer one in the target                                                       |
-| 4  | `syntax_target`        | syntax errors in the target system's context (abaplint), plus WHERE, ON and SET columns and redefinitions it misses |
-| 5  | `ddic_consistency`     | DDIC changes that break tables, data elements, domains or their users                                               |
-| 6  | `component_level`      | a support package or component level the target doesn't have                                                        |
-| 7  | `critical_object`      | changes to critical objects and tables                                                                              |
-| 8  | `code_rules`           | secrets, SELECT in a loop, dynamic WHERE, native SQL, COMMIT in a loop, BREAK-POINT, RFC without AUTHORITY-CHECK    |
-| 9  | `ticket_policy`        | a missing ticket or a description that breaks the policy                                                            |
-| 10 | `parallel_collision`   | a collision with parallel transports of the same objects                                                            |
-| 11 | `customizing_conflict` | customizing key conflicts                                                                                           |
-| 12 | `incomplete_tasks`     | incomplete or unreleased tasks                                                                                      |
-| 13 | `deleted_referenced`   | a deleted object that is still referenced                                                                           |
-| 14 | `template_protection`  | objects in protected template packages changed by someone who isn't one of their owners                             |
+| #   | Check                  | What it catches                                                                                                     |
+| --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1   | `missing_dependency`   | an object, field or parameter the change uses that the target lacks, naming the transport that ships it             |
+| 2   | `sequence`             | an overtake or wrong import sequence against other transports of the same objects                                   |
+| 3   | `downgrade`            | an older version about to overwrite a newer one in the target                                                       |
+| 4   | `syntax_target`        | syntax errors in the target system's context (abaplint), plus WHERE, ON and SET columns and redefinitions it misses |
+| 5   | `ddic_consistency`     | DDIC changes that break tables, data elements, domains or their users                                               |
+| 6   | `component_level`      | a support package or component level the target doesn't have                                                        |
+| 7   | `critical_object`      | changes to critical objects and tables                                                                              |
+| 8   | `code_rules`           | secrets, SELECT in a loop, dynamic WHERE, native SQL, COMMIT in a loop, BREAK-POINT, RFC without AUTHORITY-CHECK    |
+| 9   | `ticket_policy`        | a missing ticket or a description that breaks the policy                                                            |
+| 10  | `parallel_collision`   | a collision with parallel transports of the same objects                                                            |
+| 11  | `customizing_conflict` | customizing key conflicts                                                                                           |
+| 12  | `incomplete_tasks`     | incomplete or unreleased tasks                                                                                      |
+| 13  | `deleted_referenced`   | a deleted object that is still referenced                                                                           |
+| 14  | `template_protection`  | objects in protected template packages changed by someone who isn't one of their owners                             |
 
 - **Where-used graph** shared by the gate, the planner and the blast radius: code, DDIC, CDS,
   transactions, services, bindings and iFlows.
@@ -374,18 +374,18 @@ checks. [The build log](docs/build-log.md) records every phase's evidence, and t
 - **The 10 CPI rules**, each finding placed at an adapter, step, script line or parameter, with
   credentials masked:
 
-| #  | Rule                                                             | Finding ids                                                                |
-| -- | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1  | Non-production endpoint in a package headed for production       | `non_production_endpoint`                                                  |
-| 2  | Payload logging or tracing switched on                           | `payload_logging`                                                          |
-| 3  | Hard-coded credentials in properties or scripts                  | `hardcoded_credential`                                                     |
-| 4  | Missing exception subprocess                                     | `missing_exception_subprocess`                                             |
-| 5  | CSRF protection off on an HTTP sender                            | `csrf_disabled`                                                            |
-| 6  | Unbounded retries                                                | `unbounded_retry`                                                          |
-| 7  | Deprecated adapter version                                       | `deprecated_adapter`                                                       |
-| 8  | Risky Groovy: dynamic evaluation, unbounded loops, personal data | `groovy_dynamic_eval`, `groovy_unbounded_loop`, `groovy_personal_data_log` |
-| 9  | Externalized parameter missing or invalid for the target         | `parameter_missing`, `parameter_invalid`                                   |
-| 10 | Mapping changed without a regression case                        | `mapping_without_regression`                                               |
+| #   | Rule                                                             | Finding ids                                                                |
+| --- | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1   | Non-production endpoint in a package headed for production       | `non_production_endpoint`                                                  |
+| 2   | Payload logging or tracing switched on                           | `payload_logging`                                                          |
+| 3   | Hard-coded credentials in properties or scripts                  | `hardcoded_credential`                                                     |
+| 4   | Missing exception subprocess                                     | `missing_exception_subprocess`                                             |
+| 5   | CSRF protection off on an HTTP sender                            | `csrf_disabled`                                                            |
+| 6   | Unbounded retries                                                | `unbounded_retry`                                                          |
+| 7   | Deprecated adapter version                                       | `deprecated_adapter`                                                       |
+| 8   | Risky Groovy: dynamic evaluation, unbounded loops, personal data | `groovy_dynamic_eval`, `groovy_unbounded_loop`, `groovy_personal_data_log` |
+| 9   | Externalized parameter missing or invalid for the target         | `parameter_missing`, `parameter_invalid`                                   |
+| 10  | Mapping changed without a regression case                        | `mapping_without_regression`                                               |
 
 - **A parameter manager per stage**: values per workspace and stage that replace the tenant's in every
   review and deploy; URLs, switches and credential aliases validated, secrets refused, every change

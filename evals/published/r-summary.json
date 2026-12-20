@@ -23,7 +23,7 @@
       },
       "labeled": 4885,
       "buggy": 1803,
-      "seconds": 2518.3
+      "seconds": 2471.3
     },
     "abap2xlsx": {
       "pinned": "ec592a416f3876d96f9d815f6478cce267297d16",
@@ -40,7 +40,7 @@
       },
       "labeled": 333,
       "buggy": 72,
-      "seconds": 250.7
+      "seconds": 251.5
     },
     "ajson": {
       "pinned": "6ea44320c87359f81705d1e15f2005f8936f6a87",
@@ -56,7 +56,7 @@
       },
       "labeled": 399,
       "buggy": 65,
-      "seconds": 135.0
+      "seconds": 138.1
     },
     "abap-logger": {
       "pinned": "1c644a68444a786d8404edd34dd569426d4c8920",
@@ -72,7 +72,7 @@
       },
       "labeled": 115,
       "buggy": 45,
-      "seconds": 43.6
+      "seconds": 41.9
     },
     "abap-openapi": {
       "pinned": "e63a4c51487313f85ff5f62127d222dcf5de0bd8",
@@ -89,7 +89,7 @@
       },
       "labeled": 100,
       "buggy": 27,
-      "seconds": 58.0
+      "seconds": 56.4
     }
   },
   "commits": 5832,
@@ -136,9 +136,9 @@
       ]
     }
   },
-  "date": "2026-12-16T09:30:42Z",
+  "date": "2026-12-19T21:49:40Z",
   "code": {
-    "commit": "3cc1bff",
+    "commit": "830d58f",
     "dirty": false
   }
 }

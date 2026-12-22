@@ -6,3 +6,10 @@ autoInstallPeers: true
 strictPeerDependencies: false
 linkWorkspacePackages: true
 saveExact: true
+
+overrides:
+  # Prism uses only OpenAPI. Its Postman adapter requires vulnerable Faker 5.
+  "@stoplight/http-spec@7.1.0>postman-collection": "-"
+
+patchedDependencies:
+  "@stoplight/http-spec@7.1.0": patches/http-spec-openapi.patch

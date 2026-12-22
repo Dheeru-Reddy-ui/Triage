@@ -398,7 +398,7 @@ describe("bring-your-own model keys", () => {
         {
           workspaceId: acme.workspaceId,
           provider: "nvidia",
-          apiKey: "nvapi-test-nvidia-key-0000",
+          apiKey: "nvapi-test-nvidia-key-0000", // gitleaks:allow synthetic test credential
           userId: priya.userId,
         },
       ),

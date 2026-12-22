@@ -271,6 +271,8 @@ describe("reviews API, offline", () => {
       "/v1/retrofit/{id}/merge",
       "/v1/retrofit/{id}/suggest",
       "/v1/reviews",
+      "/v1/reviews/queue",
+      "/v1/reviews/queue/{id}",
       "/v1/reviews/{id}",
       "/v1/reviews/{id}/events",
       "/v1/signals",

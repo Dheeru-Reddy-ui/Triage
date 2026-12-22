@@ -20,6 +20,7 @@ import { releaseWorkflows, type StageSpec } from "@triage/workflows/release";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRelease, getRelease, PgWorkflowStore, runOf } from "../src/index";
+import { reserveSharedAi } from "../src/quota";
 import { type TestPlatform, testPlatform } from "../src/testing";
 
 const WORKER = fileURLToPath(new URL("./fixtures/release-worker.ts", import.meta.url));
@@ -172,6 +173,7 @@ describe("a worker killed mid-deploy", () => {
       worker("worker-4", env),
     ];
     await Promise.all(workers.map((w) => w.line("READY", 120_000)));
+    const quota = { id: ws, plan: "free" as const, demo: false };
     const kills: string[] = [];
     for (const [n, where] of points.entries()) {
       const w = workers[n] as Worker;
@@ -180,6 +182,16 @@ describe("a worker killed mid-deploy", () => {
       w.child.kill("SIGKILL");
       const exit = await w.exited;
       expect(exit.code === 0).toBe(false);
+      if (where === "before") {
+        for (let i = 0; i < 20; i++) expect((await reserveSharedAi(remote.db, quota)).ok).toBe(true);
+        expect((await reserveSharedAi(remote.db, quota)).ok).toBe(false);
+      }
+      if (where === "inside") {
+        const rows = await withWorkspace(remote.db, ws, (tx) =>
+          tx.select().from(schema.deployments).where(eq(schema.deployments.releaseId, releaseId)),
+        );
+        expect(rows.map((row) => row.ref)).toEqual(["K4DK900224"]);
+      }
       kills.push(`${where}:${n + 1}`);
     }
     expect(kills).toEqual(["before:1", "inside:2", "after:3"]);
@@ -192,6 +204,7 @@ describe("a worker killed mid-deploy", () => {
     await last.exited;
 
     const r = await getRelease(remote.db, ws, releaseId);
+    expect((await reserveSharedAi(remote.db, quota)).ok).toBe(false);
     expect(r.status).toBe("done");
     expect(r.stages.map((s) => `${s.id}:${s.status}`)).toEqual([
       "validate:passed",

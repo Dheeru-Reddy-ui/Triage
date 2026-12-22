@@ -89,6 +89,7 @@ export function authenticate(platform: Platform): MiddlewareHandler<AppEnv> {
       const unsafe = !["GET", "HEAD", "OPTIONS"].includes(c.req.method);
       if (
         c.req.header("sec-fetch-site") === "cross-site" ||
+        (unsafe && origin === undefined && c.req.header("sec-fetch-site") === "same-site") ||
         (unsafe && origin !== undefined && !(platform.trustedOrigins ?? []).includes(origin))
       )
         return c.json({ error: "cross-site request refused", code: "cross_site" }, 403);

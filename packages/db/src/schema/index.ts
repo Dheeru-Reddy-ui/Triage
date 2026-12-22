@@ -5,6 +5,7 @@ export * from "./developer";
 export * from "./incidents";
 export * from "./integration";
 export * from "./partitioned";
+export * from "./queue";
 export * from "./releases";
 export * from "./retrofit";
 export * from "./reviews";

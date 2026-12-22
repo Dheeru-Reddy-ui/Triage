@@ -17,7 +17,30 @@ import pino from "pino";
 
 loadDotEnv();
 const env = loadEnv("worker");
-const log = pino({ level: env.LOG_LEVEL, base: { service: "worker" } });
+const log = pino({
+  level: env.LOG_LEVEL,
+  redact: {
+    paths: [
+      "authorization",
+      "cookie",
+      "password",
+      "apiKey",
+      "secret",
+      "token",
+      "*.authorization",
+      "*.cookie",
+      "*.password",
+      "*.apiKey",
+      "*.secret",
+      "*.token",
+      "req.headers.authorization",
+      "req.headers.cookie",
+    ],
+    remove: true,
+  },
+  serializers: { err: (err: unknown) => ({ type: err instanceof Error ? err.name : "Error" }) },
+  base: { service: "worker" },
+});
 
 if (env.TRIAGE_WORKFLOWS === "embedded" || env.TRIAGE_WORKFLOWS === "off") {
   log.info(

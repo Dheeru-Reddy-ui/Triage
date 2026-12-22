@@ -1,0 +1,21 @@
+diff --git a/postman/util.js b/postman/util.js
+--- a/postman/util.js
++++ b/postman/util.js
+@@ -1,7 +1,6 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.resolveVersion = exports.resolveCollection = exports.transformDescriptionDefinition = exports.transformStringValueToSchema = void 0;
+-const postman_collection_1 = require("postman-collection");
+ const id_1 = require("./id");
+ function transformStringValueToSchema(value) {
+     return {
+@@ -21,8 +20,7 @@ function transformDescriptionDefinition(description) {
+ }
+ exports.transformDescriptionDefinition = transformDescriptionDefinition;
+ function resolveCollection(collectionDefinition) {
+-    const collection = new postman_collection_1.Collection(collectionDefinition);
+-    return new postman_collection_1.Collection(collection.toObjectResolved({ variables: collection.variables }, []));
++    throw new Error("TRiage uses Prism with OpenAPI only. Postman collection import is disabled.");
+ }
+ exports.resolveCollection = resolveCollection;
+ function resolveVersion(version) {

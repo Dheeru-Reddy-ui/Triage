@@ -30,10 +30,34 @@ import pino from "pino";
 import { runAnalytics } from "./analytics";
 import { createApp } from "./app";
 import { bridgeSockets } from "./bridge";
+import { consumeReview } from "./queue";
 
 loadDotEnv();
 const env = loadEnv("api");
-const log = pino({ level: env.LOG_LEVEL, base: { service: "api" } });
+const log = pino({
+  level: env.LOG_LEVEL,
+  redact: {
+    paths: [
+      "authorization",
+      "cookie",
+      "password",
+      "apiKey",
+      "secret",
+      "token",
+      "*.authorization",
+      "*.cookie",
+      "*.password",
+      "*.apiKey",
+      "*.secret",
+      "*.token",
+      "req.headers.authorization",
+      "req.headers.cookie",
+    ],
+    remove: true,
+  },
+  serializers: { err: (err: unknown) => ({ type: err instanceof Error ? err.name : "Error" }) },
+  base: { service: "api" },
+});
 
 // Development applies migrations on start; production runs `pnpm db:migrate` as a release step.
 const database = await openDatabase(env.DATABASE_URL, {
@@ -243,6 +267,25 @@ const analyticsTimer = setInterval(scheduledAnalytics, 3_600_000);
 analyticsTimer.unref();
 timer.unref();
 
+let draining: Promise<void> | undefined;
+let stopping = false;
+async function drain() {
+  for (const ws of await db.select({ id: schema.workspaces.id }).from(schema.workspaces)) {
+    try {
+      for (let i = 0; i < 10 && !stopping; i++) if (!(await consumeReview(db, land, ws.id))) break;
+    } catch {
+      log.error({ workspace: ws.id }, "review queue unavailable");
+    }
+  }
+}
+const queueTimer = setInterval(() => {
+  draining ??= drain()
+    .catch(() => log.error("queue poll failed"))
+    .finally(() => {
+      draining = undefined;
+    });
+}, 2000);
+queueTimer.unref();
 const sockets = bridgeSockets();
 const server = serve(
   { websocket: { server: sockets }, fetch: app.fetch, port: env.API_PORT, hostname: env.HOST },
@@ -262,12 +305,15 @@ if ("keepAliveTimeout" in server) {
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     log.info({ signal }, "shutting down");
+    stopping = true;
+    clearInterval(queueTimer);
     clearInterval(timer);
     clearInterval(analyticsTimer);
     for (const socket of sockets.clients) socket.terminate();
     server.close(
       () =>
         void (stopEngine?.() ?? Promise.resolve())
+          .then(() => draining)
           .then(() => Promise.allSettled([bus.close(), database.close()]))
           .finally(() => process.exit(0)),
     );

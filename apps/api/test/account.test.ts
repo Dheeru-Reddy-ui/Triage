@@ -102,7 +102,7 @@ describe("accounts, tokens and keys over HTTP", () => {
     expect((await h.req("GET", "/v1/provider-keys", { as: priya })).status).toBe(403);
     const put = await h.req("PUT", "/v1/provider-keys/nvidia", {
       as: kiran,
-      body: { apiKey: "nvapi-test-nvidia-key-0000" },
+      body: { apiKey: "nvapi-test-nvidia-key-0000" }, // gitleaks:allow synthetic test credential
     });
     expect(put.status).toBe(200);
     const listed = await (await h.req("GET", "/v1/provider-keys", { as: kiran })).text();

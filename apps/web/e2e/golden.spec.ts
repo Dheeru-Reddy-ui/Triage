@@ -71,3 +71,20 @@ test("the same path with the keyboard only", async ({ page }) => {
   await expect(drawer).toBeHidden();
   await expect(finding).toBeFocused();
 });
+
+test("production pages use fresh nonces and deny framing", async ({ request }) => {
+  const read = async () => {
+    const response = await request.get("/");
+    expect(response.ok()).toBe(true);
+    const headers = response.headers();
+    expect(headers["strict-transport-security"]).toContain("max-age=31536000");
+    const policy = headers["content-security-policy"] ?? "";
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).not.toContain("'unsafe-eval'");
+    const nonce = /script-src [^;]*'nonce-([^']+)'/.exec(policy)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(await response.text()).toContain('nonce="' + nonce + '"');
+    return nonce;
+  };
+  expect(await read()).not.toEqual(await read());
+});

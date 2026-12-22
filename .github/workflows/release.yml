@@ -6,10 +6,9 @@ on:
     tags: ["v*.*.*"]
 
 permissions:
-  contents: write
+  contents: read
   packages: write
   id-token: write
-  attestations: write
 
 jobs:
   images:
@@ -33,6 +32,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
+        id: build
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -41,3 +41,18 @@ jobs:
           sbom: true
           provenance: mode=max
           tags: ghcr.io/${{ github.repository_owner }}/triage-${{ matrix.app }}:${{ github.ref_name }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Scan and sign the immutable image digest
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/triage-${{ matrix.app }}@${{ steps.build.outputs.digest }}
+        run: |
+          for arch in amd64 arm64; do
+            docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --platform "linux/$arch" --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$IMAGE"
+          done
+          cosign sign --yes "$IMAGE"
+      - uses: anchore/sbom-action@v0
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/triage-${{ matrix.app }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          artifact-name: ${{ matrix.app }}.spdx.json
+          upload-release-assets: false

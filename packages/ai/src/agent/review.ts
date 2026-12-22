@@ -19,6 +19,7 @@ import { type ReviewContext, reviewContext, splitLines } from "./context";
 import { type DiffLine, lineDiff } from "./diff";
 import { EvidenceLog, type ToolRecord } from "./evidence";
 import { type AgentEvent, runAgent } from "./loop";
+import { redactTrace } from "./redaction";
 import type { Retriever } from "./retrieval";
 import { type CleanCoreLookup, type IncidentSearch, TOOLS, type ToolEnv } from "./tools";
 import { type VerificationResult, verifyClaims } from "./verify";
@@ -224,7 +225,7 @@ function sourceLines(ctx: ReviewContext, key: string, v: number): string[] | und
 
 export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
   const started = performance.now();
-  const emit = (e: ReviewEvent) => opts.onEvent?.(e);
+  const emit = (e: ReviewEvent) => opts.onEvent?.(redactTrace(e));
   const gateStarted = performance.now();
   const ctx = reviewContext(opts.landscape, opts.request, opts.gate);
   const gate = ctx.gate;
@@ -261,7 +262,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
       needsHuman: false,
       basis,
       ai: offlineExplanation(gate, reason),
-      tools: evidence.tools.map(({ text: _, ...t }) => t),
+      tools: evidence.tools.map(({ text: _, ...t }) => redactTrace(t)),
       durationMs: Math.round(performance.now() - started),
     };
   };
@@ -454,7 +455,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewOutcome> {
     },
     verification,
     merge: merged,
-    tools: evidence.tools.map(({ text: _, ...t }) => t),
+    tools: evidence.tools.map(({ text: _, ...t }) => redactTrace(t)),
     durationMs: Math.round(performance.now() - started),
   };
 }

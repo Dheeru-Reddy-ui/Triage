@@ -40,6 +40,29 @@ jobs:
       # Checks the sealed held-out set against SEAL.json. CI has no key, so it never decrypts.
       - run: pnpm heldout:verify
 
+  hardening:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /src --redact=100
+      - run: docker run --rm -v "$PWD:/src:ro" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src
+      - name: Check OSV scores
+        run: |
+          status=0
+          docker run --rm -v "$PWD:/src:ro" ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612 scan source -r --format json /src > "$RUNNER_TEMP/osv.json" || status=$?
+          if [ "$status" -eq 1 ]; then
+            jq -e '[.results[].packages[].groups[].max_severity | tonumber] | length > 0 and max < 7' "$RUNNER_TEMP/osv.json"
+          else
+            exit "$status"
+          fi
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.15.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @triage/api build
+      - run: pnpm --filter @triage/api exec tsx scripts/load.ts
   ml:
     runs-on: ubuntu-24.04
     defaults:
@@ -75,12 +98,13 @@ jobs:
   # Multi-arch images to GitHub's container registry, only once the repository variable
   # PUBLISH_IMAGES is "true": publishing packages is the owner's call, not a side effect of a push.
   images:
-    needs: [check, ml, policies]
+    needs: [check, ml, policies, hardening]
     if: github.event_name == 'push' && vars.PUBLISH_IMAGES == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
+      id-token: write
     strategy:
       matrix:
         app: [web, api, ml, mcp, bridge]
@@ -94,6 +118,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
+        id: build
         with:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
@@ -104,3 +129,18 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/triage-${{ matrix.app }}:main
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Scan and sign the immutable image digest
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/triage-${{ matrix.app }}@${{ steps.build.outputs.digest }}
+        run: |
+          for arch in amd64 arm64; do
+            docker run --rm -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --platform "linux/$arch" --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$IMAGE"
+          done
+          cosign sign --yes "$IMAGE"
+      - uses: anchore/sbom-action@v0
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/triage-${{ matrix.app }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          artifact-name: ${{ matrix.app }}.spdx.json
+          upload-release-assets: false

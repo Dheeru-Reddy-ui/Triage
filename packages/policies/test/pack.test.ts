@@ -143,6 +143,26 @@ function deployInput(over: Partial<PolicyInput> = {}): PolicyInput {
 describe("decisions", () => {
   const policy = new ReleasePolicy();
 
+  // AWS describes 45 interfaces in the adidas S/4HANA program. Only that count is sourced.
+  it("withholds production when one of 45 API contracts lacks evidence", () => {
+    const input = deployInput();
+    const tests = Array.from({ length: 45 }, (_, i) => ({ id: "ERP_API_" + (i + 1), kind: "contract" }));
+    const runs = tests.map((t) => ({ test: t.id, result: "passed" }));
+    const check = (n: number) =>
+      policy.decide({
+        ...input,
+        items: input.items.map((item) => ({ ...item, tests })),
+        approvals: input.approvals.map((a) =>
+          a.role === "qa" ? { ...a, evidence: { runs: runs.slice(0, n) } } : a,
+        ),
+      });
+    expect(check(44)).toMatchObject({
+      allow: false,
+      deny: [{ rule: "affected_test", message: expect.stringContaining("ERP_API_45") }],
+    });
+    expect(check(45).allow).toBe(true);
+  });
+
   it("allows the demo release and says why another is denied", () => {
     expect(policy.decide(deployInput())).toEqual({ allow: true, deny: [], warn: [] });
     const d = policy.decide(

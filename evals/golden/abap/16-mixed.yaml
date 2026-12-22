@@ -536,7 +536,7 @@ landscape:
       ticket: SD-1307
       description: "Exchange rate for the GBP campaign"
       customizing:
-        - { table: TCURR, key: "300/M/GBP/EUR/79739898", values: { UKURS: "1.17" } }
+        - { table: TCURR, key: "300/M/GBP/EUR/79739898", values: { UKURS: "1.17" } } # gitleaks:allow currency record key
 review: { change: K4DK900607, target: K4P }
 expected:
   decision: WARN

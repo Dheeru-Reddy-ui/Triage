@@ -16,6 +16,7 @@ import { mountIntegration } from "./integration";
 import { type LandscapeSource, landscapeSource, mountLandscape } from "./landscape";
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
 import { mountPolicies, type PolicyApiDeps } from "./policies";
+import { mountQueue } from "./queue";
 import { mountReleases, type ReleaseApiDeps } from "./releases";
 import { mountRetrofit } from "./retrofit";
 import { mountReviews, type ReviewDeps } from "./reviews";
@@ -83,6 +84,13 @@ export function createApp(options: AppOptions = {}) {
   const app = new OpenAPIHono<AppEnv>();
   const platform = options.platform;
 
+  app.use("*", async (c, next) => {
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Strict-Transport-Security", "max-age=31536000");
+    c.header("Referrer-Policy", "no-referrer");
+    if (c.req.path.startsWith("/v1/")) c.header("Cache-Control", "private, no-store");
+    await next();
+  });
   app.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
     if (err instanceof ServiceError)
@@ -95,7 +103,7 @@ export function createApp(options: AppOptions = {}) {
     // The client closed the request (499, as proxies log it): nobody reads the answer.
     if (err instanceof Error && err.name === "AbortError" && c.req.raw.signal.aborted)
       return new Response(null, { status: 499 });
-    console.error(err);
+    console.error("Request failed", err instanceof Error ? err.name : "unknown");
     return c.json({ error: "internal error" }, 500);
   });
 
@@ -162,6 +170,7 @@ export function createApp(options: AppOptions = {}) {
     mountDeveloper(app, platform, land, options.evals);
     mountAnalytics(app, platform, land);
     mountGithub(app, platform, land);
+    mountQueue(app, platform, land);
     mountReviews(app, options.reviews, platform, land);
     mountIntegration(app, platform, land);
     mountRetrofit(app, platform, land, options.reviews.router, options.reviews.guardUrl);

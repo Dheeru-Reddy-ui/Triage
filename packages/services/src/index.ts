@@ -14,6 +14,7 @@ export * from "./principal";
 export * from "./quota";
 export * from "./ratelimit";
 export * from "./releases";
+export { smtpMailer } from "./releases/mail";
 export * from "./retrofit";
 export * from "./reviews";
 export * from "./routers";

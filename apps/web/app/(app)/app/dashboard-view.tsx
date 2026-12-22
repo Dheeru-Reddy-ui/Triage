@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, CircleDashed, ShieldCheck, UserRound } from 
 import Link from "next/link";
 import { parseAsInteger, parseAsString, useQueryStates } from "nuqs";
 import { useId } from "react";
+import { Executive } from "@/components/analytics";
 import { HeatmapTable } from "@/components/charts/heatmap-table";
 import { WeeklyChart } from "@/components/charts/weekly-chart";
 import { LocalTime } from "@/components/local-time";
@@ -296,6 +297,7 @@ export function DashboardView({ initial }: { initial?: Dashboard | undefined }) 
           </Panel>
         </div>
       </div>
+      {data ? <Executive days={days} target={data.target} /> : null}
       {data ? <p className="text-xs text-ink-subtle">Data: {data.about}.</p> : null}
     </div>
   );

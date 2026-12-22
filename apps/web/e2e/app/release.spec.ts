@@ -127,6 +127,16 @@ test("a release goes from plan to production and back", async ({ page }) => {
   }
   await expect(page.getByText("Rolled back").first()).toBeVisible({ timeout: 120_000 });
 
+  // The same production rollback must feed the workspace's recovery metric.
+  const report = await page.request.get("/v1/analytics?days=7");
+  expect(report.ok()).toBe(true);
+  const { rows } = (await report.json()) as {
+    rows: { system: string; team: string | null; recovered: number; restoreHours: number | null }[];
+  };
+  const production = rows.find((row) => row.system === "K4P" && row.team === null);
+  expect(production?.recovered).toBeGreaterThan(0);
+  expect(production?.restoreHours).toBeGreaterThanOrEqual(0);
+
   // The finished release in dark mode: the theme follows the OS until someone picks one.
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();

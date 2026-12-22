@@ -3,6 +3,7 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { CLIENT_ADDRESS_HEADER, MemoryBus, ServiceError } from "@triage/services";
 import { HTTPException } from "hono/http-exception";
 import { mountAccount } from "./account";
+import { mountAnalytics } from "./analytics";
 import { type AuditApiDeps, mountAudit } from "./audit";
 import { type CleanCoreApiDeps, mountCleanCore } from "./cleancore";
 import { mountDeveloper } from "./developer";
@@ -157,6 +158,7 @@ export function createApp(options: AppOptions = {}) {
     const land = options.land ?? landscapeSource(options.reviews);
     mountLandscape(app, land, platform);
     mountDeveloper(app, platform, land, options.evals);
+    mountAnalytics(app, platform, land);
     mountGithub(app, platform, land);
     mountReviews(app, options.reviews, platform, land);
     mountIntegration(app, platform, land);

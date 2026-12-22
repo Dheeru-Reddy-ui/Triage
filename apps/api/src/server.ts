@@ -19,6 +19,7 @@ import {
   PgWorkflowStore,
   purgeExpiredDemos,
   releaseRuntime,
+  smtpMailer,
   type WorkflowClient,
   WorkspaceRouters,
   webAuthnFor,
@@ -26,6 +27,7 @@ import {
 import { Engine } from "@triage/workflows/engine";
 import { releaseWorkflows } from "@triage/workflows/release";
 import pino from "pino";
+import { runAnalytics } from "./analytics";
 import { createApp } from "./app";
 
 loadDotEnv();
@@ -62,16 +64,28 @@ const both = (id?: string, secret?: string) =>
   id && secret ? { clientId: id, clientSecret: secret } : undefined;
 const github = both(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET);
 const google = both(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
+const digestMail = env.SMTP_URL ? smtpMailer(env.SMTP_URL) : undefined;
 const auth = createAuth({
   db,
   secret: env.AUTH_SECRET,
   baseURL: env.TRIAGE_PUBLIC_URL,
   github,
   google,
-  // Email arrives in P15. Until then a development server logs the link; production only says it couldn't send.
-  sendLink: async (_to, url, purpose) => {
+  sendLink: async (to, url, purpose) => {
+    if (purpose === "verify") {
+      if (!digestMail) throw new Error("Email verification is disabled");
+      const text = "Verify your TRiage email address by opening this link:\n" + url;
+      await digestMail({
+        to: [to],
+        subject: "Verify your TRiage email address",
+        text,
+        html:
+          "<pre>" + text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") + "</pre>",
+      });
+      return;
+    }
     if (env.NODE_ENV === "production") log.warn({ purpose }, "no email transport configured: link not sent");
-    else log.info({ purpose }, `${purpose} link (development only): ${url}`);
+    else log.info({ purpose }, "no email transport configured");
   },
 });
 
@@ -204,6 +218,28 @@ async function upkeep() {
 }
 await upkeep();
 const timer = setInterval(upkeep, 3_600_000);
+let scanning = false;
+async function scheduledAnalytics() {
+  if (scanning) return;
+  scanning = true;
+  try {
+    for (const ws of await db.select({ id: schema.workspaces.id }).from(schema.workspaces)) {
+      try {
+        const failures = await runAnalytics(db, land, ws.id, new Date(), digestMail);
+        if (failures) log.warn({ workspace: ws.id, failures }, "weekly digest delivery failed");
+      } catch {
+        log.error({ workspace: ws.id }, "workspace analytics failed");
+      }
+    }
+  } catch {
+    log.error("analytics schedule failed");
+  } finally {
+    scanning = false;
+  }
+}
+void scheduledAnalytics();
+const analyticsTimer = setInterval(scheduledAnalytics, 3_600_000);
+analyticsTimer.unref();
 timer.unref();
 
 const server = serve({ fetch: app.fetch, port: env.API_PORT, hostname: env.HOST }, (info) => {
@@ -222,6 +258,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     log.info({ signal }, "shutting down");
     clearInterval(timer);
+    clearInterval(analyticsTimer);
     server.close(
       () =>
         void (stopEngine?.() ?? Promise.resolve())

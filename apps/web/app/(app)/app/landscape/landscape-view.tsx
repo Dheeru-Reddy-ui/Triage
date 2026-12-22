@@ -11,6 +11,7 @@ import {
 } from "@triage/ui";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { useMemo } from "react";
+import { DriftHistory } from "@/components/analytics";
 import { FlowGraph } from "@/components/graphs";
 import { LocalTime } from "@/components/local-time";
 import { useLandscape } from "@/lib/queries";
@@ -191,6 +192,7 @@ export function LandscapeView({ initial }: { initial?: Landscape | undefined }) 
           </div>
         )}
       </Panel>
+      <DriftHistory />
       <p className="text-xs text-ink-subtle">Data: {data.about}.</p>
     </div>
   );

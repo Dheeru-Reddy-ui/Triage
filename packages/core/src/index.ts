@@ -18,6 +18,7 @@ export * from "./model/config";
 export * from "./model/decision";
 export * from "./model/landscape";
 export * from "./model/types";
+export * from "./planner/analytics";
 export * from "./planner/blast";
 export * from "./planner/delivery";
 export * from "./planner/plan";

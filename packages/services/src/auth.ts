@@ -26,7 +26,7 @@ export interface AuthOptions {
   github?: { clientId: string; clientSecret: string } | undefined;
   google?: { clientId: string; clientSecret: string } | undefined;
   /** Where password-reset and invitation links go. Without email (P15), the API logs them in development. */
-  sendLink?: (to: string, url: string, purpose: "reset" | "invitation") => Promise<void>;
+  sendLink?: (to: string, url: string, purpose: "reset" | "invitation" | "verify") => Promise<void>;
   /** Tests turn Better Auth's own per-address limits off. */
   rateLimit?: boolean;
 }
@@ -71,6 +71,12 @@ export function createAuth(o: AuthOptions) {
       requireEmailVerification: false,
       sendResetPassword: async ({ user, url }) => {
         await o.sendLink?.(user.email, url, "reset");
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: false,
+      sendVerificationEmail: async ({ user, url }) => {
+        await o.sendLink?.(user.email, url, "verify");
       },
     },
     socialProviders: {

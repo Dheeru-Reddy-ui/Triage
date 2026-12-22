@@ -92,6 +92,13 @@
       "when": 1797861702542,
       "tag": "0012_developer",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797870200942,
+      "tag": "0013_analytics",
+      "breakpoints": true
     }
   ]
 }

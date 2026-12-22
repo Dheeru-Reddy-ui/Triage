@@ -232,6 +232,9 @@ describe("reviews API, offline", () => {
     };
     expect(Object.keys(doc.paths).sort()).toEqual([
       "/healthz",
+      "/v1/analytics",
+      "/v1/analytics/digest",
+      "/v1/analytics/drift",
       "/v1/business-changes",
       "/v1/changes",
       "/v1/changes/import",

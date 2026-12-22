@@ -455,6 +455,12 @@ covers GitHub checks and Action configuration, signed webhooks, ChaRM imports, J
 status sync, and the remaining SAP Cloud ALM validation. See the [SDK](packages/sdk/README.md),
 [CLI](apps/cli/README.md) and [MCP server](apps/mcp/README.md) for usage.
 
+### P16 Landscape radar and analytics
+
+The [executive dashboard](http://localhost:3040/app#executive) groups deployment frequency, lead time, failure rate and recovery by system and team. Select a day in the change calendar for its change and failure counts. The [landscape radar](http://localhost:3040/app/landscape#scheduled-drift) compares QA with production and maintenance with the project line every hour.
+
+Apply migration 0013. Set `SMTP_URL` and `TRIAGE_PUBLIC_URL` to enable opt-in Monday email for verified workspace members. See [ADR 034](docs/adr/034-analytics.md) for definitions, recovery limitations, the hand-calculated fixture and operational details.
+
 ## Latest evaluation
 
 The published run: every set at commit `09f8f68`, rerun from a clean checkout. All 12 targets the report

@@ -38,3 +38,19 @@ ingest:
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits: { memory: 768Mi }
+production: false
+monitoring:
+  enabled: false
+database:
+  enabled: false
+  name: triage-db
+  instances: 1
+  image: ghcr.io/cloudnative-pg/postgresql:17
+  storage: 40Gi
+  credentials: triage-oci-backup
+  appSecret: triage-db-runtime
+  endpoint: ""
+  destination: ""
+  recoveryOnly: true
+  recoverFrom: ""
+  targetTime: ""

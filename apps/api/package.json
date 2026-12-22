@@ -11,7 +11,7 @@
     "cloud:generate": "node scripts/generate-cloud.mjs",
     "sdk:generate": "openapi-typescript http://localhost:8040/openapi.json -o ../../packages/sdk/src/routes.ts",
     "dev": "tsx watch --clear-screen=false src/server.ts",
-    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs --banner:js=\"import { createRequire as __bannerRequire } from 'node:module'; const require = __bannerRequire(import.meta.url);\" && node scripts/copy-assets.mjs",
+    "build": "esbuild src/server.ts src/migrate.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --out-extension:.js=.mjs --banner:js=\"import { createRequire as __bannerRequire } from 'node:module'; const require = __bannerRequire(import.meta.url);\" && node scripts/copy-assets.mjs",
     "start": "node dist/server.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"

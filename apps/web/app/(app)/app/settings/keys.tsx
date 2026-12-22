@@ -59,6 +59,9 @@ export function KeysSection({
     <Card>
       <CardHeader>
         <CardTitle as="h2">Model keys</CardTitle>
+        <a href="/docs" className="text-sm underline">
+          Groq setup and first review guide
+        </a>
         <CardDescription>
           Bring a free NVIDIA or Groq key (or OpenRouter, Z.ai) and this workspace's AI reviews run on it
           alone, with its own capacity. Each key is checked with a one-token call, encrypted with this

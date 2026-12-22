@@ -1,3 +1,4 @@
+{{- if not (and .Values.database.recoverFrom .Values.database.recoveryOnly) }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -34,3 +35,4 @@ spec:
           - path: /
             pathType: Prefix
             backend: { service: { name: triage-web, port: { number: {{ .Values.web.port }} } } }
+{{- end }}

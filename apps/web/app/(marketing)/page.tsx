@@ -2,6 +2,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle, Logo, StatusPill } fr
 import { ArrowRight } from "lucide-react";
 import { connection } from "next/server";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { fetchEvalReport } from "@/lib/evals";
 import type { Persona } from "@/lib/me";
 import { DEMO_RELEASE, HERO } from "@/lib/nav";
 
@@ -33,13 +34,6 @@ const flow = [
   ["Citations re-read", "Every claim cites a line or a tool result; unsupported claims are dropped."],
   ["Second lab", "A new BLOCK counts only if a model from another lab confirms it."],
   ["Merge", "The AI can raise severity, never lower it. Unsure means a human looks."],
-];
-
-const numbers = [
-  ["152", "gate cases in the golden set"],
-  ["100%", "decision accuracy (deterministic engine)"],
-  ["83/83", "blockers found"],
-  ["0", "false blocks"],
 ];
 
 const principles = [
@@ -85,7 +79,10 @@ const demoHref = (persona: string, next: string) =>
 
 export default async function Home() {
   await connection();
-  const [api, people] = await Promise.all([apiStatus(), personas()]);
+  const [api, people, report] = await Promise.all([apiStatus(), personas(), fetchEvalReport()]);
+  const h = report?.heldout?.metrics;
+  const g = report?.sets.G?.metrics;
+  const ratio = (v?: { k: number; n: number }) => (v ? v.k + "/" + v.n : "Pending");
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-12 px-6 py-16">
       <header className="flex flex-col gap-4">
@@ -166,19 +163,35 @@ export default async function Home() {
 
       <section aria-labelledby="evals" className="flex flex-col gap-3">
         <h2 id="evals" className="text-lg font-semibold tracking-tight">
-          Measured, not claimed
+          Evaluation results
         </h2>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {numbers.map(([n, label]) => (
-            <div key={label} className="rounded-md border border-border bg-surface p-4">
-              <dt className="text-xs text-ink-subtle">{label}</dt>
-              <dd className="font-mono text-2xl font-semibold">{n}</dd>
-            </div>
-          ))}
-        </dl>
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr>
+              <th>Dataset</th>
+              <th>Decisions matched</th>
+              <th>Blockers found</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-border">
+              <th className="py-3">Golden</th>
+              <td>{ratio(g?.decisionAccuracy)}</td>
+              <td>{ratio(g?.blockerRecall)}</td>
+            </tr>
+            <tr className="border-t border-border">
+              <th className="py-3">Held-out</th>
+              <td>{ratio(h?.decisionAccuracy)}</td>
+              <td>{ratio(h?.blockerRecall)}</td>
+            </tr>
+          </tbody>
+        </table>
         <p className="text-xs text-ink-subtle">
-          The golden set was written alongside the engine. A sealed held-out set is opened once, at the end,
-          for the honest number; the AI reviewer's numbers come with the model bake-off.
+          The team wrote the golden set alongside the engine.{" "}
+          <a className="underline" href="/evals">
+            See confidence intervals, held-out results and misses
+          </a>
+          .
         </p>
       </section>
 
@@ -202,10 +215,19 @@ export default async function Home() {
             <dt className="text-ink-subtle">API</dt>
             <dd>{api.ok ? `up, version ${api.version}, AI mode ${api.aiMode}` : "not reachable"}</dd>
             <dt className="text-ink-subtle">Build</dt>
-            <dd>accounts, workspaces, roles, API tokens and model keys (phase P6)</dd>
+            <dd>
+              <a className="underline" href="/changelog">
+                Phase 19 · Changelog
+              </a>
+            </dd>
           </dl>
         </CardContent>
       </Card>
+      <nav aria-label="Resources" className="flex flex-wrap gap-5 text-sm underline">
+        <a href="/docs">Getting started</a>
+        <a href="/reference">API reference</a>
+        <a href="/status">Service status</a>
+      </nav>
     </main>
   );
 }

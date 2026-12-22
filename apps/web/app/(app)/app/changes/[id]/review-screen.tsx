@@ -103,6 +103,7 @@ export function ReviewScreen({
   const { data: detail = initial } = useChange(initial.id, target, initial);
   const change = detail.id;
   const [trace, setTrace] = useState<TraceItem[]>([]);
+  const [exportId, setExportId] = useState<string>();
   const [outcome, setOutcome] = useState<ReviewOutcome>();
   const [state, setState] = useState<ReviewState>(reviewId || canRun || initial.latest ? "loading" : "empty");
   const [preliminary, setPreliminary] = useState<{ decision: Decision; rc: number }>();
@@ -134,6 +135,7 @@ export function ReviewScreen({
     const press = runs > served.current;
     const stored = press ? undefined : runs === 0 ? (reviewId ?? latest.current) : latest.current;
     setTrace([]);
+    setExportId(undefined);
     setOutcome(undefined);
     // A linked finding belongs to the stored review; a new review starts with none selected.
     if (!stored) void setFinding(null);
@@ -146,6 +148,7 @@ export function ReviewScreen({
         .then(async (res) => {
           const body = (await res.json()) as ReviewOutcome & { error?: string };
           if (!res.ok) throw new Error(body.error ?? `the API answered ${res.status}`);
+          setExportId(stored);
           setOutcome(body);
           setTrace([
             {
@@ -181,7 +184,10 @@ export function ReviewScreen({
       const data = JSON.parse(ev.data) as Record<string, unknown>;
       if (ev.type === "result") {
         finished = true;
-        if (typeof data.id === "string") latest.current = data.id;
+        if (typeof data.id === "string") {
+          latest.current = data.id;
+          setExportId(data.id);
+        }
         setOutcome(data as unknown as ReviewOutcome);
         setState("done");
         es.close();
@@ -237,6 +243,13 @@ export function ReviewScreen({
         </nav>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">{detail.description}</h1>
+          {exportId && outcome ? (
+            <Button asChild variant="secondary" size="sm">
+              <a download href={"/v1/reviews/" + encodeURIComponent(exportId) + "/evidence"}>
+                Export evidence pack
+              </a>
+            </Button>
+          ) : null}
           {canRun ? (
             <Button variant="secondary" size="sm" onClick={() => setRuns((r) => r + 1)} disabled={running}>
               <RotateCcw aria-hidden="true" />

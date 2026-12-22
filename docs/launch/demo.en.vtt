@@ -1,0 +1,91 @@
+WEBVTT
+
+00:00:00.250 --> 00:00:02.350
+A pricing change is ready in development.
+
+00:00:02.350 --> 00:00:04.160
+Could the production system run it today?
+
+00:00:04.160 --> 00:00:08.350
+Follow a release manager using TRiage to check that decision before importing any code.
+
+00:00:08.350 --> 00:00:13.700
+The developer selects transport K4DK900231 and target K4P.
+
+00:00:13.700 --> 00:00:16.880
+Fourteen checks compare the change with the actual state of the target.
+
+00:00:16.880 --> 00:00:22.350
+The gate blocks this import.
+
+00:00:22.350 --> 00:00:25.290
+The reviewer opens the missing dependency finding.
+
+00:00:25.290 --> 00:00:30.100
+The evidence points to the call and identifies the earlier transport that supplies the method.
+
+00:00:30.100 --> 00:00:35.800
+The team now knows which change must arrive first.
+
+00:00:36.330 --> 00:00:39.840
+A workspace owner can add a Groq key under Model keys.
+
+00:00:39.840 --> 00:00:42.750
+The assistant investigates with read-only tools.
+
+00:00:42.750 --> 00:00:44.340
+It cannot weaken the decision,
+
+00:00:44.340 --> 00:00:50.040
+even when a comment in the code tells it to ignore a finding.
+
+00:00:50.350 --> 00:00:54.560
+The release manager adds the prerequisite and simulates the proposed sequence.
+
+00:00:54.560 --> 00:00:57.500
+Quality assurance can attach the affected test results
+
+00:00:57.500 --> 00:01:03.200
+before the change advisory board signs the release.
+
+00:01:04.330 --> 00:01:07.780
+A business change can also include an integration flow.
+
+00:01:07.780 --> 00:01:12.640
+The release team checks its target parameters and reviews failures before deploying the bundle.
+
+00:01:12.640 --> 00:01:18.340
+An ABAP approval alone cannot settle that question.
+
+00:01:18.350 --> 00:01:20.950
+The reviewer downloads the evidence pack.
+
+00:01:20.950 --> 00:01:24.860
+An auditor can verify the signed payload against a trusted public key.
+
+00:01:24.860 --> 00:01:27.460
+An altered file fails verification.
+
+00:01:27.460 --> 00:01:32.350
+The application records the export in the workspace audit log.
+
+00:01:32.350 --> 00:01:36.010
+The team sealed the evaluation labels before building the engine.
+
+00:01:36.010 --> 00:01:40.280
+TRiage matched 119 decisions out of 120.
+
+00:01:40.280 --> 00:01:42.780
+It missed one data dictionary blocker.
+
+00:01:42.780 --> 00:01:46.350
+That miss keeps production promotion on hold.
+
+00:01:46.350 --> 00:01:51.830
+For a pilot, select historical transports and have a second reviewer label them independently.
+
+00:01:51.830 --> 00:01:54.780
+Compare missed blockers and unnecessary holds.
+
+00:01:54.780 --> 00:02:00.000
+Keep production approval with the release team until independent evidence supports a wider rollout.

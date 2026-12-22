@@ -1,0 +1,91 @@
+{{- if and .Values.database.recoverFrom (not .Values.database.enabled) }}{{ fail "Recovery requires database.enabled" }}{{ end }}
+{{- if .Values.database.enabled }}
+{{- if or (not (hasPrefix "https://" .Values.database.endpoint)) (not (hasPrefix "s3://" .Values.database.destination)) }}{{ fail "Use an HTTPS endpoint and s3:// backup destination" }}{{ end }}
+{{- $db := .Values.database }}
+{{- if and $db.recoverFrom (eq $db.name $db.recoverFrom) }}{{ fail "Recovery requires a fresh cluster name and WAL prefix" }}{{ end }}
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ $db.name }}-archive
+spec:
+  retentionPolicy: "30d"
+  configuration:
+    destinationPath: {{ required "Set database.destination to an OCI s3://bucket/prefix" $db.destination | quote }}
+    endpointURL: {{ required "Set database.endpoint to the OCI S3 compatibility endpoint" $db.endpoint | quote }}
+    s3Credentials:
+      accessKeyId: { name: {{ $db.credentials }}, key: ACCESS_KEY_ID }
+      secretAccessKey: { name: {{ $db.credentials }}, key: SECRET_ACCESS_KEY }
+      region: { name: {{ $db.credentials }}, key: REGION }
+    wal:
+      compression: gzip
+      maxParallel: 4
+    data:
+      compression: gzip
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $db.name }}
+spec:
+  instances: {{ $db.instances }}
+  imageName: {{ $db.image }}
+  storage:
+    size: {{ $db.storage }}
+  postgresql:
+    parameters:
+      archive_timeout: "300s"
+  bootstrap:
+    {{- if $db.recoverFrom }}
+    recovery:
+      source: previous
+      {{- with $db.targetTime }}
+      recoveryTarget:
+        targetTime: {{ . | quote }}
+      {{- end }}
+  externalClusters:
+    - name: previous
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: {{ $db.name }}-archive
+          serverName: {{ $db.recoverFrom | quote }}
+    {{- else }}
+    initdb:
+      database: triage
+      owner: triage_owner
+      secret:
+        name: triage-db-owner
+      postInitApplicationSQL:
+        - CREATE ROLE triage_app NOLOGIN NOBYPASSRLS
+        - CREATE ROLE triage_copilot NOLOGIN NOBYPASSRLS
+        - GRANT triage_copilot TO triage_owner WITH ADMIN OPTION
+        - GRANT triage_app TO triage_owner
+    {{- end }}
+  managed:
+    roles:
+      - name: triage_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: {{ $db.appSecret }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ $db.name }}-archive
+        serverName: {{ $db.name | quote }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ $db.name }}-daily
+spec:
+  schedule: "0 15 2 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: {{ $db.name }}
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+{{- end }}

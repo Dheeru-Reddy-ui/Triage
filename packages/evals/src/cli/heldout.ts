@@ -30,6 +30,7 @@ import {
   sourcesOf,
   summaryOf,
 } from "../heldout/bundle";
+import { checkThresholds, evaluateCase, gateMetrics, rulesEngine } from "../run/gate-eval";
 
 /**
  * Held-out set (H) lifecycle.
@@ -38,7 +39,7 @@ import {
  *           → evals/heldout/heldout.yaml.age + SEAL.json → round-trip check → overwrite and delete the plaintext.
  *   verify  ciphertext hash against SEAL.json; with the key, decrypt in memory and re-check hashes and counts.
  *           Prints counts only, never content.
- *   open    once, at launch (P19): decrypt into evals/heldout/opened/ and write OPENED.json with the time and the
+ *   open    once, at launch (P19): score in memory and write OPENED.json with the time and the
  *           commit under evaluation. Refuses a second run and refuses a dirty working tree.
  *
  * The key lives in .secrets/heldout.agekey (git-ignored). Back it up: without it H can't be opened.
@@ -62,8 +63,7 @@ const paths = {
   cipher: join(root, "evals", "heldout", "heldout.yaml.age"),
   seal: join(root, "evals", "heldout", "SEAL.json"),
   opened: join(root, "evals", "heldout", "OPENED.json"),
-  openedDir: join(root, "evals", "heldout", "opened"),
-  key: join(root, ".secrets", "heldout.agekey"),
+  key: process.env.TRIAGE_HELDOUT_KEY_FILE ?? join(root, ".secrets", "heldout.agekey"),
 };
 
 function readIdentity(): string | undefined {
@@ -223,6 +223,17 @@ async function verify(): Promise<void> {
   const armored = readFileSync(paths.cipher, "utf8");
   if (sha256(armored) !== record.ciphertext.sha256) fail("ciphertext hash does not match SEAL.json");
   console.log("ciphertext hash matches SEAL.json");
+  if (existsSync(paths.opened)) {
+    const opened = JSON.parse(readFileSync(paths.opened, "utf8"));
+    if (
+      opened.plaintextSha256 !== record.plaintext.sha256 ||
+      opened.metrics?.cases !== record.summary.total ||
+      !/^[a-f0-9]{40}$/.test(opened.commit)
+    )
+      fail("opening record does not match the seal");
+    console.log("Opening record matches the seal. No further decryption.");
+    return;
+  }
 
   const identity = readIdentity();
   if (!identity) {
@@ -251,14 +262,35 @@ async function open(): Promise<void> {
   const { bytes, bundle } = await decryptBundle(identity);
   if (sha256(bytes) !== record.plaintext.sha256) fail("plaintext hash does not match SEAL.json");
 
-  mkdirSync(paths.openedDir, { recursive: true });
-  for (const f of bundle.files) writeFileSync(join(paths.openedDir, f.name), f.content);
-  const openedAt = new Date().toISOString();
-  writeFileSync(
-    paths.opened,
-    `${JSON.stringify({ openedAt, commit, plaintextSha256: record.plaintext.sha256, files: bundle.files.map((f) => f.name) }, null, 2)}\n`,
-  );
-  console.log(`opened H for commit ${commit}; run the evaluation now: pnpm evals run --set H`);
+  if (sha256(readFileSync(paths.cipher, "utf8")) !== record.ciphertext.sha256) fail("ciphertext mismatch");
+  const { scenarios } = loadBundle(bundle);
+  if (
+    scenarios.length !== EXPECTED_COUNT ||
+    JSON.stringify(summaryOf(scenarios)) !== JSON.stringify(record.summary)
+  )
+    fail("seal counts mismatch");
+  const results = scenarios.map((s) => evaluateCase(s, rulesEngine));
+  const metrics = gateMetrics(results);
+  const report = {
+    openedAt: new Date().toISOString(),
+    commit,
+    plaintextSha256: record.plaintext.sha256,
+    metrics,
+    thresholds: checkThresholds("H", metrics),
+    misses: results
+      .filter((r) => !r.pass)
+      .map((r) => ({
+        id: r.id,
+        expected: r.expected,
+        predicted: r.predicted,
+        category: r.class,
+        missing: r.missing.length,
+        forbidden: r.forbidden.length,
+        error: Boolean(r.error),
+      })),
+  };
+  writeFileSync(paths.opened, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+  console.log("Scored held-out set", commit, metrics.cases, metrics.decisionAccuracy, report.thresholds);
 }
 
 const command = process.argv[2];

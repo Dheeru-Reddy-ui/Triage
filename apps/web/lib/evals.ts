@@ -53,6 +53,26 @@ export interface FailureNote {
 }
 
 export interface EvalReport {
+  heldout?: {
+    commit: string;
+    openedAt: string;
+    metrics: {
+      cases: number;
+      decisionAccuracy: Proportion;
+      blockerRecall: Proportion;
+      falseBlockRate: Proportion;
+      exactLine: Proportion;
+    };
+    misses: Array<{
+      id: string;
+      expected: string;
+      predicted: string;
+      category?: string;
+      missing: number;
+      forbidden: number;
+      error: boolean;
+    }>;
+  } | null;
   generatedAt: string;
   provenance: {
     commit: string;

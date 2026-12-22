@@ -18,6 +18,7 @@ COPY --from=build /repo/pnpm-workspace.yaml ./
 COPY --from=build /repo/infra/gateway/roles.yaml ./infra/gateway/
 COPY --from=build /repo/packages/ai/prompts/ ./packages/ai/prompts/
 COPY --from=build /repo/packages/db/drizzle/ ./packages/db/drizzle/
+ENV TRIAGE_MIGRATIONS_DIR=/app/packages/db/drizzle
 COPY --from=build /repo/evals/fixtures/ ./evals/fixtures/
 COPY --from=build /repo/evals/catalog/ ./evals/catalog/
 COPY --from=build /repo/evals/golden/ ./evals/golden/

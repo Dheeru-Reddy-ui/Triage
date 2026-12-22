@@ -30,6 +30,7 @@ import {
 } from "@triage/services";
 import { streamSSE } from "hono/streaming";
 import type { LandscapeSource } from "./landscape";
+import { quotaExhausted } from "./monitor";
 import { type App, type Platform, principalOf } from "./platform";
 
 /**
@@ -164,7 +165,10 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform, lan
         router = deps.router;
         keySource = "shared";
         release = r.release;
-      } else offlineReason = quotaReason(r.allowance, ws);
+      } else {
+        quotaExhausted();
+        offlineReason = quotaReason(r.allowance, ws);
+      }
     }
 
     let outcome: ReviewOutcome;

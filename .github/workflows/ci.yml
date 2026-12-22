@@ -44,6 +44,23 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - name: Verify physical restore and tenant protections
+        run: docker run --rm --network none --user postgres -v "$PWD/packages/db/drizzle:/schema:ro" -v "$PWD/infra/helm/restore-drill.sh:/drill.sh:ro" postgres:17-alpine sh /drill.sh
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.18.6
+      - name: Render production and recovery charts
+        run: |
+          chart=infra/helm/triage
+          flags=(-f "$chart/production.yaml" --set host=triage.example.test,image.owner=local,image.tag=v1.2.3,database.destination=s3://test/backup,database.endpoint=https://ns.compat.objectstorage.us-ashburn-1.oci.customer-oci.com)
+          helm lint "$chart"
+          helm lint "$chart" "${flags[@]}"
+          helm template triage "$chart" "${flags[@]}" --set database.name=recovered,database.recoverFrom=triage-db > "$RUNNER_TEMP/recovery.yaml"
+          test "$(grep '^kind:' "$RUNNER_TEMP/recovery.yaml" | sort | xargs)" = "kind: Cluster kind: ObjectStore kind: ScheduledBackup"
+          mkdir "$RUNNER_TEMP/alerts"
+          helm template triage "$chart" "${flags[@]}" --namespace default --show-only templates/monitoring.yaml | sed -n '/^  groups:/,/^---/{ /^---/!p; }' > "$RUNNER_TEMP/alerts/rules.yaml"
+          cp infra/helm/alerts.test.yaml "$RUNNER_TEMP/alerts/"
+          docker run --rm --network none --entrypoint /bin/promtool -v "$RUNNER_TEMP/alerts:/input:ro" prom/prometheus:v3.1.0 test rules /input/alerts.test.yaml
       - run: docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /src --redact=100
       - run: docker run --rm -v "$PWD:/src:ro" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src
       - name: Check OSV scores
@@ -62,7 +79,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @triage/api build
+      - run: node scripts/launch-smoke.mjs
       - run: pnpm --filter @triage/api exec tsx scripts/load.ts
+      - run: pnpm --filter @triage/ui build-storybook
+      - run: pnpm --filter @triage/web build
+      - name: Generate isolated browser test credentials
+        run: |
+          for key in AUTH_SECRET TRIAGE_MASTER_KEY TRIAGE_SIGNING_SEED; do
+            echo "$key=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          done
+      - run: pnpm --filter @triage/web exec playwright test launch.spec.ts resilience.spec.ts screens.spec.ts inp.spec.ts storybook.spec.ts golden.spec.ts
+        env:
+          DATABASE_URL: "pglite:memory"
+          TRIAGE_LAUNCH_FIXTURE: "1"
+
   ml:
     runs-on: ubuntu-24.04
     defaults:
@@ -110,6 +140,7 @@ jobs:
         app: [web, api, ml, mcp, bridge]
     steps:
       - uses: actions/checkout@v7
+      - run: node scripts/launch-check.mjs
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4

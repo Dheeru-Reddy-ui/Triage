@@ -98,6 +98,30 @@ export function ddicConsistency(ctx: GateContext): Finding[] {
       }),
     );
 
+  // A domain or data element can invalidate a populated table even if the
+  // table itself isn't in the transport. Compare resolved types in both states.
+  const changed = new Set(ctx.change.items.map((item) => item.key));
+  if (ctx.change.items.some((item) => /^(DOMA|DTEL):/.test(item.key))) {
+    for (const key of ctx.before.keys()) {
+      if (!key.startsWith("TABL:") || changed.has(key)) continue;
+      const table = ctx.version(key, "before")?.ddic;
+      if (table?.kind !== "table" || table.tabclass === "INTTAB" || !(table.rows && table.rows > 0)) continue;
+      for (const field of table.fields) {
+        if (!field.rollname) continue;
+        const before = resolveField(ctx, field, "before");
+        const after = resolveField(ctx, field, "after");
+        if (incompatible(before.type, after.type))
+          push(
+            key,
+            "BLOCK",
+            `Field ${objectName(key)}-${field.name} changes type from ${before.type} to ${after.type} through ${field.rollname} on a populated table`,
+            "indirect-type|" + field.name.toUpperCase(),
+            { ref: "DTEL:" + field.rollname.toUpperCase() },
+          );
+      }
+    }
+  }
+
   for (const item of ctx.change.items) {
     if (item.op !== "modify") continue;
     const key = item.key;

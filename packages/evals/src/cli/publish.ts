@@ -459,6 +459,7 @@ function main(): void {
         "pnpm evals:ai --runner hosted --pin reviewer=<provider:model> --cassette record --state evals/runs/state-<model>.json",
       candidates: roles.reviewer ?? [],
     },
+    heldout: read<Record<string, unknown>>(join(root, "evals", "heldout", "OPENED.json")) ?? null,
     failures: gallery,
     limits: parse(readFileSync(join(root, "evals", "notes", "limits.yaml"), "utf8")) ?? [],
   };

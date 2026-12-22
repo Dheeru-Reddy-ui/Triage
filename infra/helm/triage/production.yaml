@@ -1,0 +1,17 @@
+production: true
+database:
+  enabled: true
+  instances: 3
+monitoring:
+  enabled: true
+api:
+  replicas: 2
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1536Mi }
+web:
+  replicas: 2
+image:
+  tag: ""
+  owner: ""
+host: ""

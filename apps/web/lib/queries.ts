@@ -74,7 +74,12 @@ export function useDashboard(target?: string, days?: number, initialData?: Dashb
 export function useChanges(target?: string, enabled = true) {
   return useQuery({
     queryKey: keys.changes(target),
-    queryFn: () => api<ChangeList>(`/changes${qs({ target })}`),
+    queryFn: async () => {
+      const list = await api<ChangeList>(`/changes${qs({ target })}`);
+      if (!Array.isArray(list?.changes) || !Array.isArray(list.systems) || typeof list.target !== "string")
+        throw new ApiError("Incomplete change list", 502, "invalid_response");
+      return list;
+    },
     staleTime: 60_000,
     enabled,
   });

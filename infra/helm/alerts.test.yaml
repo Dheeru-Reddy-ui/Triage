@@ -1,0 +1,62 @@
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: healthy API and unrelated namespace failures
+    interval: 1m
+    input_series:
+      - series: 'triage_requests_total{namespace="default"}'
+        values: "0+100x10"
+      - series: 'triage_errors_total{namespace="default"}'
+        values: "0+2x10"
+      - series: 'triage_errors_total{namespace="unrelated"}'
+        values: "0+99x10"
+      - series: 'triage_failed_workflows{namespace="unrelated"}'
+        values: "2+0x10"
+    alert_rule_test:
+      - { eval_time: 10m, alertname: TriageHighErrorRate, exp_alerts: [] }
+      - { eval_time: 10m, alertname: TriageWorkflowFailure, exp_alerts: [] }
+      - { eval_time: 10m, alertname: TriageMetricsUnavailable, exp_alerts: [] }
+  - name: sustained errors, declined quota and stuck workflow
+    interval: 1m
+    input_series:
+      - series: 'triage_requests_total{namespace="default"}'
+        values: "0+100x10"
+      - series: 'triage_errors_total{namespace="default"}'
+        values: "0+3x10"
+      - series: 'triage_quota_exhausted_total{namespace="default"}'
+        values: "0 0 0 0 0 0 1 1 1 1 1"
+      - series: 'triage_failed_workflows{namespace="default"}'
+        values: "1+0x10"
+    alert_rule_test:
+      - { eval_time: 4m, alertname: TriageHighErrorRate, exp_alerts: [] }
+      - eval_time: 10m
+        alertname: TriageHighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: Over 2% of API requests failed. Check database readiness and recent rollouts.
+      - eval_time: 10m
+        alertname: TriageQuotaExhausted
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: Shared AI quota exhausted. Check usage and workspace keys.
+      - eval_time: 10m
+        alertname: TriageWorkflowFailure
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: A workflow failed or stalled. Inspect release history before retrying.
+  - name: scrape interrupted
+    interval: 1m
+    input_series:
+      - series: 'triage_requests_total{namespace="default"}'
+        values: "100 _ _ _ _ _ _"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: TriageMetricsUnavailable
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: default }
+            exp_annotations:
+              summary: No TRiage samples for five minutes. Check API and scrape discovery.

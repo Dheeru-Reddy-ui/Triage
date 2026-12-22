@@ -12,6 +12,35 @@ governance checks iFlows, OData contracts and MTA descriptors.
   <img alt="The review of transport K4DK900231: blocked by the deterministic checks with a predicted import return code of 8, because the method it calls arrives only with K4DK900224, which is not imported yet; text in the code that tries to instruct the reviewer is treated as data." src="docs/images/review-light.png">
 </picture>
 
+## Launch candidate
+
+[Operations](docs/launch/operations.md) · [Walkthrough](docs/launch/demo.mp4) · [Pitch](docs/launch/pitch.pdf) · [ReleaseOwl comparison](docs/launch/releaseowl.pdf) · [Evaluation data](evals/published/latest.json)
+
+| Set      | Correct decisions | Required blocks caught | False blocks | Exact lines |
+| -------- | ----------------: | ---------------------: | -----------: | ----------: |
+| Golden   |           210/210 |                102/102 |        0/108 |       58/58 |
+| Held-out |           119/120 |                  71/72 |         0/48 |       31/31 |
+
+**Release blocked.** The one-time evaluation missed one required DDIC block.
+Recall was 98.61% against the 99.5% minimum. The original result remains on record.
+See the [evaluation notes](docs/launch/operations.md#evaluation) for limitations.
+
+```mermaid
+flowchart LR
+  Client[Web, CLI or MCP] --> API[Authenticated API]
+  API --> Gate[Deterministic checks]
+  Gate --> Review[Review decision]
+  API --> AI[Optional AI reviewer]
+  AI --> Verify[Citation checks]
+  Verify --> Review
+  Review --> Workflows[Release workflows]
+  Review --> Audit[Signed evidence]
+  Audit --> DB[(PostgreSQL with tenant isolation)]
+  Workflows --> DB
+  DB --> Backups[WAL and base backups]
+  API --> Monitor[Prometheus and Grafana]
+```
+
 ## Highlights
 
 - **14 deterministic gate checks** for ABAP transports, an import planner that orders transports and finds
@@ -572,7 +601,7 @@ same time.
 | Held-out set H, plaintext (120 cases)                         | `5ce44e860956eb9476b4ee8a61d5c89193a7f070e84d59c466ffb2a70dfea31f` |
 | Held-out set H, ciphertext (`evals/heldout/heldout.yaml.age`) | `7696355eb0140cfee49f58f111af49cd335c6cabcaf47991a1f96e37f73376dd` |
 
-`pnpm heldout:verify` checks both. [evals/heldout](evals/heldout/README.md) describes what H contains and
+`pnpm heldout:verify` checks the ciphertext and the opening record without decryption. [evals/heldout](evals/heldout/README.md) describes what H contains and
 how to verify it.
 
 ## Tech stack
@@ -645,7 +674,7 @@ has their commands.
 ## Documentation
 
 - [Build log](docs/build-log.md): every phase's items, evidence and fixes.
-- [Architecture decision records](docs/adr): 29 ADRs, from the monorepo to integration governance.
+- [Architecture decision records](docs/adr) cover 33 decisions from the monorepo to developer integrations.
 - [Gate policy v1](docs/gate-policy.md), [planner policy](docs/planner-policy.md) and
   [metric definitions](docs/metrics.md).
 - [Evaluation guide](docs/evals.md) and [data sources and licenses](docs/data-sources.md).

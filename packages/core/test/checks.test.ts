@@ -443,6 +443,25 @@ describe("ddic_consistency", () => {
     tr(CHANGE, [...keys.map((k) => mod(k, 2)), ...extra]),
   ];
 
+  it.each([
+    [10, "DATS", true],
+    [0, "DATS", false],
+    [10, "CHAR", false],
+  ] as const)("checks unchanged tables with %i rows when the domain becomes %s", (rows, type, blocked) => {
+    const L = landscape(
+      [
+        changed("DOMA:Z_ID_DOMAIN", doma("CHAR", 8), doma(type, 8)),
+        obj("DTEL:Z_ID_ELEMENT", [{ v: 1, ...dtel({ domain: "Z_ID_DOMAIN" }) }]),
+        obj("TABL:Z_ORDERS", [
+          { v: 1, ...table([{ name: "ORDER_ID", rollname: "Z_ID_ELEMENT" }], { rows }) },
+        ]),
+      ],
+      carry(["DOMA:Z_ID_DOMAIN"]),
+    );
+    expect(
+      gate(L, CHANGE, only).some((row) => row.includes("BLOCK | ddic_consistency | TABL:Z_ORDERS")),
+    ).toBe(blocked);
+  });
   it("compares domain lengths and decimals", () => {
     const keys = [
       "DOMA:ZD_LEN",

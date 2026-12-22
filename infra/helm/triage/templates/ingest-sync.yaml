@@ -1,3 +1,4 @@
+{{- if not (and .Values.database.recoverFrom .Values.database.recoveryOnly) }}
 {{- if .Values.ingest.enabled }}
 # Daily sync of SAP's Cloudification Repository (plan P2). Clones and the catalog live on a volume,
 # so a run fetches only what changed.
@@ -8,7 +9,7 @@ metadata:
   labels:
     {{- include "triage.labels" . | nindent 4 }}
 spec:
-  accessModes: [ReadWriteOnce]
+  accessModes: [{{ ternary "ReadWriteMany" "ReadWriteOnce" .Values.production }}]
   resources:
     requests:
       storage: {{ .Values.ingest.storage }}
@@ -57,4 +58,5 @@ spec:
             - name: data
               persistentVolumeClaim:
                 claimName: triage-ingest-data
+{{- end }}
 {{- end }}

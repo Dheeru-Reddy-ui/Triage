@@ -16,6 +16,8 @@ export function revision(root: string): Revision {
       .toString()
       .trim();
   try {
+    // A checkout nested in another working tree must never inherit the parent's revision.
+    if (git("rev-parse", "--show-prefix")) return { commit: "unknown", dirty: true };
     const commit = git("rev-parse", "--short", "HEAD");
     const changes = git("status", "--porcelain", "--", ".", ...IRRELEVANT);
     return { commit, dirty: changes.length > 0 };

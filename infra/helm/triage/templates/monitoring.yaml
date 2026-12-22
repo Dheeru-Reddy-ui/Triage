@@ -1,0 +1,54 @@
+{{- if not (and .Values.database.recoverFrom .Values.database.recoveryOnly) }}
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: triage-api
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: triage-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: triage-api
+spec:
+  groups:
+    - name: triage.health
+      rules:
+        - alert: TriageHighErrorRate
+          expr: sum(rate(triage_errors_total{namespace="{{ .Release.Namespace }}"}[5m])) / clamp_min(sum(rate(triage_requests_total{namespace="{{ .Release.Namespace }}"}[5m])), 0.001) > 0.02
+          for: 5m
+          labels: {severity: critical}
+          annotations: {summary: "Over 2% of API requests failed. Check database readiness and recent rollouts."}
+        - alert: TriageQuotaExhausted
+          expr: sum(increase(triage_quota_exhausted_total{namespace="{{ .Release.Namespace }}"}[10m])) > 0
+          labels: {severity: warning}
+          annotations: {summary: "Shared AI quota exhausted. Check usage and workspace keys."}
+        - alert: TriageWorkflowFailure
+          expr: max(triage_failed_workflows{namespace="{{ .Release.Namespace }}"}) > 0
+          for: 2m
+          labels: {severity: critical}
+          annotations: {summary: "A workflow failed or stalled. Inspect release history before retrying."}
+        - alert: TriageMetricsUnavailable
+          expr: absent_over_time(triage_requests_total{namespace="{{ .Release.Namespace }}"}[5m])
+          labels: {severity: critical}
+          annotations: {summary: "No TRiage samples for five minutes. Check API and scrape discovery."}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: triage-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  triage.json: |
+    {{- .Files.Get "dashboards/triage.json" | replace "__NAMESPACE__" .Release.Namespace | nindent 4 }}
+{{- end }}
+{{- end }}

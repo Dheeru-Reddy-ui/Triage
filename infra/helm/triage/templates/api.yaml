@@ -1,3 +1,4 @@
+{{- if not (and .Values.database.recoverFrom .Values.database.recoveryOnly) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,23 +20,35 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+      {{- if and .Values.production .Values.ingest.enabled }}
+      volumes:
+        - name: catalog
+          persistentVolumeClaim:
+            claimName: triage-ingest-data
+      {{- end }}
       containers:
         - name: api
           image: {{ include "triage.image" (dict "root" . "app" "api") }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - containerPort: {{ .Values.api.port }}
+          {{- if and .Values.production .Values.ingest.enabled }}
+          volumeMounts:
+            - { name: catalog, mountPath: /app/data, readOnly: true }
+          {{- end }}
           envFrom:
             - secretRef:
                 name: {{ .Values.envSecret }}
-                optional: true
+                optional: false
           env:
             - name: HOST
               value: "0.0.0.0"
             - name: TRIAGE_API_URL
               value: "http://triage-api:{{ .Values.api.port }}"
+            - name: TRIAGE_PUBLIC_URL
+              value: "https://{{ .Values.host }}"
           readinessProbe:
-            httpGet: { path: /healthz, port: {{ .Values.api.port }} }
+            httpGet: { path: /readyz, port: {{ .Values.api.port }} }
             periodSeconds: 10
           livenessProbe:
             httpGet: { path: /healthz, port: {{ .Values.api.port }} }
@@ -53,9 +66,12 @@ metadata:
   name: triage-api
   labels:
     {{- include "triage.labels" . | nindent 4 }}
+    app.kubernetes.io/name: triage-api
 spec:
   selector:
     app.kubernetes.io/name: triage-api
   ports:
-    - port: {{ .Values.api.port }}
+    - name: http
+      port: {{ .Values.api.port }}
       targetPort: {{ .Values.api.port }}
+{{- end }}

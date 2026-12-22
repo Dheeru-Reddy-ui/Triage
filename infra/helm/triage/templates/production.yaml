@@ -1,0 +1,41 @@
+{{- if not (and .Values.database.recoverFrom .Values.database.recoveryOnly) }}
+{{- if .Values.production }}
+{{- if or (not .Values.tls.enabled) (not .Values.host) (not .Values.image.owner) (not .Values.database.enabled) (not .Values.monitoring.enabled) }}{{ fail "Set production host, TLS, image owner, database and monitoring" }}{{ end }}
+{{- if not (regexMatch "^(v[0-9]+[.][0-9]+[.][0-9]+|[0-9a-f]{40})$" .Values.image.tag) }}{{ fail "Production requires a version or git SHA image tag" }}{{ end }}
+{{- if or (not (hasPrefix "https://" .Values.database.endpoint)) (not (hasPrefix "s3://" .Values.database.destination)) }}{{ fail "Use an HTTPS endpoint and s3:// backup destination" }}{{ end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: triage-migrate-{{ .Release.Revision }}
+spec:
+  backoffLimit: 8
+  activeDeadlineSeconds: 1200
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: migrate
+          image: {{ include "triage.image" (dict "root" . "app" "api") }}
+          command: ["node","migrate.mjs"]
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+          env:
+            - name: DATABASE_MIGRATE_URL
+              valueFrom:
+                secretKeyRef: {name: triage-migration, key: DATABASE_MIGRATE_URL}
+{{- range $name := list "api" "web" }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: triage-{{ $name }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: triage-{{ $name }}
+{{- end }}
+{{- end }}
+{{- end }}

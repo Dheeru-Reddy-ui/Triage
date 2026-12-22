@@ -34,6 +34,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
+    { name: "launch", testMatch: /launch\.spec\.ts/ },
     { name: "golden", testMatch: /golden\.spec\.ts/ },
     { name: "setup", testMatch: /demo\.setup\.ts/ },
     {

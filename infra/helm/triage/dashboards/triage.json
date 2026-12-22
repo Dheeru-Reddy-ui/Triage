@@ -1,0 +1,129 @@
+{
+  "title": "TRiage release health",
+  "uid": "triage-release",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "API errors (5m)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(triage_errors_total{namespace=\"__NAMESPACE__\"}[5m])) / clamp_min(sum(rate(triage_requests_total{namespace=\"__NAMESPACE__\"}[5m])), 0.001)",
+          "legendFormat": "API errors (5m)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Shared quota refusals (10m)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(triage_quota_exhausted_total{namespace=\"__NAMESPACE__\"}[10m]))",
+          "legendFormat": "Shared quota refusals (10m)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Failed or stalled workflows",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(triage_failed_workflows{namespace=\"__NAMESPACE__\"})",
+          "legendFormat": "Failed or stalled workflows"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "API requests per second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(triage_requests_total{namespace=\"__NAMESPACE__\"}[5m]))",
+          "legendFormat": "API requests per second"
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "prometheus",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  }
+}

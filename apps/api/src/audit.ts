@@ -9,6 +9,7 @@ import {
   checkAnchors,
   copilotExamples,
   eventProof,
+  getReview,
   listAudit,
   matchTemplate,
   publicKeyPem,
@@ -150,6 +151,51 @@ const CopilotResult = z
 
 export function mountAudit(app: App, platform: Platform, deps: AuditApiDeps): void {
   const { vault } = deps;
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/reviews/{id}/evidence",
+      tags: ["reviews"],
+      summary: "Export a signed review evidence pack",
+      request: { params: z.object({ id: z.uuid() }) },
+      responses: {
+        200: json(
+          z.object({
+            algorithm: z.literal("Ed25519"),
+            keyId: z.string(),
+            payload: z.string(),
+            signature: z.string(),
+          }),
+          "Base64 JSON and detached signature over the decoded bytes",
+        ),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "reviews:read");
+      const ws = p.workspace.id;
+      const r = await getReview(platform.db, ws, c.req.valid("param").id);
+      if (!r) throw new ServiceError(404, "Review not found");
+      const bytes = Buffer.from(JSON.stringify({ format: "triage.review.v1", workspaceId: ws, review: r }));
+      const signature = Buffer.from(await vault.key.sign(bytes)).toString("base64");
+      await withWorkspace(platform.db, ws, (tx) =>
+        appendAudit(tx, ws, {
+          ...actorOf(p),
+          action: "review.evidence_exported",
+          subjectType: "review",
+          subjectId: r.id,
+          data: { keyId: vault.key.id },
+        }),
+      );
+      c.header("Content-Disposition", 'attachment; filename="review-' + r.id + '.json"');
+      c.header("Cache-Control", "private, no-store");
+      return c.json(
+        { algorithm: "Ed25519" as const, keyId: vault.key.id, payload: bytes.toString("base64"), signature },
+        200,
+      );
+    },
+  );
   const now = () => deps.now?.() ?? new Date();
 
   app.openapi(

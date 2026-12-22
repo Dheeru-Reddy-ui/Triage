@@ -1,3 +1,4 @@
+{{- if not (and .Values.database.recoverFrom .Values.database.recoveryOnly) }}
 {{- if and .Values.tls.enabled .Values.tls.email }}
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
@@ -13,4 +14,5 @@ spec:
       - http01:
           ingress:
             ingressClassName: traefik
+{{- end }}
 {{- end }}

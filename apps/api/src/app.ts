@@ -14,6 +14,7 @@ import { mountHttp } from "./http";
 import { mountIncidents } from "./incidents";
 import { mountIntegration } from "./integration";
 import { type LandscapeSource, landscapeSource, mountLandscape } from "./landscape";
+import { monitor } from "./monitor";
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
 import { mountPolicies, type PolicyApiDeps } from "./policies";
 import { mountQueue } from "./queue";
@@ -91,6 +92,7 @@ export function createApp(options: AppOptions = {}) {
     if (c.req.path.startsWith("/v1/")) c.header("Cache-Control", "private, no-store");
     await next();
   });
+  if (platform) monitor(app, platform.db);
   app.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();
     if (err instanceof ServiceError)

@@ -30,6 +30,11 @@ for (const scheme of ["light", "dark"] as const) {
       // The first visit runs the review; later ones open the stored one.
       await page.goto("/app/changes/K4DK900231?target=K4P");
       await waitForVerdict(page);
+      // A freshly streamed trace and a stored trace have different heights.
+      await expect(page.getByRole("link", { name: "Export evidence pack" })).toBeVisible();
+      await page.goto("/app/changes/K4DK900231?target=K4P");
+      await waitForVerdict(page);
+      await expect(page.getByText("Stored review", { exact: true })).toBeVisible();
       await expect(page).toHaveScreenshot(`change-${scheme}.png`, {
         mask: [page.getByRole("region", { name: "Live trace" }), page.locator("time")],
       });

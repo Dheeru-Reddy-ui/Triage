@@ -1,3 +1,7 @@
+{{- if not (and .Values.database.recoverFrom .Values.database.recoveryOnly) }}
 TRiage is deploying to https://{{ .Values.host }}
   web: triage-web:{{ .Values.web.port }}   api: triage-api:{{ .Values.api.port }}
 Check: kubectl -n {{ .Release.Namespace }} get pods
+{{- else }}
+Recovery rehearsal only. No application or ingress is deployed.
+{{- end }}

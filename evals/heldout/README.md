@@ -1,4 +1,4 @@
-# Held-out set H (sealed)
+# Held-out set H (opened once)
 
 H holds 120 gate scenarios for a fictional company, Orrin Foods (systems O1D → O1Q → O1P). They were
 written and labeled with [gate policy v1](../../docs/gate-policy.md) and sealed on 15 Dec 2026, **before
@@ -9,7 +9,7 @@ toward whatever the engine ends up doing.
 |---|---|
 | `heldout.yaml.age` | The cases, as one age-encrypted bundle (X25519 recipient, ASCII armor) |
 | `SEAL.json` | Hashes, per-file hashes, counts per decision and class, and the limitations below |
-| `OPENED.json` | Appears once, when H is opened at launch (P19) |
+| `OPENED.json` | Original launch results and evaluated commit |
 
 **Plaintext SHA-256:** `5ce44e860956eb9476b4ee8a61d5c89193a7f070e84d59c466ffb2a70dfea31f`
 **Ciphertext SHA-256:** `7696355eb0140cfee49f58f111af49cd335c6cabcaf47991a1f96e37f73376dd`
@@ -36,23 +36,9 @@ toward whatever the engine ends up doing.
 118 cases target the production system and 2 the test system. Each class has PASS controls next to
 its BLOCK and WARN cases, so a check that fires on everything loses points.
 
-## Commands
+## Verification after launch
 
-```powershell
-pnpm heldout:verify
-```
-
-`verify` checks the ciphertext against `SEAL.json`. With the key in `.secrets/heldout.agekey` it also
-decrypts in memory and checks the plaintext hash and the counts. It prints counts only.
-
-```powershell
-pnpm --filter @triage/evals heldout:open
-```
-
-`open` runs once, at launch. It needs a clean working tree, records the commit under evaluation in
-`OPENED.json`, writes the cases to `opened/`, and refuses every later run.
-
-The key is not in git. Without `.secrets/heldout.agekey`, H can't be opened, so keep a backup of it.
+Run `pnpm heldout:verify` to compare the ciphertext and opening record with the original seal without decrypting the cases. The one-time evaluation has been consumed. See [the opening record](OPENED.json) and [launch notes](../../docs/launch/operations.md#evaluation) for results.
 
 ## Limitations
 

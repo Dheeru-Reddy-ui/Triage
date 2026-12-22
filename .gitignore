@@ -22,6 +22,7 @@ next-env.d.ts
 !infra/**/*.key.example
 
 # sealed held-out set: only ciphertext and hashes are committed
+evals/heldout/opened/
 evals/heldout/plain/
 evals/heldout/*.yaml
 !evals/heldout/README.md

@@ -9,13 +9,23 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     credentials: "same-origin",
   });
   if (res.status === 204) return undefined as T;
-  const json = (await res.json().catch(() => ({}))) as {
+  // A proxy can close a response after sending the 200 headers. Reject the read so
+  // TanStack Query retries it instead of caching a fabricated successful value.
+  const json = (await res.json().catch(() => {
+    if (res.ok) throw new ApiError("Incomplete API response", 502, "invalid_response");
+    return {};
+  })) as {
     error?: string;
     code?: string;
     details?: Record<string, unknown>;
   };
   if (!res.ok)
-    throw new ApiError(json.error ?? `request failed (${res.status})`, res.status, json.code, json.details);
+    throw new ApiError(
+      json?.error ?? `request failed (${res.status})`,
+      res.status,
+      json?.code,
+      json?.details,
+    );
   return json as T;
 }
 

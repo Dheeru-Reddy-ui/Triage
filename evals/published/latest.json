@@ -2973,5 +2973,224 @@
    "title": "No retrofit, test or incident modules yet",
    "detail": "ABAP transports, CPI iFlow packages, MTAs and OData contracts are reviewed. Retrofit (P12), test intelligence (P13) and the incident copilot (P14) come in later phases.\n"
   }
- ]
+ ],
+ "heldout": {
+  "openedAt": "2026-12-22T09:55:38.481Z",
+  "commit": "fb3f71d410211e8b3c27dcb59c994a67e0d41a6c",
+  "plaintextSha256": "5ce44e860956eb9476b4ee8a61d5c89193a7f070e84d59c466ffb2a70dfea31f",
+  "metrics": {
+   "cases": 120,
+   "blockerRecall": {
+    "k": 71,
+    "n": 72,
+    "value": 0.9861111111111112,
+    "low": 0.9254339777605758,
+    "high": 0.9975440481442419
+   },
+   "falseBlockRate": {
+    "k": 0,
+    "n": 48,
+    "value": 0,
+    "low": 0,
+    "high": 0.07410013074848033
+   },
+   "decisionAccuracy": {
+    "k": 119,
+    "n": 120,
+    "value": 0.9916666666666667,
+    "low": 0.9543037082724115,
+    "high": 0.9985274442829282
+   },
+   "exactLine": {
+    "k": 31,
+    "n": 31,
+    "value": 1,
+    "low": 0.889744602991977,
+    "high": 1
+   },
+   "checkAttribution": {
+    "k": 88,
+    "n": 89,
+    "value": 0.9887640449438202,
+    "low": 0.9390675372513269,
+    "high": 0.998013816793694
+   },
+   "decisionLowered": {
+    "k": 1,
+    "n": 120,
+    "value": 0.008333333333333333,
+    "low": 0.00147255571707176,
+    "high": 0.04569629172758835
+   },
+   "rcAccuracy": {
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "low": null,
+    "high": null
+   },
+   "orderAccuracy": {
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "low": null,
+    "high": null
+   },
+   "cycleAccuracy": {
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "low": null,
+    "high": null
+   },
+   "casePass": {
+    "k": 117,
+    "n": 120,
+    "value": 0.975,
+    "low": 0.9290699661552766,
+    "high": 0.9914618252964924
+   },
+   "byClass": {
+    "missing_dependency": {
+     "cases": 14,
+     "correct": 14
+    },
+    "sequence": {
+     "cases": 9,
+     "correct": 9
+    },
+    "downgrade": {
+     "cases": 8,
+     "correct": 8
+    },
+    "syntax_target": {
+     "cases": 11,
+     "correct": 11
+    },
+    "ddic_consistency": {
+     "cases": 11,
+     "correct": 10
+    },
+    "component_level": {
+     "cases": 6,
+     "correct": 6
+    },
+    "critical_object": {
+     "cases": 5,
+     "correct": 5
+    },
+    "code_rules": {
+     "cases": 15,
+     "correct": 15
+    },
+    "ticket_policy": {
+     "cases": 6,
+     "correct": 6
+    },
+    "parallel_collision": {
+     "cases": 5,
+     "correct": 5
+    },
+    "customizing_conflict": {
+     "cases": 5,
+     "correct": 5
+    },
+    "incomplete_tasks": {
+     "cases": 4,
+     "correct": 4
+    },
+    "deleted_referenced": {
+     "cases": 5,
+     "correct": 5
+    },
+    "template_protection": {
+     "cases": 4,
+     "correct": 4
+    },
+    "clean": {
+     "cases": 12,
+     "correct": 12
+    }
+   },
+   "byModule": {
+    "gate": {
+     "cases": 120,
+     "correct": 119,
+     "pass": 117
+    }
+   },
+   "latencyMs": {
+    "p50": 15,
+    "p95": 43,
+    "max": 680
+   }
+  },
+  "thresholds": [
+   {
+    "t": {
+     "metric": "blockerRecall",
+     "op": ">=",
+     "value": 0.995
+    },
+    "actual": 0.9861111111111112,
+    "ok": false
+   },
+   {
+    "t": {
+     "metric": "decisionAccuracy",
+     "op": ">=",
+     "value": 0.99
+    },
+    "actual": 0.9916666666666667,
+    "ok": true
+   },
+   {
+    "t": {
+     "metric": "falseBlockRate",
+     "op": "<=",
+     "value": 0.02
+    },
+    "actual": 0,
+    "ok": true
+   },
+   {
+    "t": {
+     "metric": "exactLine",
+     "op": ">=",
+     "value": 0.98
+    },
+    "actual": 1,
+    "ok": true
+   }
+  ],
+  "misses": [
+   {
+    "id": "H-005",
+    "expected": "BLOCK",
+    "predicted": "BLOCK",
+    "category": "missing_dependency",
+    "missing": 1,
+    "forbidden": 0,
+    "error": false
+   },
+   {
+    "id": "H-014",
+    "expected": "BLOCK",
+    "predicted": "BLOCK",
+    "category": "missing_dependency",
+    "missing": 1,
+    "forbidden": 0,
+    "error": false
+   },
+   {
+    "id": "H-048",
+    "expected": "BLOCK",
+    "predicted": "PASS",
+    "category": "ddic_consistency",
+    "missing": 1,
+    "forbidden": 0,
+    "error": false
+   }
+  ]
+ }
 }

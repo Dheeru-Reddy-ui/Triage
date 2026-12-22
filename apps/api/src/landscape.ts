@@ -107,6 +107,7 @@ const ChangeList = z
     target: z.string(),
     systems: z.array(z.object({ sid: z.string(), role: z.string(), client: z.string() })),
     changes: z.array(ChangeRow),
+    nextCursor: z.string().nullable().optional(),
   })
   .openapi("ChangeList");
 
@@ -339,7 +340,13 @@ export function mountLandscape(app: App, land: LandscapeSource, platform: Platfo
       path: "/v1/changes",
       tags: ["landscape"],
       summary: "Every change, with its newest review against a target",
-      request: { query: z.object({ target: z.string().max(10).optional() }) },
+      request: {
+        query: z.object({
+          target: z.string().max(10).optional(),
+          cursor: z.string().max(128).optional(),
+          limit: z.coerce.number().int().min(1).max(200).optional(),
+        }),
+      },
       responses: {
         200: { description: "Systems and changes", content: { "application/json": { schema: ChangeList } } },
         ...errors,
@@ -350,6 +357,13 @@ export function mountLandscape(app: App, land: LandscapeSource, platform: Platfo
       requirePermission(p, "changes:read");
       const L = land.index().landscape;
       const target = targetOf(L, c.req.valid("query").target);
+      const { limit, cursor } = c.req.valid("query");
+      const start = cursor
+        ? L.transports.findIndex((t) => Buffer.from(t.id).toString("base64url") === cursor) + 1
+        : 0;
+      if (cursor && !start) throw new ServiceError(400, "Invalid cursor");
+      const page = L.transports.slice(start, start + (limit ?? (cursor ? 50 : L.transports.length)));
+      const last = page.at(-1);
       const latest = new Map(
         (await latestReviews(platform.db, p.workspace.id, target)).map((r) => [r.change, r]),
       );
@@ -358,7 +372,15 @@ export function mountLandscape(app: App, land: LandscapeSource, platform: Platfo
           about: land.about,
           target,
           systems: L.systems.map((s) => ({ sid: s.sid, role: s.role, client: s.client })),
-          changes: L.transports.map((t) => ({
+          ...(limit || cursor
+            ? {
+                nextCursor:
+                  last && start + page.length < L.transports.length
+                    ? Buffer.from(last.id).toString("base64url")
+                    : null,
+              }
+            : {}),
+          changes: page.map((t) => ({
             id: t.id,
             kind: t.kind,
             author: t.author,

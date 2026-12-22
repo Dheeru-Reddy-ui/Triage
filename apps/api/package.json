@@ -7,6 +7,9 @@
     ".": "./src/app.ts"
   },
   "scripts": {
+    "cloud:read": "tsx scripts/cloud-alm.ts",
+    "cloud:generate": "node scripts/generate-cloud.mjs",
+    "sdk:generate": "openapi-typescript http://localhost:8040/openapi.json -o ../../packages/sdk/src/routes.ts",
     "dev": "tsx watch --clear-screen=false src/server.ts",
     "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs --banner:js=\"import { createRequire as __bannerRequire } from 'node:module'; const require = __bannerRequire(import.meta.url);\" && node scripts/copy-assets.mjs",
     "start": "node dist/server.mjs",
@@ -14,6 +17,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@scalar/hono-api-reference": "0.12.34",
+    "@octokit/app": "16.1.5",
     "csv-parse": "7.0.2",
     "@hono/node-server": "2.1.12",
     "@hono/zod-openapi": "1.6.4",
@@ -31,6 +36,9 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@stoplight/prism-cli": "5.16.0",
+    "openapi-typescript": "7.10.1",
     "@types/node": "^22.15.0",
     "drizzle-orm": "0.45.4",
     "esbuild": "0.28.2",

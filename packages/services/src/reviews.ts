@@ -7,6 +7,7 @@ import type { ReviewOutcome } from "@triage/ai";
 import { appendAudit, type Db, schema, withWorkspace } from "@triage/db";
 import { and, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { recordUsage } from "./quota";
+import { enqueueWebhooks } from "./webhooks";
 
 export type KeySource = "shared" | "byok" | "none";
 export type Via = "ui" | "api" | "demo" | "github" | "cli" | "mcp" | "release";
@@ -55,6 +56,13 @@ export async function saveReview(
       })
       .returning({ id: schema.reviews.id });
     const reviewId = row!.id;
+    await enqueueWebhooks(tx, workspaceId, {
+      type: "review.completed",
+      id: reviewId,
+      change: o.change,
+      target: o.target,
+      decision: o.decision,
+    });
 
     const rules = o.gate.findings.map((f) => ({
       workspaceId,

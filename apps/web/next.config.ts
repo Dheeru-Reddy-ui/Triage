@@ -19,6 +19,7 @@ const config: NextConfig = {
   async rewrites() {
     const api = process.env.TRIAGE_API_URL ?? "http://localhost:8040";
     return [
+      { source: "/openapi.json", destination: api + "/openapi.json" },
       { source: "/api/auth/:path*", destination: `${api}/api/auth/:path*` },
       { source: "/v1/:path*", destination: `${api}/v1/:path*` },
     ];

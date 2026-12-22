@@ -1,9 +1,14 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { Scalar } from "@scalar/hono-api-reference";
 import { CLIENT_ADDRESS_HEADER, MemoryBus, ServiceError } from "@triage/services";
+import { HTTPException } from "hono/http-exception";
 import { mountAccount } from "./account";
 import { type AuditApiDeps, mountAudit } from "./audit";
 import { type CleanCoreApiDeps, mountCleanCore } from "./cleancore";
+import { mountDeveloper } from "./developer";
 import { mountEvents } from "./events";
+import { mountGithub } from "./github";
+import { mountHttp } from "./http";
 import { mountIncidents } from "./incidents";
 import { mountIntegration } from "./integration";
 import { type LandscapeSource, landscapeSource, mountLandscape } from "./landscape";
@@ -22,7 +27,7 @@ import { mountTests } from "./tests";
  * (P10), and the Integration Suite and BTP governance (P11). Better Auth serves /api/auth.
  */
 
-export const API_VERSION = "0.4.0";
+export const API_VERSION = "0.5.0";
 
 const Health = z
   .object({
@@ -77,6 +82,7 @@ export function createApp(options: AppOptions = {}) {
   const platform = options.platform;
 
   app.onError((err, c) => {
+    if (err instanceof HTTPException) return err.getResponse();
     if (err instanceof ServiceError)
       return c.json(
         { error: err.message, code: err.code, ...(err.details ? { details: err.details } : {}) },
@@ -112,6 +118,7 @@ export function createApp(options: AppOptions = {}) {
       return platform.auth.handler(new Request(c.req.raw, { headers }));
     });
     app.use("/v1/*", authenticate(platform));
+    mountHttp(app, platform);
   }
 
   app.openapi(
@@ -138,6 +145,7 @@ export function createApp(options: AppOptions = {}) {
   );
 
   if (platform) {
+    platform.workflows ??= options.releases?.workflows;
     platform.bus ??= new MemoryBus();
     mountAccount(app, platform);
     mountEvents(app, platform.bus);
@@ -148,6 +156,8 @@ export function createApp(options: AppOptions = {}) {
     if (!platform) throw new Error("reviews need the platform: every review is authorized and stored");
     const land = options.land ?? landscapeSource(options.reviews);
     mountLandscape(app, land, platform);
+    mountDeveloper(app, platform, land, options.evals);
+    mountGithub(app, platform, land);
     mountReviews(app, options.reviews, platform, land);
     mountIntegration(app, platform, land);
     mountRetrofit(app, platform, land, options.reviews.router, options.reviews.guardUrl);
@@ -198,5 +208,6 @@ export function createApp(options: AppOptions = {}) {
     security: [{ token: [] }],
   });
 
+  app.get("/docs", Scalar({ url: "/openapi.json", persistAuth: false }));
   return app;
 }

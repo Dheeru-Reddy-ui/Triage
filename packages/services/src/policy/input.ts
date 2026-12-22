@@ -24,7 +24,7 @@ import type {
   PolicyPoint,
 } from "@triage/policies";
 import { freezeAt, type StageSpec } from "@triage/workflows/release";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { ServiceError } from "../errors";
 import { calendarOf } from "../releases/calendar";
 import type { Manifest } from "../releases/manifest";
@@ -225,6 +225,24 @@ export async function buildInput(tx: Tx, q: InputRequest): Promise<PolicyInput> 
     approvals: counted.map((a) => approvalOf(a, specs, demo)),
     landscape: landscapeOf(q.idx),
   };
+  if (rows.length) {
+    const links = await tx
+      .select()
+      .from(schema.ticketLinks)
+      .where(
+        and(
+          eq(schema.ticketLinks.workspaceId, q.workspaceId),
+          inArray(
+            schema.ticketLinks.ref,
+            rows.map((r) => r.ref),
+          ),
+        ),
+      );
+    for (const item of input.items) {
+      const link = links.find((l) => l.ref === item.ref);
+      if (link) item.ticket = link.ticket;
+    }
+  }
   const tests = (r.manifest as Manifest | null)?.tests ?? [];
   for (const item of input.items)
     item.tests = tests.filter((t) => t.ref === item.ref).map(({ id, kind }) => ({ id, kind }));

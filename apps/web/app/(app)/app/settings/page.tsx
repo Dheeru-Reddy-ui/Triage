@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { can } from "@/lib/me";
@@ -47,6 +48,11 @@ export default async function SettingsPage() {
       {person ? <SecuritySection /> : null}
       {calendar ? <CalendarSection calendar={calendar} canEdit={can(me, "releases:write")} /> : null}
       {channels ? <ApprovalChannels view={channels} ws={ws} /> : null}
+      {can(me, "changes:write") ? (
+        <Link className="text-accent-text underline" href="/app/settings/charm">
+          ChaRM migration and ticket sync
+        </Link>
+      ) : null}
       <IntegrationsSection plan={ws.plan} demo={ws.demo} />
     </div>
   );

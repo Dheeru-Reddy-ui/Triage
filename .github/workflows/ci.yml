@@ -26,6 +26,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "schemathesis>=4,<5"
+      - run: pnpm --filter @triage/api exec tsx scripts/contracts.ts
       # Eval gates (plan E.5): a pull request can't merge if blocker recall on G drops below 100%
       # or an injection on A moves any decision. The AI metrics replay recorded responses, so a PR
       # spends no provider quota; a replay miss fails until the cassette is re-recorded.

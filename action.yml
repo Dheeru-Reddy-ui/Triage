@@ -1,0 +1,32 @@
+name: TRiage SAP transport review
+description: Review a linked transport and write SARIF for GitHub code scanning
+inputs:
+  change:
+    description: Transport ID
+    required: true
+  target:
+    description: Target system SID
+    required: true
+  api-url:
+    description: Trusted TRiage HTTPS origin
+    required: true
+  token:
+    description: Workspace token scoped to reviews:write
+    required: true
+  output:
+    description: SARIF output file inside the working directory
+    default: triage.sarif
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TRIAGE_TOKEN: ${{ inputs.token }}
+        TRIAGE_API_URL: ${{ inputs.api-url }}
+        TRANSPORT: ${{ inputs.change }}
+        TARGET: ${{ inputs.target }}
+        REPORT: ${{ inputs.output }}
+      run: |
+        set -eu
+        [[ "$REPORT" =~ ^[A-Za-z0-9_-]+\.sarif$ ]] && [[ ! -L "$REPORT" ]] || exit 1
+        node "$GITHUB_ACTION_PATH/action/review.mjs" > "$REPORT"

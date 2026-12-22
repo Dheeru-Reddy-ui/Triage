@@ -1,0 +1,29 @@
+{
+  "name": "@triage/mcp",
+  "version": "0.5.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "private": true,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@triage/sdk": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7",
+    "@hono/node-server": "2.1.12",
+    "hono": "5.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "6.0.3"
+  }
+}

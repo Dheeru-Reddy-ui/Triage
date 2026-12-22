@@ -19,6 +19,8 @@ import type { Context, MiddlewareHandler } from "hono";
  */
 export interface Platform {
   db: Db;
+  github?: import("./github").Installation;
+  workflows?: import("@triage/services").WorkflowClient;
   auth: Auth;
   vault: KeyVault;
   /** Roles and providers, to check a pasted key with one call. */

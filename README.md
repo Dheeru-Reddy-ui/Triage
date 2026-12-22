@@ -437,6 +437,24 @@ the changed line and start a rollback. Open a change review to estimate defect r
 incidents. See [setup and signal ingestion](docs/adr/032-incident-intelligence.md) and the
 [model card](evals/published/risk-model.md) for the evaluation and limitations.
 
+### P15 Developer platform and integrations
+
+Open Scalar at [localhost:8040/docs](http://localhost:8040/docs) with the API running. Create a
+workspace token in Settings with `reviews:write` and set `TRIAGE_TOKEN` in your environment.
+
+```sh
+pnpm --filter @triage/sdk build
+pnpm --filter @triage/cli build
+node apps/cli/dist/index.js review K4DK900231 --target K4P --format sarif
+pnpm --filter @triage/mcp build
+pnpm --filter @triage/mcp start
+```
+
+The demo review intentionally blocks and the CLI exits 2. The [developer guide](docs/adr/033-developer-platform.md)
+covers GitHub checks and Action configuration, signed webhooks, ChaRM imports, Jira and ServiceNow
+status sync, and the remaining SAP Cloud ALM validation. See the [SDK](packages/sdk/README.md),
+[CLI](apps/cli/README.md) and [MCP server](apps/mcp/README.md) for usage.
+
 ## Latest evaluation
 
 The published run: every set at commit `09f8f68`, rerun from a clean checkout. All 12 targets the report

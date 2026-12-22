@@ -25,6 +25,9 @@ spec:
           - path: /v1
             pathType: Prefix
             backend: { service: { name: triage-api, port: { number: {{ .Values.api.port }} } } }
+          - path: /hooks/github
+            pathType: Exact
+            backend: { service: { name: triage-api, port: { number: {{ .Values.api.port }} } } }
           - path: /openapi.json
             pathType: Exact
             backend: { service: { name: triage-api, port: { number: {{ .Values.api.port }} } } }

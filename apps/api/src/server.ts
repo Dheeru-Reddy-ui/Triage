@@ -3,7 +3,7 @@ import { serve } from "@hono/node-server";
 import { aiFromEnv, KeyVault, loadRoles, parseKek, repoRoot, workspaceRouters } from "@triage/ai";
 import { standinRouter } from "@triage/ai/testing";
 import { loadDotEnv, loadEnv } from "@triage/config";
-import { ensurePartitions, openDatabase } from "@triage/db";
+import { ensurePartitions, openDatabase, schema } from "@triage/db";
 import { demoLandscape } from "@triage/evals/demo";
 import { latestPublished } from "@triage/evals/published";
 import { landscapeSource, loadCleanCoreCatalog, servedLandscape } from "@triage/ingest";
@@ -14,6 +14,7 @@ import {
   createAuth,
   createBus,
   createPolicyEngine,
+  dispatchWebhooks,
   PgKeyStore,
   PgWorkflowStore,
   purgeExpiredDemos,
@@ -193,6 +194,8 @@ async function upkeep() {
     await ensurePartitions(db);
     const purged = await purgeExpiredDemos(db);
     if (purged.workspaces + purged.users > 0) log.info(purged, "expired demo workspaces purged");
+    for (const ws of await db.select({ id: schema.workspaces.id }).from(schema.workspaces))
+      await dispatchWebhooks(db, ws.id, workflows);
     const anchors = await anchorAll(db, auditVault);
     if (anchors.anchored + anchors.failed > 0) log.info(anchors, "audit anchors");
   } catch (e) {

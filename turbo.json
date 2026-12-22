@@ -12,6 +12,10 @@
       "dependsOn": ["^typecheck"],
       "outputs": []
     },
+    "@triage/cli#typecheck": { "dependsOn": ["@triage/sdk#build"] },
+    "@triage/mcp#typecheck": { "dependsOn": ["@triage/sdk#build"] },
+    "@triage/api#typecheck": { "dependsOn": ["^typecheck", "@triage/sdk#build", "@triage/mcp#build"] },
+    "@triage/api#test": { "dependsOn": ["@triage/sdk#build", "@triage/cli#build", "@triage/mcp#build"] },
     "test": {
       "outputs": ["coverage/**"],
       "env": ["DATABASE_URL", "TRIAGE_*"]

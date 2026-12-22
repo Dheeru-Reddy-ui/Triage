@@ -13,3 +13,6 @@ export const reviewChange = (e: Envelope) =>
   releaseWorkflows.reviewChange(temporalContext(e), e.input as ReviewInput);
 export const rollback = (e: Envelope) =>
   releaseWorkflows.rollback(temporalContext(e), e.input as RollbackInput);
+
+export const webhook = (e: Envelope) =>
+  releaseWorkflows.webhook(temporalContext(e), e.input as { id: string });

@@ -418,7 +418,16 @@ export async function reviewChangeWorkflow(ctx: WorkflowContext, input: ReviewIn
   return ctx.activity<ReviewResult>(ACTIVITIES.review, input, { timeoutMs: 5 * 60_000 });
 }
 
+async function webhook(ctx: WorkflowContext, input: { id: string }) {
+  return ctx.activity("webhook.deliver", input, {
+    key: input.id,
+    maxAttempts: 5,
+    backoffMs: 2000,
+    timeoutMs: 20000,
+  });
+}
 export const releaseWorkflows = {
+  webhook,
   release: releaseWorkflow,
   reviewChange: reviewChangeWorkflow,
   rollback: rollbackWorkflow,

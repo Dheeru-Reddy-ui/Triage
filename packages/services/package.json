@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "ipaddr.js": "2.2.0",
     "@better-auth/passkey": "1.7.30",
     "@noble/ed25519": "3.3.0",
     "@simplewebauthn/server": "14.2.1",

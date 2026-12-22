@@ -14,6 +14,7 @@ import { isIntegrationChange, type Landscape } from "@triage/core";
 import {
   type Allowance,
   actorOf,
+  dispatchWebhooks,
   event,
   getReview,
   incidentMemory,
@@ -213,6 +214,10 @@ export function mountReviews(app: App, deps: ReviewDeps, platform: Platform, lan
       mode: ws.dataMode,
       at: now,
     });
+    if (platform.workflows)
+      await dispatchWebhooks(platform.db, ws.id, platform.workflows).catch(() =>
+        console.warn("Webhook dispatch pending"),
+      );
     // Open screens of this workspace refresh their lists; the event names the change, not its content.
     await platform.bus
       ?.publish(

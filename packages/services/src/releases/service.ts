@@ -61,6 +61,7 @@ export interface WorkflowClient {
 }
 
 export interface ReleaseContext {
+  prepare?: ((system: string) => Promise<void>) | undefined;
   db: Db;
   workflows: WorkflowClient;
   landscape: () => LandscapeIndex;
@@ -264,6 +265,10 @@ export async function submitRelease(
   actor: Actor,
   releaseId: string,
 ): Promise<void> {
+  if (c.prepare) {
+    const draft = await withWorkspace(c.db, workspaceId, (tx) => mustLoad(tx, releaseId));
+    if (draft.status === "draft") await c.prepare((draft.route as { production: string }).production);
+  }
   const input = await withWorkspace(c.db, workspaceId, async (tx) => {
     const r = await mustLoad(tx, releaseId, true);
     if (r.status !== "draft")

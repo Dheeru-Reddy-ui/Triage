@@ -20,5 +20,6 @@ export * from "./routers";
 export * from "./test-evidence";
 export * from "./tokens";
 export * from "./vault/index";
+export * from "./webhooks";
 export * from "./workflow-store";
 export * from "./workspaces";

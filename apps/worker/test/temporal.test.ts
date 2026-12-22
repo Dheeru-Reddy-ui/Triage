@@ -20,7 +20,7 @@ describe("TRiage's workflows on Temporal", () => {
   it("bundle for Temporal's sandbox", async () => {
     const { code } = await bundleWorkflowCode({ workflowsPath, logger: quiet });
     expect(code.length).toBeGreaterThan(10_000);
-    for (const type of ["release", "reviewChange", "rollback"]) expect(code).toContain(type);
+    for (const type of ["release", "reviewChange", "rollback", "webhook"]) expect(code).toContain(type);
   }, 120_000);
 
   it("run TRiage's activities in Temporal's activity context", async () => {
@@ -105,6 +105,12 @@ describe("TRiage's workflows on Temporal", () => {
             message: "imported",
           })),
         ]);
+        const attempts: number[] = [];
+        fns["webhook.deliver"] = async (_, info) => {
+          attempts.push(info.attempt);
+          if (info.attempt === 1) throw new Error("Temporary delivery failure");
+          return { status: 204 };
+        };
         const worker = await Worker.create({
           connection: env.nativeConnection,
           taskQueue: "triage-test",
@@ -124,13 +130,23 @@ describe("TRiage's workflows on Temporal", () => {
           ],
         };
         const args: [Envelope] = [{ workspaceId: "w-1", runId: "release:r-1", input }];
-        const result = await worker.runUntil(
-          env.client.workflow.execute("release", {
+        // Temporal's time-skipping lock belongs to the entire test environment.
+        // Wait for one workflow at a time so one result cannot relock the other's clock.
+        const { result, delivery } = await worker.runUntil(async () => {
+          const delivery = await env.client.workflow.execute("webhook", {
+            taskQueue: "triage-test",
+            workflowId: temporalId("w-1", "delivery-1"),
+            args: [{ workspaceId: "w-1", runId: "delivery-1", input: { id: "delivery-1" } }],
+          });
+          const result = await env.client.workflow.execute("release", {
             taskQueue: "triage-test",
             workflowId: temporalId("w-1", "release:r-1"),
             args,
-          }),
-        );
+          });
+          return { result, delivery };
+        });
+        expect(delivery).toEqual({ status: 204 });
+        expect(attempts).toEqual([1, 2]);
         expect(result).toMatchObject({ status: "done", deployed: ["d-1"] });
         expect(await env.currentTimeMs()).toBeGreaterThanOrEqual(opensAt);
         expect(calls.filter((c) => c === ACTIVITIES.deploy("transport"))).toHaveLength(1);

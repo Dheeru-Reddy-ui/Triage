@@ -13,6 +13,7 @@ export default defineConfig({
     "./src/schema/retrofit.ts",
     "./src/schema/tests.ts",
     "./src/schema/incidents.ts",
+    "./src/schema/developer.ts",
   ],
   out: "./drizzle",
   strict: true,

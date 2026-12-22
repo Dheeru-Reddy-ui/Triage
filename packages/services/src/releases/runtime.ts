@@ -9,6 +9,7 @@ import type { ActivityFn } from "@triage/workflows/engine";
 import type { EventBus } from "../bus";
 import type { CleanCore } from "../cleancore/index";
 import type { PolicyEngine } from "../policy/engine";
+import { webhookActivity } from "../webhooks";
 import { releaseActivities } from "./activities";
 import { linkKey } from "./links";
 import { smtpMailer } from "./mail";
@@ -53,5 +54,5 @@ export function releaseRuntime(o: ReleaseRuntimeOptions): ReleaseRuntime {
       openSecret: o.openSecret,
     },
   });
-  return { activities, links };
+  return { activities: { ...activities, "webhook.deliver": webhookActivity(o) }, links };
 }

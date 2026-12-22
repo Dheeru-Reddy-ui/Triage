@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import { mountAccount } from "./account";
 import { mountAnalytics } from "./analytics";
 import { type AuditApiDeps, mountAudit } from "./audit";
+import { mountBridge } from "./bridge";
 import { type CleanCoreApiDeps, mountCleanCore } from "./cleancore";
 import { mountDeveloper } from "./developer";
 import { mountEvents } from "./events";
@@ -149,6 +150,7 @@ export function createApp(options: AppOptions = {}) {
     platform.workflows ??= options.releases?.workflows;
     platform.bus ??= new MemoryBus();
     mountAccount(app, platform);
+    mountBridge(app, platform);
     mountEvents(app, platform.bus);
     if (options.audit) mountAudit(app, platform, options.audit);
     if (options.policies) mountPolicies(app, platform, options.policies);

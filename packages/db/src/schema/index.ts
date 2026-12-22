@@ -1,5 +1,6 @@
 export * from "./analytics";
 export * from "./auth";
+export * from "./bridge";
 export * from "./developer";
 export * from "./incidents";
 export * from "./integration";

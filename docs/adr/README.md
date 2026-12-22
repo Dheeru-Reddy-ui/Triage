@@ -36,3 +36,4 @@
 | [032](032-incident-intelligence.md)               | Deployment comparisons, ranked incident evidence, rollback safeguards and calibrated change risk           |
 | [033](033-developer-platform.md)                  | Scoped API clients, signed events and integration boundaries                                               |
 | [034](034-analytics.md)                           | Hourly landscape comparisons, executive reporting, change calendar and digest delivery                     |
+| [035](035-sap-bridge.md)                          | Outbound ADT agent, consent, shadow reviews and live evaluation                                            |

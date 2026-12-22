@@ -46,7 +46,7 @@ const ITEMS: Array<{ name: string; what: string; plan: Plan; phase?: string }> =
     name: "TRiage Bridge",
     what: "Review against a live SAP system through an on-prem agent",
     plan: "enterprise",
-    phase: "P17",
+    phase: "live",
   },
 ];
 
@@ -72,7 +72,9 @@ export function IntegrationsSection({ plan, demo }: { plan: Plan; demo: boolean 
                 {included ? null : (
                   <Badge tone="outline">{i.plan === "team" ? "Team" : "Enterprise"} plan</Badge>
                 )}
-                {i.phase === "live" ? (
+                {i.name === "TRiage Bridge" && (demo || !included) ? (
+                  <Badge tone="neutral">Enterprise workspace required</Badge>
+                ) : i.phase === "live" ? (
                   <Badge tone="pass">Set up above</Badge>
                 ) : (
                   <Badge tone="neutral">{i.phase ? `Arrives in ${i.phase}` : "Not scheduled yet"}</Badge>

@@ -17,6 +17,7 @@ jobs:
     strategy:
       matrix:
         include:
+          - { app: bridge, dockerfile: apps/bridge/Dockerfile }
           - { app: mcp, dockerfile: apps/mcp/Dockerfile }
           - { app: web, dockerfile: apps/web/Dockerfile }
           - { app: api, dockerfile: apps/api/Dockerfile }

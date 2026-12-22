@@ -67,7 +67,11 @@ export default async function ReviewsPage() {
                       <a
                         data-nav-item
                         className="rounded-sm text-accent-text hover:underline"
-                        href={`/app/changes/${x.change}?target=${x.target}&review=${x.id}`}
+                        href={
+                          x.via === "bridge"
+                            ? `/app/evals?review=${x.id}#bridge`
+                            : `/app/changes/${x.change}?target=${x.target}&review=${x.id}`
+                        }
                       >
                         {x.change}
                       </a>{" "}

@@ -461,6 +461,10 @@ The [executive dashboard](http://localhost:3040/app#executive) groups deployment
 
 Apply migration 0013. Set `SMTP_URL` and `TRIAGE_PUBLIC_URL` to enable opt-in Monday email for verified workspace members. See [ADR 034](docs/adr/034-analytics.md) for definitions, recovery limitations, the hand-calculated fixture and operational details.
 
+### P17 SAP Bridge
+
+An outbound [Node agent](apps/bridge/README.md) reads explicitly permitted DEV transports through ADT, runs ATC and ABAP Unit and submits changes to the local review engine. QA and production use independent snapshots. Enrollment and revocation are in enterprise settings. The workspace evals page shows first-attempt decisions for live set L. Creating or releasing a transport requires a separate interactive confirmation on-premises. See [ADR 035](docs/adr/035-sap-bridge.md) for the trust boundary and outstanding live validation.
+
 ## Latest evaluation
 
 The published run: every set at commit `09f8f68`, rerun from a clean checkout. All 12 targets the report

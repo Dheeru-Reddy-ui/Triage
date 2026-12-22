@@ -190,15 +190,7 @@ export function ChangesTable() {
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-subtle"
             />
-            <Input
-              id={searchId}
-              data-search
-              type="search"
-              placeholder="Id, description or author"
-              className="pl-8"
-              value={f.q}
-              onChange={(e) => void setF({ q: e.target.value })}
-            />
+            <ChangeSearch id={searchId} value={f.q} commit={(q) => void setF({ q })} />
           </div>
         </div>
         <Filter
@@ -468,6 +460,42 @@ function CoreCell({ level, unavailable }: { level: ChangeLevel; unavailable: boo
 }
 
 type ChangeLevel = CleanCoreLevel | null | undefined;
+
+/** Keep keystrokes local. Batch URL changes, virtualizer updates and clean-core requests
+ * during a burst, and commit immediately when leaving the field or pressing Enter. */
+function ChangeSearch({ id, value, commit }: { id: string; value: string; commit: (q: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    setDraft(value);
+    return () => clearTimeout(pending.current);
+  }, [value]);
+  const flush = (q: string) => {
+    clearTimeout(pending.current);
+    if (q !== value) commit(q);
+  };
+  return (
+    <Input
+      id={id}
+      data-search
+      type="search"
+      placeholder="Id, description or author"
+      className="pl-8"
+      value={draft}
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraft(next);
+        clearTimeout(pending.current);
+        if (!next) flush(next);
+        else pending.current = setTimeout(() => flush(next), 180);
+      }}
+      onBlur={(e) => flush(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") flush(e.currentTarget.value);
+      }}
+    />
+  );
+}
 
 function Filter({
   label,

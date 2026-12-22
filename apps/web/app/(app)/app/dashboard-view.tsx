@@ -244,7 +244,11 @@ export function DashboardView({ initial }: { initial?: Dashboard | undefined }) 
                   <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                     <Link
                       data-nav-item
-                      href={`/app/changes/${x.change}?target=${x.target}&review=${x.id}`}
+                      href={
+                        x.via === "bridge"
+                          ? `/app/evals?review=${x.id}#bridge`
+                          : `/app/changes/${x.change}?target=${x.target}&review=${x.id}`
+                      }
                       className="rounded-sm font-mono text-xs text-accent-text hover:underline"
                     >
                       {x.change}

@@ -29,6 +29,7 @@ import { releaseWorkflows } from "@triage/workflows/release";
 import pino from "pino";
 import { runAnalytics } from "./analytics";
 import { createApp } from "./app";
+import { bridgeSockets } from "./bridge";
 
 loadDotEnv();
 const env = loadEnv("api");
@@ -242,9 +243,13 @@ const analyticsTimer = setInterval(scheduledAnalytics, 3_600_000);
 analyticsTimer.unref();
 timer.unref();
 
-const server = serve({ fetch: app.fetch, port: env.API_PORT, hostname: env.HOST }, (info) => {
-  log.info({ port: info.port, host: env.HOST }, `api listening on http://${env.HOST}:${info.port}`);
-});
+const sockets = bridgeSockets();
+const server = serve(
+  { websocket: { server: sockets }, fetch: app.fetch, port: env.API_PORT, hostname: env.HOST },
+  (info) => {
+    log.info({ port: info.port, host: env.HOST }, `api listening on http://${env.HOST}:${info.port}`);
+  },
+);
 // The web app's proxy keeps connections to the API open between calls and drops an idle one after
 // about 5 s, as Node does here by default: a call that reuses one just as the API closes it fails
 // (ECONNRESET), more often while the API is busy. Keeping idle connections longer here leaves the
@@ -259,6 +264,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     log.info({ signal }, "shutting down");
     clearInterval(timer);
     clearInterval(analyticsTimer);
+    for (const socket of sockets.clients) socket.terminate();
     server.close(
       () =>
         void (stopEngine?.() ?? Promise.resolve())

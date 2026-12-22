@@ -99,6 +99,13 @@
       "when": 1797870200942,
       "tag": "0013_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797914355089,
+      "tag": "0014_bridge",
+      "breakpoints": true
     }
   ]
 }

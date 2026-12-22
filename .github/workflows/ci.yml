@@ -83,7 +83,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        app: [web, api, ml]
+        app: [web, api, ml, mcp, bridge]
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4

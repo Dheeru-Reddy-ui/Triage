@@ -106,3 +106,18 @@ test("the theme toggle flips light and dark, and remembers it", async ({ page })
   await toggle.click();
   await expect(html).toHaveAttribute("data-theme", "light");
 });
+
+test("the change search commits a burst, preserves the URL and clears it", async ({ page }) => {
+  await page.goto("/app/changes");
+  const search = page.getByRole("searchbox").first();
+  await search.pressSequentially("K4DK900231");
+  await expect(page).toHaveURL(/q=K4DK900231/);
+  await expect(page.getByRole("table").first()).toContainText("K4DK900231");
+  await page.reload();
+  await expect(search).toHaveValue("K4DK900231");
+  await search.fill("K4DK900592");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/q=K4DK900592/);
+  await search.fill("");
+  await expect(page).not.toHaveURL(/[?&]q=/);
+});

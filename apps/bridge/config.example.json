@@ -1,0 +1,28 @@
+{
+  "sap": "https://dev.example.invalid",
+  "user": "TRIAGE_READ",
+  "client": "100",
+  "variant": "DEFAULT",
+  "api": "wss://api.example.invalid/bridge/connect",
+  "scope": {
+    "system": "D01",
+    "package": "ZTEAM",
+    "transports": ["D01K900001"]
+  },
+  "qa": {
+    "capturedAt": "2026-12-01T00:00:00.000Z",
+    "components": {
+      "SAP_BASIS": "758 SP02"
+    },
+    "objects": {
+      "PROG:ZAPP": "REPORT zapp. WRITE 1."
+    }
+  },
+  "prod": {
+    "capturedAt": "2026-11-30T00:00:00.000Z",
+    "components": {
+      "SAP_BASIS": "758 SP02"
+    },
+    "objects": {}
+  }
+}

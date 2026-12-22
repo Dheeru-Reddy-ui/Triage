@@ -235,6 +235,8 @@ describe("reviews API, offline", () => {
       "/v1/analytics",
       "/v1/analytics/digest",
       "/v1/analytics/drift",
+      "/v1/bridge",
+      "/v1/bridge/{id}",
       "/v1/business-changes",
       "/v1/changes",
       "/v1/changes/import",

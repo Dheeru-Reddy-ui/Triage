@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { BridgeSettings } from "@/components/bridge";
 import { can } from "@/lib/me";
 import { apiJson, getMe } from "@/lib/server-api";
 import type { CalendarView, IntegrationsView } from "@/lib/types";
@@ -53,6 +54,7 @@ export default async function SettingsPage() {
           ChaRM migration and ticket sync
         </Link>
       ) : null}
+      {ws.plan === "enterprise" && !ws.demo && can(me, "workspaces:manage") ? <BridgeSettings /> : null}
       <IntegrationsSection plan={ws.plan} demo={ws.demo} />
     </div>
   );

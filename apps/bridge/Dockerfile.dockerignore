@@ -1,0 +1,8 @@
+**
+!package.json
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!pnpm-lock.yaml
+!apps/bridge/package.json
+!apps/bridge/src/**
+!apps/bridge/tsconfig*.json

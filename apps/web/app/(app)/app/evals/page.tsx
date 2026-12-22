@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { BridgeResults } from "@/components/bridge";
 import { Report } from "@/components/eval-report";
 import { fetchEvalReport } from "@/lib/evals";
 
 export const metadata: Metadata = { title: "Evals · TRiage" };
 
 /** The eval report inside the app (I.4 screen 8); the same report is public at /evals. */
-export default async function AppEvalsPage() {
+export default async function AppEvalsPage({ searchParams }: { searchParams: Promise<{ review?: string }> }) {
+  const { review } = await searchParams;
   await connection();
   const report = await fetchEvalReport();
   return (
@@ -22,6 +24,9 @@ export default async function AppEvalsPage() {
           .
         </p>
       </div>
+      {typeof review === "string" && /^[a-f0-9-]{36}$/.test(review) ? (
+        <BridgeResults review={review} />
+      ) : null}
       {report ? (
         <Report r={report} />
       ) : (
@@ -29,6 +34,7 @@ export default async function AppEvalsPage() {
           No eval report: the TRiage API is not reachable, or nothing was published yet (pnpm evals:publish).
         </p>
       )}
+      {typeof review === "string" && /^[a-f0-9-]{36}$/.test(review) ? null : <BridgeResults />}
     </div>
   );
 }

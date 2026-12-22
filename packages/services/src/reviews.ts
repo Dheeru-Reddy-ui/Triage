@@ -10,7 +10,7 @@ import { recordUsage } from "./quota";
 import { enqueueWebhooks } from "./webhooks";
 
 export type KeySource = "shared" | "byok" | "none";
-export type Via = "ui" | "api" | "demo" | "github" | "cli" | "mcp" | "release";
+export type Via = "ui" | "api" | "demo" | "github" | "cli" | "mcp" | "release" | "bridge";
 
 export interface ReviewMeta {
   via: Via;

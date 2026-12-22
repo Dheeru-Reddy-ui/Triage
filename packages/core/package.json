@@ -17,7 +17,8 @@
     "@abaplint/core": "2.120.146",
     "graphology": "0.26.0",
     "graphology-components": "1.5.4",
-    "graphology-dag": "0.4.1"
+    "graphology-dag": "0.4.1",
+    "node-diff3": "4.0.0"
   },
   "devDependencies": {
     "@stryker-mutator/core": "10.1.1",

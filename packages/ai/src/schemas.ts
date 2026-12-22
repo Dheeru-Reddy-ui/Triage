@@ -111,7 +111,20 @@ export const CleanCoreFix = z.discriminatedUnion("type", [
   z.object({ type: z.literal("decline"), reason: z.string().min(1).max(400) }),
 ]);
 
+export const RetrofitResolution = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("merge"),
+    choices: z
+      .array(z.enum(["maintenance", "project", "both"]))
+      .min(1)
+      .max(20),
+  }),
+  z.object({ type: z.literal("decline") }),
+]);
+export type RetrofitResolutionT = z.infer<typeof RetrofitResolution>;
+
 export const SCHEMAS = {
+  retrofit: RetrofitResolution,
   review: ReviewAnswer,
   verification: Verification,
   ping: Ping,

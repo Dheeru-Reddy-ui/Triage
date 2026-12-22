@@ -111,6 +111,13 @@ describe("releases through the API", () => {
   const get = async (as: Session = w.admin) =>
     (await (await w.h.req("GET", `/v1/releases/${id}`, { as })).json()) as Detail;
   const stage = (d: Detail, s: string) => d.stages.find((x) => x.id === s)?.status;
+  const retrofits = async () => {
+    const r = await w.h.req("GET", "/v1/retrofit", { as: w.admin });
+    expect(r.status).toBe(200);
+    return ((await r.json()) as { items: Array<{ change: string; stages: string[] }> }).items.filter(
+      (x) => x.change === "K4DK900240",
+    );
+  };
 
   beforeAll(async () => {
     w = await world();
@@ -136,6 +143,7 @@ describe("releases through the API", () => {
     await w.engine.runUntilIdle();
     const d = await get();
     expect(stage(d, "deploy-K4Q")).toBe("passed");
+    expect(await retrofits()).toMatchObject([{ stages: ["K4Q"] }]);
     expect(stage(d, "approve-qa")).toBe("waiting");
     const list = (await (await w.h.req("GET", "/v1/releases", { as: w.omar })).json()) as {
       releases: Array<{ id: string; status: string }>;
@@ -307,6 +315,8 @@ describe("releases through the API", () => {
       expect.objectContaining({ justification: "Stores need the campaign before the weekend" }),
     ]);
     expect(evidence.deployments).toHaveLength(6);
+    expect(await retrofits()).toHaveLength(1);
+    expect((await retrofits())[0]?.stages.sort()).toEqual(["K4P", "K4Q"]);
 
     const rb = await w.h.req("POST", `/v1/releases/${id}/rollback`, {
       as: w.admin,
@@ -316,6 +326,7 @@ describe("releases through the API", () => {
     expect(await rb.json()).toEqual({ via: "workflow" });
     await w.engine.runUntilIdle();
     expect((await get()).status).toBe("rolled_back");
+    expect(await retrofits()).toEqual([]);
   });
 });
 

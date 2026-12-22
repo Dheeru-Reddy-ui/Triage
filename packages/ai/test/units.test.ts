@@ -364,6 +364,7 @@ describe("prompts", () => {
       ["copilot-answer", "cheap", "copilot_answer", 1, 0],
       ["copilot-sql", "reasoner", "copilot_query", 1, 0],
       ["judge", "judge", "judgement", 1, 0],
+      ["retrofit", "reasoner", "retrofit", 1, 0],
       ["review", "reviewer", "review", 2, 0],
       ["verify", "verifier", "verification", 1, 0],
     ]);

@@ -201,6 +201,19 @@ function edmxCandidates(unit: ContractUnit, service: string): Candidate[] {
           edit(p, text),
         );
       }
+      if (
+        p.attrs.Type === "Edm.Decimal" &&
+        p.attrs.Scale !== undefined &&
+        Number.isInteger(scale) &&
+        scale < precision
+      )
+        add(
+          "reduce_integer_digits",
+          "breaking",
+          site,
+          { decision: "BLOCK", rules: ["type_narrowed"], ref },
+          edit(p, setAttr(p.text, "Scale", String(scale + 1))),
+        );
       if (p.attrs.Scale !== undefined && Number.isInteger(scale) && scale >= 1)
         add(
           "narrow_scale",
@@ -681,6 +694,14 @@ function cdsCandidates(unit: ContractUnit): Candidate[] {
         }
         if (base === "Decimal" && args.length >= 1 && (args[0] as number) >= 3) {
           const [pr, sc = 0] = args as [number, number?];
+          if (args.length === 2 && sc < pr)
+            add(
+              "reduce_integer_digits",
+              "breaking",
+              site,
+              { decision: "BLOCK", rules: ["type_narrowed"], ref },
+              withLine(e, retype(`Decimal(${pr},${sc + 1})`)),
+            );
           add(
             "narrow_decimal",
             "breaking",

@@ -10,6 +10,7 @@ export default defineConfig({
     "./src/schema/releases.ts",
     "./src/schema/vault.ts",
     "./src/schema/integration.ts",
+    "./src/schema/retrofit.ts",
   ],
   out: "./drizzle",
   strict: true,

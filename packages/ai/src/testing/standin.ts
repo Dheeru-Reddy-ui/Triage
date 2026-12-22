@@ -277,6 +277,7 @@ function copilotAnswer(body: ChatBody) {
 }
 
 export const standinResponder: Responder = (_provider, body) => {
+  if (systemStarts(body, "Resolve ABAP conflicts")) return { content: JSON.stringify({ type: "decline" }) };
   if (isJudge(body)) return { content: JSON.stringify(judge(body)) };
   if (isVerifier(body)) return { content: JSON.stringify(verify(body)) };
   if (isAgent(body)) return { content: JSON.stringify(agentStep(body)) };

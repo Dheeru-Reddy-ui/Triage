@@ -381,7 +381,7 @@ checks. [The build log](docs/build-log.md) records every phase's evidence, and t
 | 3   | Hard-coded credentials in properties or scripts                  | `hardcoded_credential`                                                     |
 | 4   | Missing exception subprocess                                     | `missing_exception_subprocess`                                             |
 | 5   | CSRF protection off on an HTTP sender                            | `csrf_disabled`                                                            |
-| 6   | Unbounded retries                                                | `unbounded_retry`                                                          |
+| 6   | Unbounded retries or disabled timeouts                           | `unbounded_retry`, `no_timeout`                                            |
 | 7   | Deprecated adapter version                                       | `deprecated_adapter`                                                       |
 | 8   | Risky Groovy: dynamic evaluation, unbounded loops, personal data | `groovy_dynamic_eval`, `groovy_unbounded_loop`, `groovy_personal_data_log` |
 | 9   | Externalized parameter missing or invalid for the target         | `parameter_missing`, `parameter_invalid`                                   |
@@ -408,6 +408,17 @@ checks. [The build log](docs/build-log.md) records every phase's evidence, and t
 - **Screens**: the business change on the change review, `/app/integration`, and the iFlow screen with
   its parameter manager.
 - **Golden cases**: 28 CPI and 12 BTP cases joined G, which now holds 210 cases.
+
+### P12 Retrofit Studio
+
+Open `/app/retrofit` to compare a maintenance import, its common base and the simulated K5D project.
+The queue follows successful QA and production imports. Reviewers can accept a checked result or
+request a conflict suggestion. Template changes stay manual. A required ABAP Unit check without
+a connected runner also stays manual.
+
+The [phase audit](docs/phase-audit.md) covers the current working tree, the additional decimal
+contract checks and 60 retrofit cases. [ADR 030](docs/adr/030-retrofit.md) describes the API,
+merge safeguards and simulator limits.
 
 ## Latest evaluation
 

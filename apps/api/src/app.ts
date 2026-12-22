@@ -9,6 +9,7 @@ import { type LandscapeSource, landscapeSource, mountLandscape } from "./landsca
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
 import { mountPolicies, type PolicyApiDeps } from "./policies";
 import { mountReleases, type ReleaseApiDeps } from "./releases";
+import { mountRetrofit } from "./retrofit";
 import { mountReviews, type ReviewDeps } from "./reviews";
 
 /**
@@ -147,6 +148,7 @@ export function createApp(options: AppOptions = {}) {
     mountLandscape(app, land, platform);
     mountReviews(app, options.reviews, platform, land);
     mountIntegration(app, platform, land);
+    mountRetrofit(app, platform, land, options.reviews.router, options.reviews.guardUrl);
     if (options.releases) mountReleases(app, platform, land, options.releases);
     if (options.cleanCore)
       mountCleanCore(app, platform, land, { ...options.cleanCore, version: API_VERSION });

@@ -288,6 +288,12 @@ describe("the OData contract diff", () => {
   it("finds nothing between equal contracts", () => {
     expect(diffContract(CONTRACT, clone(CONTRACT))).toEqual([]);
   });
+  it("requires room for both the whole and fractional digits of existing amounts", () => {
+    for (const precision of [15, 16, 17]) {
+      const changes = change((c) => Object.assign(prop(c, "amount"), { precision, scale: 4 }));
+      expect(contractDecision(changes)).toBe(precision < 17 ? "BLOCK" : "PASS");
+    }
+  });
   it("blocks every breaking change", () => {
     const cases: Array<[string, (c: Contract) => void]> = [
       ["entity_set_removed", (c) => void c.entitySets.pop()],

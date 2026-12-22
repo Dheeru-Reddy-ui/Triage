@@ -13,6 +13,7 @@ export * from "./principal";
 export * from "./quota";
 export * from "./ratelimit";
 export * from "./releases";
+export * from "./retrofit";
 export * from "./reviews";
 export * from "./routers";
 export * from "./tokens";

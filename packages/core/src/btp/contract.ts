@@ -106,7 +106,19 @@ function compareProperty(path: string, a: ContractProperty, b: ContractProperty,
     push("type_changed", "BLOCK", `${path} changes type from ${a.type} to ${b.type}`);
     return;
   }
+  // Decimal precision is shared by the integer and fractional parts. Increasing scale
+  // without enough extra precision can make existing amounts unrepresentable.
+  const losesDigits =
+    a.type === "Edm.Decimal" &&
+    a.precision !== undefined &&
+    b.precision !== undefined &&
+    a.scale !== undefined &&
+    b.scale !== undefined &&
+    b.scale > a.scale &&
+    b.precision - b.scale < a.precision - a.scale;
+  if (losesDigits) push("type_narrowed", "BLOCK", `${path} allows fewer digits before the decimal point`);
   for (const facet of ["maxLength", "precision", "scale"] as const) {
+    if (losesDigits && facet !== "maxLength") continue;
     if (shrank(a[facet], b[facet]))
       push(
         "type_narrowed",

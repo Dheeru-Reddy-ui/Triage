@@ -1,5 +1,6 @@
 import {
   FlaskConical,
+  GitMerge,
   History,
   LayoutDashboard,
   Leaf,
@@ -20,6 +21,7 @@ export const NAV = [
   { href: "/app/landscape", label: "Landscape", key: "l", icon: Network },
   { href: "/app/clean-core", label: "Clean core", key: "o", icon: Leaf },
   { href: "/app/integration", label: "Integration", key: "i", icon: Workflow },
+  { href: "/app/retrofit", label: "Retrofit", key: "f", icon: GitMerge },
   { href: "/app/reviews", label: "Reviews", key: "v", icon: History },
   { href: "/app/policies", label: "Policies", key: "p", icon: Scale },
   { href: "/app/audit", label: "Audit", key: "a", icon: ShieldCheck },

@@ -430,6 +430,13 @@ or JUnit XML in **Required tests** before approving. The release manifest freeze
 See [ADR 031](docs/adr/031-test-intelligence.md) for catalog configuration, the offline comparison
 command, migration instructions, report formats and API usage.
 
+### P14 Incident copilot and risk intelligence
+
+After a demo pricing release, open Incidents as the release manager to simulate an ST22 spike, inspect
+the changed line and start a rollback. Open a change review to estimate defect risk and see related
+incidents. See [setup and signal ingestion](docs/adr/032-incident-intelligence.md) and the
+[model card](evals/published/risk-model.md) for the evaluation and limitations.
+
 ## Latest evaluation
 
 The published run: every set at commit `09f8f68`, rerun from a clean checkout. All 12 targets the report

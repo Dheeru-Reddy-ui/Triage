@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from triage_ml.app import MAX_TEXT, create_app
 from triage_ml.guard import classify, injection_indices, load_from_env, token_windows
+from triage_ml.risk import RiskModel
 
 # Never reach the network from a test, even if a model ID is configured.
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -96,6 +97,7 @@ class ApiTest(unittest.TestCase):
             client.get("/healthz").json(),
             {
                 "status": "ok",
+                "risk": {"ready": True, "version": RiskModel().card["version"]},
                 "guard": {"ready": True, "model": "test/word-classifier", "threshold": 0.7, "reason": None},
                 "embed": {"ready": False, "model": None, "reason": "no embedding model configured"},
                 "rerank": {"ready": False, "model": None, "reason": "no reranking model configured"},

@@ -1,4 +1,5 @@
 export * from "./auth";
+export * from "./incidents";
 export * from "./integration";
 export * from "./partitioned";
 export * from "./releases";

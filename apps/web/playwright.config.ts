@@ -45,11 +45,30 @@ export default defineConfig({
     { name: "storybook", testMatch: /storybook\.spec\.ts/, use: { baseURL: STORYBOOK } },
   ],
   webServer: [
+    ...(process.env.TRIAGE_INCIDENT_TESTS === "1"
+      ? [
+          {
+            command:
+              process.platform === "win32"
+                ? "..\\ml\\.venv\\Scripts\\python.exe -m uvicorn triage_ml.app:from_env --factory --app-dir ../ml --port 18042"
+                : "../ml/.venv/bin/python -m uvicorn triage_ml.app:from_env --factory --app-dir ../ml --port 18042",
+            url: "http://127.0.0.1:18042/healthz",
+            timeout: 120000,
+          },
+        ]
+      : []),
     {
-      command: "pnpm --filter @triage/api dev",
-      url: "http://localhost:8040/healthz",
-      env: { TRIAGE_AI_STANDIN: "1" },
-      reuseExistingServer: true,
+      // A watcher restarting midway through a test drops in-memory sessions and project revisions.
+      command:
+        process.env.TRIAGE_LAUNCH_FIXTURE === "1"
+          ? "pnpm --filter @triage/api exec tsx scripts/launch-fixture.ts"
+          : "pnpm --filter @triage/api exec tsx src/server.ts",
+      url: "http://localhost:8040/readyz",
+      env: {
+        TRIAGE_AI_STANDIN: "1",
+        ...(process.env.TRIAGE_INCIDENT_TESTS === "1" ? { ML_URL: "http://127.0.0.1:18042" } : {}),
+      },
+      reuseExistingServer: process.env.TRIAGE_LAUNCH_FIXTURE !== "1",
       timeout: 180_000,
     },
     {

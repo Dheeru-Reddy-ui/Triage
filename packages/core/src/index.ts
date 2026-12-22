@@ -12,6 +12,7 @@ export * from "./cleancore/index";
 export * from "./cpi/index";
 export * from "./gate";
 export * from "./graph/where-used";
+export * from "./incidents";
 export * from "./integration";
 export * from "./model/config";
 export * from "./model/decision";

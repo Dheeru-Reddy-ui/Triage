@@ -104,9 +104,27 @@ test("a release goes from plan to production and back", async ({ page }) => {
   expect((await bundle).suggestedFilename()).toMatch(/^triage-evidence-[0-9a-f]{8}-[0-9a-f]{12}\.zip$/);
   await expect(page.getByRole("status").filter({ hasText: "Signed pack" })).toContainText("node verify.mjs");
 
-  await page.getByRole("button", { name: /^Roll back/ }).click();
-  await page.getByLabel("Why roll this release back?").fill("Pricing errors reported by two stores");
-  await page.getByRole("button", { name: "Roll back", exact: true }).click();
+  let incident: string | undefined;
+  if (process.env.TRIAGE_INCIDENT_TESTS === "1") {
+    await page.goto("/app/incidents");
+    await page.getByRole("button", { name: "Simulate pricing spike" }).click();
+    await expect(page.getByText(/PROG:ZR_SD_PRICING · line 14/)).toBeVisible();
+    await expectAccessible(page);
+    incident = page.url();
+    await page.goto("/app/changes/K4DK900231?target=K4P");
+    await page.getByRole("button", { name: "Estimate risk" }).click();
+    await expect(page.getByText(/estimated defect probability/)).toBeVisible();
+    await expect(page.getByRole("link", { name: /INC-.*ZR_SD_PRICING/ })).toBeVisible();
+    await page.goto(incident);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Roll back entire release" }).click();
+    await expect(page).toHaveURL(/\/app\/releases\//);
+    await page.setViewportSize({ width: 1280, height: 800 });
+  } else {
+    await page.getByRole("button", { name: /^Roll back/ }).click();
+    await page.getByLabel("Why roll this release back?").fill("Pricing errors reported by two stores");
+    await page.getByRole("button", { name: "Roll back", exact: true }).click();
+  }
   await expect(page.getByText("Rolled back").first()).toBeVisible({ timeout: 120_000 });
 
   // The finished release in dark mode: the theme follows the OS until someone picks one.
@@ -114,6 +132,11 @@ test("a release goes from plan to production and back", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Campaign pricing (e2e)" })).toBeVisible();
   await expectAccessible(page);
+  if (incident) {
+    await page.goto(incident);
+    await expect(page.getByText(/Prepare a hotfix/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Roll back entire release" })).toHaveCount(0);
+  }
 });
 
 for (const scheme of ["light", "dark"] as const) {

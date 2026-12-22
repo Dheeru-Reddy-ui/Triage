@@ -14,6 +14,7 @@ export const statement = {
   audit: ["read"],
   evals: ["read"],
   tests: ["write"],
+  signals: ["write"],
   tokens: ["manage"],
   keys: ["manage"],
   workspaces: ["manage"],
@@ -36,6 +37,7 @@ export const ACTIONS: Partial<Record<Permission, string>> = {
   "audit:read": "read the audit log",
   "evals:read": "read evaluations",
   "tests:write": "attach test evidence",
+  "signals:write": "ingest SAP incident signals",
   "tokens:manage": "manage API tokens",
   "keys:manage": "manage model keys",
   "workspaces:manage": "change workspace settings",
@@ -58,6 +60,7 @@ const GRANTS: Record<RoleName, Grants> = {
   admin: Object.fromEntries(Object.entries(statement).map(([k, v]) => [k, [...v]])) as Grants,
   // Meera: builds releases, books windows, deploys.
   release_manager: {
+    signals: ["write"],
     ...read,
     reviews: ["read", "write"],
     changes: ["read", "write"],
@@ -112,6 +115,7 @@ export const TOKEN_SCOPES = [
   "audit:read",
   "evals:read",
   "tests:write",
+  "signals:write",
 ] as const satisfies readonly Permission[];
 export type Scope = (typeof TOKEN_SCOPES)[number];
 

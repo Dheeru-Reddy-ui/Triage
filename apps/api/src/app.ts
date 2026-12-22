@@ -4,6 +4,7 @@ import { mountAccount } from "./account";
 import { type AuditApiDeps, mountAudit } from "./audit";
 import { type CleanCoreApiDeps, mountCleanCore } from "./cleancore";
 import { mountEvents } from "./events";
+import { mountIncidents } from "./incidents";
 import { mountIntegration } from "./integration";
 import { type LandscapeSource, landscapeSource, mountLandscape } from "./landscape";
 import { type AppEnv, addressOf, authenticate, type Platform } from "./platform";
@@ -151,6 +152,7 @@ export function createApp(options: AppOptions = {}) {
     mountIntegration(app, platform, land);
     mountRetrofit(app, platform, land, options.reviews.router, options.reviews.guardUrl);
     mountTests(app, platform, land);
+    mountIncidents(app, platform, land, options.cleanCore?.advisor);
     if (options.releases) mountReleases(app, platform, land, options.releases);
     if (options.cleanCore)
       mountCleanCore(app, platform, land, { ...options.cleanCore, version: API_VERSION });

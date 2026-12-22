@@ -33,3 +33,4 @@
 | [029](029-integration-governance.md)              | iFlow packages and MTAs go through the gate, with each stage's parameter values                            |
 | [030](030-retrofit.md)                            | Retrofit maintenance imports into an isolated project snapshot                                             |
 | [031](031-test-intelligence.md)                   | Test impact, ABAP Unit and CPI generation, and approval evidence                                           |
+| [032](032-incident-intelligence.md)               | Deployment comparisons, ranked incident evidence, rollback safeguards and calibrated change risk           |

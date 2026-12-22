@@ -5,6 +5,7 @@ export * from "./cleancore/index";
 export * from "./copilot/index";
 export * from "./demo";
 export * from "./errors";
+export * from "./incidents";
 export * from "./integration/index";
 export * from "./keys";
 export * from "./plans";

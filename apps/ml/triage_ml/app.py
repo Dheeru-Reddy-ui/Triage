@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from .guard import Classifier, classify, load_from_env
+from .intelligence import mount
 from .retrieval import Embedder, Kind, Reranker, embedder_from_env, normalize, reranker_from_env
 
 MAX_TEXT = 200_000
@@ -68,6 +69,7 @@ def create_app(
     rerank_reason: str | None = "no reranking model configured",
 ) -> FastAPI:
     app = FastAPI(title="TRiage ML", version="0.0.0", docs_url=None, redoc_url=None)
+    risk_model = mount(app)
 
     def state(model: object | None, why: str | None) -> dict:
         return {
@@ -80,6 +82,10 @@ def create_app(
     def healthz() -> dict:
         return {
             "status": "ok",
+            "risk": {
+                "ready": risk_model is not None,
+                "version": risk_model.card["version"] if risk_model else None,
+            },
             "guard": {
                 "ready": classifier is not None,
                 "model": classifier.name if classifier else None,

@@ -7,6 +7,9 @@ dependencies = [
   "fastapi>=0.116",
   "pydantic>=2.11",
   "uvicorn>=0.35",
+  "statsmodels>=0.14,<0.16",
+  "lightgbm>=4.6,<5",
+  "numpy>=2.0,<3",
 ]
 
 [project.optional-dependencies]
@@ -21,6 +24,11 @@ guard = [
 r = [
   "pydriller>=2.12",
   "scikit-learn>=1.5",
+  "mapie>=1.1,<2",
+  "shap>=0.50,<1",
+  "mlflow-skinny>=3.0,<4",
+  "sqlalchemy>=2",
+  "alembic>=1.14",
 ]
 
 [build-system]
@@ -28,7 +36,10 @@ requires = ["setuptools>=75"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["triage_ml"]
+packages = ["triage_ml","triage_ml.history"]
+
+[tool.setuptools.package-data]
+triage_ml = ["models/*.json"]
 
 [tool.ruff]
 line-length = 110

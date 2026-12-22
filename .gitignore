@@ -35,6 +35,7 @@ data/ai/
 data/pglite/
 # set R's labeled commits: derived from data/repos by apps/ml (P5)
 data/r/
+mlruns/
 
 # python
 apps/ml/.venv/

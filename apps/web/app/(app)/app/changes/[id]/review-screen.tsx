@@ -23,6 +23,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { createParser, debounce, useQueryState } from "nuqs";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { RiskPanel } from "@/components/incidents";
 import { ChangeTests } from "@/components/test-intelligence";
 import { invalidateReviewed, noCatalog, useChange, useChangeCleanCore } from "@/lib/queries";
 import type { ChangeDetail } from "@/lib/types";
@@ -38,6 +39,7 @@ const Trace = memo(TraceFeed);
 const BlastRadius = memo(BlastRadiusPanel);
 const CleanCore = memo(CleanCorePanel);
 const BusinessChange = memo(BusinessChangePanel);
+const Risk = memo(RiskPanel);
 const Impact = memo(ChangeTests);
 
 /**
@@ -293,6 +295,7 @@ export function ReviewScreen({
             </>
           ) : null}
           <Impact change={change} target={target} />
+          {abap ? <Risk change={change} target={target} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <Trace items={trace} state={state} />

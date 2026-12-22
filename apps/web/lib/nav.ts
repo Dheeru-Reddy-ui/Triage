@@ -1,4 +1,5 @@
 import {
+  Activity,
   FlaskConical,
   GitMerge,
   History,
@@ -27,6 +28,7 @@ export const NAV = [
   { href: "/app/audit", label: "Audit", key: "a", icon: ShieldCheck },
   { href: "/app/evals", label: "Evals", key: "e", icon: FlaskConical },
   { href: "/app/settings", label: "Settings", key: "s", icon: Settings },
+  { href: "/app/incidents", label: "Incidents", key: "n", icon: Activity },
 ] as const;
 
 export const isActive = (pathname: string, href: string) =>

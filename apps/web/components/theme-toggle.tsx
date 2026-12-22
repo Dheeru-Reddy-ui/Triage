@@ -27,7 +27,11 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      onClick={() => applyTheme(next)}
+      onClick={() => {
+        // Paint the new icon first. Coalesce rapid toggles before restyling the entire document.
+        setTheme(next);
+        schedulePalette(next);
+      }}
       aria-label={`Theme: ${theme}. Switch to ${next}`}
       title={`Theme: ${theme} (switch to ${next})`}
       className={
@@ -38,4 +42,15 @@ export function ThemeToggle({ className }: { className?: string }) {
       <Icon aria-hidden="true" className="size-4" />
     </button>
   );
+}
+
+let pending: number | undefined;
+function schedulePalette(choice: "light" | "dark") {
+  if (pending !== undefined) cancelAnimationFrame(pending);
+  pending = requestAnimationFrame(() => {
+    pending = requestAnimationFrame(() => {
+      pending = undefined;
+      applyTheme(choice);
+    });
+  });
 }

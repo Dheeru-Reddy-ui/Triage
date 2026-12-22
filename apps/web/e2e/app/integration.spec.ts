@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { clearParameters, expectAccessible } from "../helpers";
+import { clearParameters, expectAccessible, waitForVerdict } from "../helpers";
 
 /**
  * Integration Suite and BTP (plan P11), the demo's 1:15 beat: Priya's business change also ships an
@@ -22,6 +22,8 @@ test("the hero's business change ships an iFlow two CPI rules block, fixed in th
   page,
 }) => {
   await page.goto("/app/changes/K4DK900231?target=K4P");
+  // The initial review inserts the verdict and diff above the link as it streams.
+  await waitForVerdict(page);
   const bc = page.getByRole("region", { name: "Business change" });
   await expect(bc).toContainText("SD-1057");
   await expect(bc).toContainText("non_production_endpoint");

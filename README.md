@@ -420,6 +420,16 @@ The [phase audit](docs/phase-audit.md) covers the current working tree, the addi
 contract checks and 60 retrofit cases. [ADR 030](docs/adr/030-retrofit.md) describes the API,
 merge safeguards and simulator limits.
 
+### P13 Test intelligence
+
+Open `/app/changes/K4DK900224?target=K4P` for the pricing test paths and a checked ABAP Unit
+skeleton. On `com.kestrel.pricing`, use sanitized recordings to generate CPI regression cases.
+The three-transport pricing release selects seven required business checks. QA can upload CSV
+or JUnit XML in **Required tests** before approving. The release manifest freezes the selected IDs.
+
+See [ADR 031](docs/adr/031-test-intelligence.md) for catalog configuration, the offline comparison
+command, migration instructions, report formats and API usage.
+
 ## Latest evaluation
 
 The published run: every set at commit `09f8f68`, rerun from a clean checkout. All 12 targets the report

@@ -17,3 +17,4 @@ export * from "./replay/landscape";
 export * from "./replay/replay";
 export * from "./served";
 export * from "./sources";
+export * from "./tests";

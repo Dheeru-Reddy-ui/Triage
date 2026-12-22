@@ -16,6 +16,7 @@ export * from "./releases";
 export * from "./retrofit";
 export * from "./reviews";
 export * from "./routers";
+export * from "./test-evidence";
 export * from "./tokens";
 export * from "./vault/index";
 export * from "./workflow-store";

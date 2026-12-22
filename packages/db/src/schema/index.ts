@@ -5,4 +5,5 @@ export * from "./releases";
 export * from "./retrofit";
 export * from "./reviews";
 export * from "./tenancy";
+export * from "./tests";
 export * from "./vault";

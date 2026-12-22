@@ -268,6 +268,7 @@ export interface ApprovalNeeds {
 }
 
 export interface ApprovalEvidence {
+  reportId?: string | undefined;
   runs?: Array<{ test: string; result: "passed" | "failed" | "skipped" }> | undefined;
   link?: string | undefined;
 }

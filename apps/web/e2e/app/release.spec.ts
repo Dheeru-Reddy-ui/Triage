@@ -54,6 +54,13 @@ test("a release goes from plan to production and back", async ({ page }) => {
     page.getByRole("alert").filter({ hasText: "The release policy refused this approval" }),
   ).toContainText("qa approvals attach test evidence");
   await page.getByLabel("Link to the test run").fill("https://ci.acme.test/runs/4711");
+  const ids = ["SD-PRICE", "SD-CAMPAIGN", "SD-ORDER", "SD-REPORT", "SD-AUTH", "SD-DISCOUNT", "SD-LIMIT"];
+  await page.getByLabel("Import test results").setInputFiles({
+    name: "qa.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("test,result\n" + ids.map((id) => id + ",passed").join("\n")),
+  });
+  await expect(page.getByText("7 of 7 required tests passed")).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(stage(page, "QA approval")).toContainText("Passed", { timeout: 60_000 });
   await expect(stage(page, "CAB approval")).toContainText("Waiting", { timeout: 60_000 });

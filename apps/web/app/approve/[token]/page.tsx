@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AuthShell } from "@/components/auth-shell";
 import { LocalTime } from "@/components/local-time";
+import { Providers } from "@/components/providers";
 import { roleName, stageTitle } from "@/lib/releases";
 import { apiFetch, getMe } from "@/lib/server-api";
 import type { ApprovalLinkView } from "@/lib/types";
@@ -129,7 +130,9 @@ export default async function ApprovePage({ params }: { params: Promise<{ token:
           ) : null}
           . Manifest <span className="font-mono">{r.manifestHash?.slice(0, 16)}…</span>
         </p>
-        <ApproveForm token={token} view={v} viewerRole={roleName(me.role)} />
+        <Providers>
+          <ApproveForm token={token} view={v} viewerRole={roleName(me.role)} />
+        </Providers>
       </div>
     </AuthShell>
   );

@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { type ChangeSet, INTEGRATION_TYPES, type Landscape, type RepoObject } from "@triage/core";
-import { prepareIntegration } from "@triage/ingest";
+import { parseTestCatalog, prepareIntegration } from "@triage/ingest";
 import { toLandscape } from "./run/gate-eval";
-import { loadSet } from "./run/sets";
+import { loadSet, repoRoot } from "./run/sets";
 
 /**
  * The demo landscape until P6 seeds a workspace per visitor: Kestrel Retail with the hero change
@@ -122,6 +124,9 @@ export function demoLandscape(root?: string): Landscape {
   const hero = set.find((s) => s.id === HERO_SCENARIO);
   if (!hero) throw new Error(`the hero scenario ${HERO_SCENARIO} is missing from evals/golden`);
   const L = toLandscape(hero);
+  L.config.testCatalog = parseTestCatalog(
+    readFileSync(join(root ?? repoRoot(), "evals/catalog/tests.yaml"), "utf8"),
+  );
   const cc = set.find((s) => s.id === CLEAN_CORE_SCENARIO);
   if (!cc) throw new Error(`the clean-core scenario ${CLEAN_CORE_SCENARIO} is missing from evals/golden`);
   const ccL = toLandscape(cc);

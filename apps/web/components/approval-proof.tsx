@@ -121,6 +121,7 @@ export function NeedsNote({ needs, role }: { needs: ApprovalNeeds | undefined; r
 
 /** The evidence inputs, for a stage whose approvals attach it. */
 export function EvidenceFields({
+  revision,
   id,
   link,
   runs,
@@ -132,6 +133,7 @@ export function EvidenceFields({
   runs: string;
   onLink: (v: string) => void;
   onRuns: (v: string) => void;
+  revision?: number | undefined;
 }) {
   return (
     <fieldset className="flex flex-col gap-1.5">
@@ -149,17 +151,28 @@ export function EvidenceFields({
         maxLength={500}
         className="rounded-md border border-control-border bg-surface px-2 py-1.5 text-sm"
       />
-      <label htmlFor={`${id}-runs`} className="text-xs text-ink-muted">
-        Or the tests, one per line: name, then passed, failed or skipped
-      </label>
-      <textarea
-        id={`${id}-runs`}
-        value={runs}
-        onChange={(e) => onRuns(e.target.value)}
-        rows={2}
-        placeholder="ZCL_SD_PRICING_TEST passed"
-        className="rounded-md border border-control-border bg-surface px-2 py-1.5 font-mono text-xs"
-      />
+      {revision ? (
+        <p className="text-xs">
+          Approval will attach report {revision}.{" "}
+          <a className="underline" href="#release-tests">
+            Review results
+          </a>
+        </p>
+      ) : (
+        <>
+          <label htmlFor={`${id}-runs`} className="text-xs text-ink-muted">
+            Enter each test ID followed by passed, failed or skipped
+          </label>
+          <textarea
+            id={`${id}-runs`}
+            value={runs}
+            onChange={(e) => onRuns(e.target.value)}
+            rows={2}
+            placeholder="ZCL_SD_PRICING_TEST passed"
+            className="rounded-md border border-control-border bg-surface px-2 py-1.5 font-mono text-xs"
+          />
+        </>
+      )}
     </fieldset>
   );
 }

@@ -218,6 +218,7 @@ export interface IntegrationState {
 }
 
 export interface GateConfig {
+  testCatalog?: Array<{ id: string; title: string; objects: string[]; covers: string[] }>;
   customerNamespace?: string | undefined;
   criticalTables?: string[] | undefined;
   criticalObjects?: Array<{ pattern: string; severity: Severity }> | undefined;

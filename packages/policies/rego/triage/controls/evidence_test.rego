@@ -39,3 +39,7 @@ test_a_link_is_evidence_when_no_tests_are_affected if {
 test_the_cab_attaches_none if {
 	count(evidence.findings) == 0 with input as fixtures.approve
 }
+
+test_no_evidence_approval_before_production if {
+	fixtures.rules(evidence.findings) == {"missing"} with input as fixtures.replace(fixtures.deploy, {"approvals": [fixtures.cab_approval]})
+}

@@ -15,6 +15,7 @@ import {
   problemOf,
   signManifest,
 } from "@/components/approval-proof";
+import { ReleaseTests, useTestEvidence } from "@/components/test-intelligence";
 import { api, setPreference } from "@/lib/client-api";
 import { roleName, STAGE_STATUS } from "@/lib/releases";
 import type { ApprovalEvidence, ApprovalLinkView } from "@/lib/types";
@@ -47,6 +48,8 @@ export function ApproveForm({
   viewerRole: string;
 }) {
   const needs = view.needs ?? undefined;
+  const qa = view.canDecide && (view.stage.spec as { role?: string } | null)?.role === "qa";
+  const report = useTestEvidence(view.release.id, qa).data?.report;
   const [comment, setComment] = useState("");
   const [link, setLink] = useState("");
   const [runs, setRuns] = useState("");
@@ -77,10 +80,10 @@ export function ApproveForm({
   const decide = async (decision: "approve" | "reject", sign = false) => {
     setProblem(undefined);
     let evidence: ApprovalEvidence | undefined;
-    if (decision === "approve" && needs?.evidence) {
-      const e = evidenceOf(link, runs);
+    if (decision === "approve" && (needs?.evidence || report)) {
+      const e = evidenceOf(link, report ? "" : runs);
       if (e.error) return setProblem({ message: e.error });
-      evidence = e.evidence;
+      evidence = report ? { ...e.evidence, reportId: report.id } : e.evidence;
     }
     setBusy(decision);
     try {
@@ -113,8 +116,16 @@ export function ApproveForm({
   return (
     <div className="flex flex-col gap-2">
       <NeedsNote needs={needs} role={role} />
+      {qa ? <ReleaseTests id={view.release.id} /> : null}
       {needs?.evidence ? (
-        <EvidenceFields id={id} link={link} runs={runs} onLink={setLink} onRuns={setRuns} />
+        <EvidenceFields
+          id={id}
+          link={link}
+          runs={runs}
+          onLink={setLink}
+          onRuns={setRuns}
+          revision={report?.revision}
+        />
       ) : null}
       <label htmlFor={id} className="text-xs font-medium">
         Comment (optional)

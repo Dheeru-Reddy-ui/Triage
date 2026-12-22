@@ -213,21 +213,64 @@ describe("an approval the policy denies", () => {
       evidence: { link: "javascript:alert(1)" },
     });
     expect(bad.status).toBe(400);
+    const path = `/v1/releases/${made.body.id}/tests`;
+    const suite = await call<{ tests: Array<{ id: string }> }>("GET", path, qa);
+    const ids = ["SD-PRICE", "SD-CAMPAIGN", "SD-ORDER", "SD-REPORT", "SD-AUTH", "SD-DISCOUNT", "SD-LIMIT"];
+    expect(suite.body.tests.map((t) => t.id)).toEqual(ids.sort());
+    const upload = {
+      releaseId: made.body.id,
+      manifestHash: r.body.manifestHash,
+      format: "csv",
+      source: "test,result\nSD-PRICE,failed",
+    };
+    const post = "/v1/test-evidence";
+    expect((await call("POST", post, auditor, upload)).status).toBe(403);
+    expect((await call("POST", post, qa, { ...upload, manifestHash: "0".repeat(64) })).status).toBe(409);
+    expect((await call("POST", post, qa, { ...upload, source: "test,result\nOTHER,passed" })).status).toBe(
+      400,
+    );
+    const failed = await call<{ id: string }>("POST", post, qa, upload);
+    expect(failed.status).toBe(200);
+    expect((await call("POST", post, qa, upload)).body).toEqual(failed.body);
+    const approve = `/v1/releases/${made.body.id}/approvals`;
+    expect(
+      (await call("POST", approve, qa, { ...decision, evidence: { reportId: failed.body.id } })).status,
+    ).toBe(403);
+    expect(
+      (
+        await call("POST", approve, qa, {
+          ...decision,
+          evidence: { runs: ids.map((test) => ({ test, result: "passed" })) },
+        })
+      ).status,
+    ).toBe(409);
+    const good = {
+      ...upload,
+      format: "junit",
+      source: "<testsuite>" + ids.map((id) => `<testcase name="${id}"/>`).join("") + "</testsuite>",
+    };
+    expect((await call("POST", post, qa, good)).status).toBe(409);
+    const report = await call<{ id: string; revision: number }>("POST", post, qa, { ...good, revision: 1 });
+    expect(report.body.revision).toBe(2);
+    expect(
+      (await call("POST", approve, qa, { ...decision, evidence: { reportId: failed.body.id } })).status,
+    ).toBe(409);
     clock.advance(60_000);
     const ok = await call<{ approvalId: string; policy: { decision: string } }>(
       "POST",
       `/v1/releases/${made.body.id}/approvals`,
       qa,
-      { ...decision, evidence: { runs: [{ test: "ZCL_SD_PRICING_TEST", result: "passed" }] } },
+      { ...decision, evidence: { reportId: report.body.id } },
     );
     expect(ok.status).toBe(201);
+    expect((await call("POST", post, qa, { ...upload, revision: 2 })).status).toBe(409);
     expect(ok.body.policy.decision).toMatch(/^[0-9a-f-]{36}$/);
     const list = await call<{ decisions: Array<{ allow: boolean }> }>(
       "GET",
       `/v1/policies/decisions?releaseId=${made.body.id}`,
       auditor,
     );
-    expect(list.body.decisions.map((d) => d.allow)).toEqual([true, false]);
+    expect(list.body.decisions.map((d) => d.allow)).toEqual([true, false, false]);
     releaseId = made.body.id;
     manifestHash = r.body.manifestHash;
   });

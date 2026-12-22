@@ -22,6 +22,21 @@ checked contains a if {
 	a.role in config.evidence.roles
 }
 
+# A custom normal route must not bypass verification by omitting its QA stage.
+findings contains f if {
+	input.point == "deploy"
+	input.deploy.production
+	input.release.kind == "normal"
+	config.evidence.affected_tests
+	count(affected) > 0
+	count(checked) == 0
+	f := {
+		"rule": "missing",
+		"message": "production requires a test evidence approval for the affected tests",
+		"subject": input.release.id,
+	}
+}
+
 findings contains f if {
 	some a in checked
 	not has_evidence(a)

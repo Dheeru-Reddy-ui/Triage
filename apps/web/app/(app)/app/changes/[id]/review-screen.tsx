@@ -23,6 +23,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { createParser, debounce, useQueryState } from "nuqs";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeTests } from "@/components/test-intelligence";
 import { invalidateReviewed, noCatalog, useChange, useChangeCleanCore } from "@/lib/queries";
 import type { ChangeDetail } from "@/lib/types";
 import { BlastRadiusPanel } from "./blast-radius";
@@ -37,6 +38,7 @@ const Trace = memo(TraceFeed);
 const BlastRadius = memo(BlastRadiusPanel);
 const CleanCore = memo(CleanCorePanel);
 const BusinessChange = memo(BusinessChangePanel);
+const Impact = memo(ChangeTests);
 
 /**
  * The selected finding lives in the URL (I.5), so its evidence can be linked: `?finding=gate-0`. The
@@ -105,6 +107,18 @@ export function ReviewScreen({
   const [failure, setFailure] = useState<string>();
   const [finding, setFinding] = useQueryState("finding", findingParam);
   const selected = finding && outcome && hasFinding(outcome, finding) ? finding : undefined;
+  // Highlight the selected line first. Opening a modal also locks scroll and transfers focus.
+  const [drawer, setDrawer] = useState(selected);
+  useEffect(() => {
+    if (!selected) {
+      setDrawer(undefined);
+      return;
+    }
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setDrawer(selected));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selected]);
   const [runs, setRuns] = useState(0);
   // The newest stored review: the one there was on opening, then the one this screen ran. The screen
   // shows it rather than spending another AI run on a change already reviewed (also when the persona
@@ -278,6 +292,7 @@ export function ReviewScreen({
               />
             </>
           ) : null}
+          <Impact change={change} target={target} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <Trace items={trace} state={state} />
@@ -322,7 +337,11 @@ export function ReviewScreen({
       </div>
 
       {outcome ? (
-        <EvidenceDrawer outcome={outcome} selected={selected} onClose={() => void setFinding(null)} />
+        <EvidenceDrawer
+          outcome={outcome}
+          selected={selected ? drawer : undefined}
+          onClose={() => void setFinding(null)}
+        />
       ) : null}
     </div>
   );

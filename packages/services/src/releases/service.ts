@@ -28,6 +28,7 @@ import { ServiceError } from "../errors";
 import { decideAndRecord, denialMessage, type PolicyEngine, type RecordedDecision } from "../policy/engine";
 import { buildInput } from "../policy/input";
 import { personOf } from "../policy/people";
+import { freezeTests, latestReport } from "../test-evidence";
 import { type LinkClaims, readLink } from "./links";
 import { manifestHash, manifestOf } from "./manifest";
 import {
@@ -217,7 +218,7 @@ export async function addItems(
 ): Promise<void> {
   const idx = c.landscape();
   await withWorkspace(c.db, workspaceId, async (tx) => {
-    const r = await mustLoad(tx, releaseId);
+    const r = await mustLoad(tx, releaseId, true);
     if (r.status !== "draft")
       throw new ServiceError(409, "items can only be added to a draft release", "conflict");
     const have = await tx.select().from(releaseItems).where(eq(releaseItems.releaseId, releaseId));
@@ -249,8 +250,9 @@ export async function addItems(
   });
 }
 
-async function mustLoad(tx: Tx, releaseId: string) {
-  const [r] = await tx.select().from(releases).where(eq(releases.id, releaseId)).limit(1);
+async function mustLoad(tx: Tx, releaseId: string, lock = false) {
+  const query = tx.select().from(releases).where(eq(releases.id, releaseId)).limit(1);
+  const [r] = await (lock ? query.for("update") : query);
   if (!r) throw new ServiceError(404, "no such release", "not_found");
   return r;
 }
@@ -263,7 +265,7 @@ export async function submitRelease(
   releaseId: string,
 ): Promise<void> {
   const input = await withWorkspace(c.db, workspaceId, async (tx) => {
-    const r = await mustLoad(tx, releaseId);
+    const r = await mustLoad(tx, releaseId, true);
     if (r.status !== "draft")
       throw new ServiceError(409, `the release is ${r.status}, not a draft`, "conflict");
     const rows = await tx
@@ -278,7 +280,9 @@ export async function submitRelease(
       version: i.version ?? undefined,
     }));
     const stages = r.stages as StageSpec[];
+    const target = (r.route as { production: string }).production;
     const manifest = manifestOf({
+      tests: await freezeTests(tx, workspaceId, r.id, c.landscape(), target, items),
       id: r.id,
       name: r.name,
       kind: r.kind as "normal" | "urgent",
@@ -592,6 +596,8 @@ export interface PolicyFindingView {
 
 /** What an approver attaches for the test-evidence control: test runs and their results, a link. */
 export interface ApprovalEvidence {
+  reportId?: string | undefined;
+  digest?: string | undefined;
   runs?: Array<{ test: string; result: "passed" | "failed" | "skipped" }> | undefined;
   link?: string | undefined;
 }
@@ -611,6 +617,8 @@ export interface Decision {
 export function checkEvidence(e: ApprovalEvidence | undefined): ApprovalEvidence | null {
   if (!e) return null;
   const runs = (e.runs ?? []).map((r) => ({ test: r.test.trim(), result: r.result }));
+  if (new Set(runs.map((r) => r.test)).size !== runs.length)
+    throw new ServiceError(400, "Duplicate test IDs", "bad_request");
   if (runs.length > 200) throw new ServiceError(400, "attach at most 200 test runs", "bad_request");
   if (runs.some((r) => !r.test || r.test.length > 200))
     throw new ServiceError(400, "name each test run's test in 1 to 200 characters", "bad_request");
@@ -650,9 +658,9 @@ export async function decide(
   releaseId: string,
   d: Decision,
 ): Promise<{ approvalId: string; policy?: { decision: string; warn: PolicyFindingView[] } | undefined }> {
-  const evidence = checkEvidence(d.evidence);
+  let evidence = checkEvidence(d.evidence);
   const done = await withWorkspace(c.db, workspaceId, async (tx) => {
-    const r = await mustLoad(tx, releaseId);
+    const r = await mustLoad(tx, releaseId, true);
     if (TERMINAL.has(r.status) || r.status === "draft")
       throw new ServiceError(409, `the release is ${r.status}`, "conflict");
     const spec = (r.stages as StageSpec[]).find((s) => s.id === d.stageId);
@@ -688,6 +696,16 @@ export async function decide(
         "the release changed since you looked at it: reload it before deciding",
         "conflict",
       );
+    if (spec.role === "qa" && d.decision === "approve") {
+      const report = await latestReport(tx, workspaceId, releaseId, d.manifestHash);
+      if (report?.id !== d.evidence?.reportId)
+        throw new ServiceError(409, "Review the current test report before approving", "conflict");
+      if (report) {
+        if (evidence?.runs?.length)
+          throw new ServiceError(400, "Use the imported report without manual runs", "bad_request");
+        evidence = { ...evidence, runs: report.runs, reportId: report.id, digest: report.digest };
+      }
+    }
     const at = c.now?.() ?? new Date();
     let signature: StoredSignature | undefined;
     if (d.assertion) {

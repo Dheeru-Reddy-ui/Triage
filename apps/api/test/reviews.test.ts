@@ -71,6 +71,39 @@ describe("reviews API, offline", () => {
   }, 60_000);
   afterAll(async () => h?.t.close());
 
+  it("authorizes impact, checks ABAP skeletons and converts sanitized CPI recordings", async () => {
+    const path = "/v1/changes/K4DK900224/impacted-tests?target=K4P";
+    expect((await h.req("GET", path, { as: reader })).status).toBe(403);
+    const impact = await h.req("GET", path, { as: writer });
+    expect(await impact.json()).toMatchObject({
+      target: "K4P",
+      skeletons: [{ method: "ZCL_SD_PRICING=>APPLY_CAMPAIGN", issues: [] }],
+    });
+    const cases = "/v1/changes/com.kestrel.pricing/regression-cases";
+    const sample = {
+      request: { method: "POST", path: "/prices", body: "{}" },
+      response: { status: 201, body: "created" },
+    };
+    const body = { iflow: "IFLW:Pricing_Replication", samples: [sample] };
+    const generated = await h.req("POST", cases, { as: writer, body });
+    expect(await generated.json()).toMatchObject({
+      cases: [{ iflow: body.iflow, request: sample.request, expect: sample.response }],
+    });
+    for (const request of [
+      { ...sample.request, path: "https://example.org" },
+      { ...sample.request, body: "password" },
+      { ...sample.request, headers: { Authorization: "private" } },
+    ]) {
+      expect(
+        (await h.req("POST", cases, { as: writer, body: { ...body, samples: [{ ...sample, request }] } }))
+          .status,
+      ).toBe(400);
+    }
+    expect((await h.req("POST", cases, { as: writer, body: { ...body, iflow: "IFLW:OTHER" } })).status).toBe(
+      400,
+    );
+  });
+
   it("lists the landscape's systems and changes to a signed-in member", async () => {
     const res = await h.req("GET", "/v1/changes", { as: priya });
     expect(res.status).toBe(200);
@@ -203,6 +236,8 @@ describe("reviews API, offline", () => {
       "/v1/changes",
       "/v1/changes/{id}",
       "/v1/changes/{id}/business-change",
+      "/v1/changes/{id}/impacted-tests",
+      "/v1/changes/{id}/regression-cases",
       "/v1/dashboard",
       "/v1/demo",
       "/v1/demo/personas",
@@ -216,12 +251,14 @@ describe("reviews API, offline", () => {
       "/v1/provider-keys",
       "/v1/provider-keys/{provider}",
       "/v1/release-preview",
+      "/v1/releases/{id}/tests",
       "/v1/retrofit",
       "/v1/retrofit/{id}",
       "/v1/retrofit/{id}/merge",
       "/v1/retrofit/{id}/suggest",
       "/v1/reviews",
       "/v1/reviews/{id}",
+      "/v1/test-evidence",
       "/v1/tokens",
       "/v1/tokens/{id}",
       "/v1/usage",

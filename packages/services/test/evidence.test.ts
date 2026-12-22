@@ -139,7 +139,9 @@ beforeAll(async () => {
     via: "ui",
     evidence: {
       link: "https://ci.acme.test/runs/4711",
-      runs: [{ test: "ZCL_SD_PRICING_TEST", result: "passed" }],
+      runs: ["SD-PRICE", "SD-CAMPAIGN", "SD-ORDER", "SD-REPORT", "SD-AUTH", "SD-DISCOUNT", "SD-LIMIT"].map(
+        (test) => ({ test, result: "passed" as const }),
+      ),
     },
   });
   await engine.runUntilIdle();

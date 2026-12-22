@@ -1,0 +1,21 @@
+# IDs match JUnit testcase names. Only interchangeable checks share coverage.
+- { id: SD-PRICE, title: Customer price determination, objects: [CLAS:ZCL_SD_PRICING], covers: [price] }
+- {
+    id: SD-CAMPAIGN,
+    title: Promotional price and rounding,
+    objects: [CLAS:ZCL_SD_PRICING],
+    covers: [campaign, rounding],
+  }
+- { id: SD-ROUND, title: Currency rounding, objects: [CLAS:ZCL_SD_PRICING], covers: [rounding] }
+- { id: SD-REPORT, title: Pricing report totals, objects: [PROG:ZR_SD_PRICING], covers: [report] }
+- { id: SD-ORDER, title: Sales order pricing, objects: [TRAN:ZSD_PRICING], covers: [order] }
+- { id: SD-DISCOUNT, title: Discount calculation, objects: [PROG:ZR_SD_DISCOUNT_RUN], covers: [discount] }
+- {
+    id: SD-AUTH,
+    title: Sales organization authorization,
+    objects: [PROG:ZR_SD_DISCOUNT_RUN],
+    covers: [authorization],
+  }
+- { id: SD-LIMIT, title: Maximum discount threshold, objects: [PROG:ZR_SD_DISCOUNT_RUN], covers: [limit] }
+- { id: FI-POST, title: Financial posting, objects: [PROG:ZR_FI_POSTING], covers: [posting] }
+- { id: CPI-SYNC, title: Price list replication, objects: [IFLW:Pricing_Replication], covers: [sync] }

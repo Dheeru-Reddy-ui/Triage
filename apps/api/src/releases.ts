@@ -253,6 +253,7 @@ const Assertion = z
   });
 const ApprovalEvidenceBody = z
   .object({
+    reportId: z.uuid().optional(),
     runs: z
       .array(z.object({ test: z.string().min(1).max(200), result: z.enum(["passed", "failed", "skipped"]) }))
       .max(200)

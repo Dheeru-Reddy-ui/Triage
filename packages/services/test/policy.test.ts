@@ -53,6 +53,9 @@ const ITEMS = [
   { kind: "transport" as const, ref: "K4DK900240" },
 ];
 const LINK = "https://ci.acme.test/runs/4711";
+const PASSED = ["SD-PRICE", "SD-CAMPAIGN", "SD-ORDER", "SD-REPORT", "SD-AUTH", "SD-DISCOUNT", "SD-LIMIT"].map(
+  (test) => ({ test, result: "passed" as const }),
+);
 const SHIPPED = JSON.parse(BUILTIN_FILES[CONFIG_PATH] ?? "{}") as {
   controls: Record<string, string>;
   [k: string]: unknown;
@@ -248,13 +251,23 @@ describe("a release under the policy", () => {
     expect(stageStatus(await getRelease(w.t.db, w.ws, id))["approve-qa"]).toBe("waiting");
   });
 
-  it("takes it with a link to the test run, and a rejection needs nothing", async () => {
+  it("requires passing runs alongside a link for an affected suite", async () => {
+    const denied = await refusal(
+      decide(w.c, w.ws, w.as.sara, id, {
+        stageId: "approve-qa",
+        decision: "approve",
+        manifestHash: hash,
+        via: "ui",
+        evidence: { link: LINK },
+      }),
+    );
+    expect(new Set(denied.rules)).toEqual(new Set(["evidence.affected_test"]));
     const ok = await decide(w.c, w.ws, w.as.sara, id, {
       stageId: "approve-qa",
       decision: "approve",
       manifestHash: hash,
       via: "ui",
-      evidence: { link: LINK },
+      evidence: { link: LINK, runs: PASSED },
     });
     expect(ok.policy?.decision).toEqual(expect.any(String));
     await w.engine.runUntilIdle();
@@ -294,7 +307,7 @@ describe("a release under the policy", () => {
     expect(deploy).toMatchObject({ stageId: "policy-K4P", allow: true, actor: "Meera" });
     const tally = (point: string, allow: boolean) =>
       r.policy.filter((d) => d.point === point && d.allow === allow).length;
-    expect([tally("approve", false), tally("approve", true), tally("deploy", true)]).toEqual([2, 2, 1]);
+    expect([tally("approve", false), tally("approve", true), tally("deploy", true)]).toEqual([3, 2, 1]);
     w.clock.set(WINDOW);
     await w.engine.runUntilIdle();
     expect(stageStatus(await getRelease(w.t.db, w.ws, id))["verify-K4P"]).toBe("passed");
@@ -305,14 +318,14 @@ describe("a release under the policy", () => {
       tx.select().from(schema.auditEvents).where(eq(schema.auditEvents.subjectId, id)),
     );
     const actions = events.map((e) => e.action);
-    expect(actions.filter((a) => a === "policy.denied")).toHaveLength(2);
+    expect(actions.filter((a) => a === "policy.denied")).toHaveLength(3);
     expect(actions.filter((a) => a === "policy.allowed")).toHaveLength(3);
     expect((await withWorkspace(w.t.db, w.ws, (tx) => verifyAudit(tx, w.ws))).ok).toBe(true);
     const page = await listDecisions(w.pc, w.ws, { limit: 2 });
     expect(page.decisions).toHaveLength(2);
     const rest = await listDecisions(w.pc, w.ws, { before: page.next ?? "" });
     expect(rest.decisions.length).toBeGreaterThanOrEqual(3);
-    expect((await listDecisions(w.pc, w.ws, { allow: false })).decisions).toHaveLength(2);
+    expect((await listDecisions(w.pc, w.ws, { allow: false })).decisions).toHaveLength(3);
   });
 });
 
@@ -334,7 +347,7 @@ describe("separation of duties", () => {
       manifestHash: hash,
       via: "ui" as const,
     };
-    await decide(w.c, w.ws, w.as.kiran, id, { ...qa, evidence: { link: LINK } });
+    await decide(w.c, w.ws, w.as.kiran, id, { ...qa, evidence: { link: LINK, runs: PASSED } });
     await w.engine.runUntilIdle();
     const no = await refusal(
       decide(w.c, w.ws, w.as.kiran, id, {
@@ -400,7 +413,7 @@ describe("separation of duties", () => {
         decision: "approve",
         manifestHash: h,
         via: "ui",
-        evidence: { link: LINK },
+        evidence: { link: LINK, runs: PASSED },
       }),
     );
     expect(no.rules).toEqual(["sod.author"]);
@@ -417,7 +430,11 @@ describe("a change freeze", () => {
     let hash: string;
     ({ id, hash } = await startRelease(w));
     const base = { decision: "approve" as const, manifestHash: hash, via: "ui" as const };
-    await decide(w.c, w.ws, w.as.sara, id, { ...base, stageId: "approve-qa", evidence: { link: LINK } });
+    await decide(w.c, w.ws, w.as.sara, id, {
+      ...base,
+      stageId: "approve-qa",
+      evidence: { link: LINK, runs: PASSED },
+    });
     await w.engine.runUntilIdle();
     await addFreeze(
       { db: w.t.db, systems: () => ["K4D", "K4Q", "K4P"], now: () => w.clock.now() },
@@ -475,7 +492,7 @@ describe("a pack that can't decide", () => {
         decision: "approve",
         manifestHash: hash,
         via: "ui",
-        evidence: { link: LINK },
+        evidence: { link: LINK, runs: PASSED },
       }),
     );
     expect(no.rules).toEqual(["engine.error"]);

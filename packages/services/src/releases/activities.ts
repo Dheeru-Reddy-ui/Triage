@@ -41,7 +41,7 @@ import { buildInput } from "../policy/input";
 import { latestReviews, saveReview } from "../reviews";
 import { calendarOf } from "./calendar";
 import { signLink } from "./links";
-import { manifestHash, manifestOf } from "./manifest";
+import { type Manifest, manifestHash, manifestOf } from "./manifest";
 import type { ApprovalAsk } from "./messages";
 import { type Delivery, notify } from "./notify";
 import {
@@ -399,6 +399,7 @@ export function releaseActivities(d: ReleaseActivityDeps): Record<string, Activi
       const route = release.route as { test: string; production: string };
       const now = manifestHash(
         manifestOf({
+          tests: (release.manifest as Manifest | null)?.tests,
           id: release.id,
           name: release.name,
           kind: release.kind as "normal" | "urgent",

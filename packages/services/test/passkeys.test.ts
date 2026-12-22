@@ -134,7 +134,12 @@ describe("a CAB approval signed with a passkey", () => {
       decision: "approve",
       manifestHash: hash,
       via: "ui",
-      evidence: { link: LINK },
+      evidence: {
+        link: LINK,
+        runs: ["SD-PRICE", "SD-CAMPAIGN", "SD-ORDER", "SD-REPORT", "SD-AUTH", "SD-DISCOUNT", "SD-LIMIT"].map(
+          (test) => ({ test, result: "passed" as const }),
+        ),
+      },
     });
     await w.engine.runUntilIdle();
     key = fakePasskey();

@@ -27,6 +27,7 @@ import { freezeAt, type StageSpec } from "@triage/workflows/release";
 import { and, asc, eq } from "drizzle-orm";
 import { ServiceError } from "../errors";
 import { calendarOf } from "../releases/calendar";
+import type { Manifest } from "../releases/manifest";
 import { personOf } from "./people";
 
 const { releases, releaseItems, approvals, workspaces } = schema;
@@ -224,6 +225,9 @@ export async function buildInput(tx: Tx, q: InputRequest): Promise<PolicyInput> 
     approvals: counted.map((a) => approvalOf(a, specs, demo)),
     landscape: landscapeOf(q.idx),
   };
+  const tests = (r.manifest as Manifest | null)?.tests ?? [];
+  for (const item of input.items)
+    item.tests = tests.filter((t) => t.ref === item.ref).map(({ id, kind }) => ({ id, kind }));
   if (q.approval) input.approval = q.approval;
   if (q.override) input.override = q.override;
   if (q.system) {

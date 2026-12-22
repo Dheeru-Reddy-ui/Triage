@@ -23,3 +23,4 @@ export * from "./planner/plan";
 export * from "./planner/simulate";
 export * from "./planner/steps";
 export * from "./retrofit";
+export * from "./test-impact";

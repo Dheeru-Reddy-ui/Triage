@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import type { ItemKind, StageSpec } from "@triage/workflows/release";
 
 export interface Manifest {
+  tests?: Array<{ ref: string; id: string; kind: string; digest: string; path: string[] }>;
   release: string;
   name: string;
   kind: "normal" | "urgent";
@@ -26,6 +27,7 @@ export function canonicalJson(v: unknown): string {
 }
 
 export function manifestOf(r: {
+  tests?: Manifest["tests"];
   id: string;
   name: string;
   kind: "normal" | "urgent";
@@ -35,6 +37,7 @@ export function manifestOf(r: {
 }): Manifest {
   return {
     release: r.id,
+    ...(r.tests ? { tests: r.tests } : {}),
     name: r.name,
     kind: r.kind,
     route: r.route,

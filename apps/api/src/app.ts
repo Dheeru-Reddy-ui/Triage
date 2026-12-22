@@ -11,6 +11,7 @@ import { mountPolicies, type PolicyApiDeps } from "./policies";
 import { mountReleases, type ReleaseApiDeps } from "./releases";
 import { mountRetrofit } from "./retrofit";
 import { mountReviews, type ReviewDeps } from "./reviews";
+import { mountTests } from "./tests";
 
 /**
  * The public API (/v1, OpenAPI 3.1 generated from zod): health, service metadata, the OpenAPI
@@ -149,6 +150,7 @@ export function createApp(options: AppOptions = {}) {
     mountReviews(app, options.reviews, platform, land);
     mountIntegration(app, platform, land);
     mountRetrofit(app, platform, land, options.reviews.router, options.reviews.guardUrl);
+    mountTests(app, platform, land);
     if (options.releases) mountReleases(app, platform, land, options.releases);
     if (options.cleanCore)
       mountCleanCore(app, platform, land, { ...options.cleanCore, version: API_VERSION });

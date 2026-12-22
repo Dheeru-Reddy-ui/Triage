@@ -39,6 +39,7 @@ import {
 import { FormError } from "@/components/auth-shell";
 import { PlanGraph } from "@/components/graphs";
 import { LocalTime } from "@/components/local-time";
+import { ReleaseTests, useTestEvidence } from "@/components/test-intelligence";
 import { api } from "@/lib/client-api";
 import { useRelease, useReleasePreview } from "@/lib/queries";
 import {
@@ -266,6 +267,8 @@ function WhyAction({
 
 function DecisionForm({ r, stage, onDone }: { r: ReleaseDetail; stage: ReleaseStage; onDone: () => void }) {
   const needs = r.needs?.[stage.id];
+  const qa = (stage.spec as { role?: string } | null)?.role === "qa";
+  const report = useTestEvidence(r.id, qa).data?.report;
   const [comment, setComment] = useState("");
   const [link, setLink] = useState("");
   const [runs, setRuns] = useState("");
@@ -276,10 +279,10 @@ function DecisionForm({ r, stage, onDone }: { r: ReleaseDetail; stage: ReleaseSt
   const decide = async (decision: "approve" | "reject", sign = false) => {
     setProblem(undefined);
     let evidence: ApprovalEvidence | undefined;
-    if (decision === "approve" && needs?.evidence) {
-      const e = evidenceOf(link, runs);
+    if (decision === "approve" && (needs?.evidence || report)) {
+      const e = evidenceOf(link, report ? "" : runs);
       if (e.error) return setProblem({ message: e.error });
-      evidence = e.evidence;
+      evidence = report ? { ...e.evidence, reportId: report.id } : e.evidence;
     }
     setBusy(decision);
     try {
@@ -331,7 +334,14 @@ function DecisionForm({ r, stage, onDone }: { r: ReleaseDetail; stage: ReleaseSt
       </p>
       <NeedsNote needs={needs} role={role} />
       {needs?.evidence ? (
-        <EvidenceFields id={id} link={link} runs={runs} onLink={setLink} onRuns={setRuns} />
+        <EvidenceFields
+          id={id}
+          link={link}
+          runs={runs}
+          onLink={setLink}
+          onRuns={setRuns}
+          revision={report?.revision}
+        />
       ) : null}
       <label htmlFor={id} className="text-xs font-medium">
         Comment (optional)
@@ -627,6 +637,22 @@ export function ReleaseDetailView({
         </div>
 
         <div className="flex flex-col gap-6">
+          {r.manifestHash ? (
+            <ReleaseTests
+              key={r.status}
+              id={r.id}
+              approved={
+                r.approvals.find(
+                  (a) =>
+                    a.counted &&
+                    a.decision === "approve" &&
+                    r.stages.some(
+                      (s) => s.id === a.stageId && s.spec?.kind === "approval" && s.spec.role === "qa",
+                    ),
+                )?.evidence?.runs
+              }
+            />
+          ) : null}
           <Panel id="approvals" title="Approvals">
             <div className="flex flex-col gap-2">
               {r.stages

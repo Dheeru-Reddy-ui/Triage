@@ -10,6 +10,7 @@ import {
   type RetrofitLine,
   requirePermission,
   reserveSharedAi,
+  resolveRetrofit,
   retrofitQueue,
 } from "@triage/services";
 import { type App, type Platform, principalOf } from "./platform";
@@ -39,6 +40,8 @@ const item = z.object({
   reason: z.string(),
   conflicts: z.int(),
   mergedAt: z.string().nullable(),
+  canResolve: z.boolean(),
+  needsSource: z.boolean(),
 });
 const text = z.string().nullable();
 const detail = item.extend({ base: text, maintenance: text, project: text, candidate: text, choices });
@@ -187,6 +190,48 @@ export function mountRetrofit(
       requirePermission(p, "changes:write");
       return c.json(
         await mergeRetrofit(
+          platform.db,
+          p.workspace.id,
+          await line(),
+          c.req.valid("param").id,
+          actorOf(p),
+          c.req.valid("json"),
+        ),
+        200,
+      );
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/retrofit/{id}/resolve",
+      tags,
+      summary: "Record a change that was reconciled by hand",
+      request: {
+        params,
+        body: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: z.strictObject({
+                revision: token,
+                note: z.string().trim().min(10).max(500),
+                source: z.string().max(200000).optional(),
+              }),
+            },
+          },
+        },
+      },
+      responses: {
+        200: json(z.object({ id: z.string(), mergedAt: z.string() }), "Recorded resolution"),
+        ...errors,
+      },
+    }),
+    async (c) => {
+      const p = principalOf(c);
+      requirePermission(p, "changes:write");
+      return c.json(
+        await resolveRetrofit(
           platform.db,
           p.workspace.id,
           await line(),

@@ -1,8 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createRoute, z } from "@hono/zod-openapi";
 import { blastRadius, planImportsAsync, simulateImportsAsync } from "@triage/core";
-import { schema, withWorkspace } from "@triage/db";
+import { appendAudit, schema, withWorkspace } from "@triage/db";
 import {
+  actorOf,
   dispatchWebhooks,
   getReview,
   hookUrl,
@@ -165,9 +166,17 @@ export function mountDeveloper(
         hookId = randomUUID(),
         secret = randomBytes(32).toString("base64url");
       const sealed = await p.vault.sealFor(ws, "webhook:" + hookId, secret);
-      await withWorkspace(db, ws, (tx) =>
-        tx.insert(webhooks).values({ workspaceId: ws, id: hookId, url: url.href, secret: sealed }),
-      );
+      await withWorkspace(db, ws, async (tx) => {
+        await tx.insert(webhooks).values({ workspaceId: ws, id: hookId, url: url.href, secret: sealed });
+        // The path can hold a token, so the log names only the host.
+        await appendAudit(tx, ws, {
+          ...actorOf(a),
+          action: "webhook.created",
+          subjectType: "webhook",
+          subjectId: hookId,
+          data: { host: url.hostname },
+        });
+      });
       c.header("Cache-Control", "no-store");
       return c.json({ id: hookId, secret }, 200);
     },
@@ -184,14 +193,22 @@ export function mountDeveloper(
     async (c) => {
       const a = principalOf(c);
       requirePermission(a, "workspaces:manage");
-      const [row] = await withWorkspace(db, a.workspace.id, (tx) =>
-        tx
+      const row = await withWorkspace(db, a.workspace.id, async (tx) => {
+        const [hook] = await tx
           .update(webhooks)
           .set({ disabledAt: new Date() })
           .where(eq(webhooks.id, c.req.valid("param").id))
-          .returning({ id: webhooks.id }),
-      );
-      if (!row) throw new ServiceError(404, "Unknown webhook");
+          .returning({ id: webhooks.id, url: webhooks.url });
+        if (!hook) throw new ServiceError(404, "Unknown webhook");
+        await appendAudit(tx, a.workspace.id, {
+          ...actorOf(a),
+          action: "webhook.disabled",
+          subjectType: "webhook",
+          subjectId: hook.id,
+          data: { host: new URL(hook.url).hostname },
+        });
+        return { id: hook.id };
+      });
       return c.json(row, 200);
     },
   );
@@ -252,6 +269,13 @@ export function mountDeveloper(
           .insert(deliveries)
           .values({ workspaceId, replayOf: old.d.id, hookId: old.d.hookId, payload: old.d.payload })
           .returning({ id: deliveries.id });
+        await appendAudit(tx, workspaceId, {
+          ...actorOf(a),
+          action: "webhook.replayed",
+          subjectType: "webhook",
+          subjectId: old.d.hookId,
+          data: { delivery: row!.id, replayOf: old.d.id },
+        });
         return row!;
       });
       await dispatchWebhooks(db, workspaceId, p.workflows).catch(() => console.warn("Webhook replay queued"));

@@ -10,7 +10,7 @@ export {
   CardTitle,
   type CardTitleProps,
 } from "./components/card";
-export { Field, type FieldProps, Input, Label, Select } from "./components/field";
+export { Field, type FieldProps, Input, Label, Select, Textarea } from "./components/field";
 export {
   ApprovalSignature,
   CLEAN_CORE_WORDS,

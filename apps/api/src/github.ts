@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { App as GitHub } from "@octokit/app";
-import { fileStem, objectType, sourceOf } from "@triage/core";
+import { type ChangeSet, fileStem, type LandscapeIndex, objectType, sourceOf } from "@triage/core";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import type { LandscapeSource } from "./landscape";
@@ -76,6 +76,86 @@ export function checkBody(r: Report, sha: string, files: string[]) {
     output: { title: r.change + " · " + r.decision, summary, annotations },
   };
 }
+const MARKER = "<!-- triage-review -->";
+type CommentClient = {
+  request(route: string, options: Record<string, unknown>): Promise<{ data: unknown }>;
+};
+/** Keeps one comment per pull request and updates it on each push. */
+export async function upsertComment(
+  client: CommentClient,
+  pr: { owner: string; repo: string; issue_number: number },
+  appId: number,
+  text: string,
+) {
+  const body = text + "\n\n" + MARKER;
+  const path = "/repos/{owner}/{repo}/issues/";
+  for (let page = 1; page <= 30; page++) {
+    const { data } = await client.request("GET " + path + "{issue_number}/comments", {
+      ...pr,
+      per_page: 100,
+      page,
+    });
+    const comments = data as {
+      id: number;
+      body?: string;
+      performed_via_github_app?: { id: number } | null;
+    }[];
+    const own = comments.find((c) => c.performed_via_github_app?.id === appId && c.body?.includes(MARKER));
+    if (own) {
+      const { owner, repo } = pr;
+      if (own.body !== body)
+        await client.request("PATCH " + path + "comments/{comment_id}", {
+          owner,
+          repo,
+          comment_id: own.id,
+          body,
+        });
+      return;
+    }
+    if (comments.length < 100) break;
+  }
+  await client.request("POST " + path + "{issue_number}/comments", { ...pr, body });
+}
+/**
+ * Compares the pull request's abapGit files with the transport. `matched` can carry line annotations.
+ * A removed file agrees when its object is in the transport and the transport's version lacks it.
+ * Metadata can't be compared when the landscape holds only the object's source.
+ */
+export function compareFiles(
+  idx: LandscapeIndex,
+  snapshot: ChangeSet,
+  files: Array<{ filename: string; sha: string | null; status: string }>,
+) {
+  const base = (name: string) => name.toLowerCase().split("/").at(-1) ?? "";
+  const sources = new Map<string, string>();
+  const objects = new Map<string, boolean>();
+  for (const item of snapshot.items) {
+    const version = item.op === "delete" ? undefined : idx.version(item.key, item.v);
+    const main = sourceOf(version);
+    const stem = (fileStem(item.key) + "." + objectType(item.key) + ".").toLowerCase();
+    if (main !== undefined) sources.set(stem + "abap", main);
+    for (const [name, source] of Object.entries(version?.files ?? {})) sources.set(base(name), source);
+    objects.set(stem, version !== undefined && !version.files);
+  }
+  const matched: string[] = [];
+  let mismatched = 0,
+    unchecked = 0,
+    agreed = 0;
+  for (const f of files.filter((f) => /\.(abap|xml)$/i.test(f.filename))) {
+    const name = base(f.filename);
+    const src = sources.get(name);
+    const sourceOnly = [...objects].find(([stem]) => name.startsWith(stem))?.[1];
+    if (f.status === "removed") {
+      if (sourceOnly !== undefined && src === undefined) agreed++;
+      else mismatched++;
+    } else if (src !== undefined && [src, src.trimEnd() + "\n"].some((data) => gitBlob(data) === f.sha)) {
+      agreed++;
+      matched.push(f.filename);
+    } else if (sourceOnly && src === undefined && name.endsWith(".xml")) unchecked++;
+    else mismatched++;
+  }
+  return { matched, unchecked, mismatch: mismatched > 0 || agreed === 0 };
+}
 async function installation(
   env: Record<string, string | undefined>,
   event: z.infer<typeof pull>,
@@ -114,25 +194,13 @@ async function installation(
       if (!existing.data.check_runs.some((r) => r.external_id === body.external_id))
         await client.request("POST /repos/{owner}/{repo}/check-runs", { owner, repo, ...body });
     },
-    async comment(body) {
-      const comments = await client.request("GET /repos/{owner}/{repo}/issues/{issue_number}/comments", {
-        owner,
-        repo,
-        issue_number: pr,
-        per_page: 100,
-      });
-      if (
-        !comments.data.some(
-          (c) => c.body === body && c.performed_via_github_app?.id === Number(env.GITHUB_APP_ID),
-        )
-      )
-        await client.request("POST /repos/{owner}/{repo}/issues/{issue_number}/comments", {
-          owner,
-          repo,
-          issue_number: pr,
-          body,
-        });
-    },
+    comment: (body) =>
+      upsertComment(
+        client as CommentClient,
+        { owner, repo, issue_number: pr },
+        Number(env.GITHUB_APP_ID),
+        body,
+      ),
   };
 }
 // GitHub's PR file list includes the blob ID at the head commit. Compare the
@@ -172,27 +240,7 @@ export function mountGithub(app: App, p: Platform, land: LandscapeSource) {
       const idx = land.index();
       const snapshot = idx.transports.get(change);
       if (!snapshot) return c.json({ error: "Unknown transport" }, 404);
-      const sources = new Map<string, string>();
-      for (const item of snapshot.items) {
-        const version = idx.version(item.key, item.v);
-        const main = sourceOf(version);
-        if (main !== undefined)
-          sources.set(fileStem(item.key) + "." + objectType(item.key).toLowerCase() + ".abap", main);
-        for (const [name, source] of Object.entries(version?.files ?? {}))
-          sources.set(name.toLowerCase().split("/").at(-1)!, source);
-      }
-      const changed = (await gh.files()).filter((f) => /\.(abap|xml)$/i.test(f.filename));
-      const files = changed
-        .filter((f) => {
-          const src = sources.get(f.filename.toLowerCase().split("/").at(-1)!);
-          return (
-            f.status !== "removed" &&
-            src !== undefined &&
-            [src, src.trimEnd() + "\n"].some((data) => gitBlob(data) === f.sha)
-          );
-        })
-        .map((f) => f.filename);
-      const mismatch = !files.length || files.length !== changed.length;
+      const { matched, unchecked, mismatch } = compareFiles(idx, snapshot, await gh.files());
       const sha = e.pull_request.head.sha;
       const response = await app.request("/v1/reviews", {
         method: "POST",
@@ -205,7 +253,10 @@ export function mountGithub(app: App, p: Platform, land: LandscapeSource) {
       });
       if (!response.ok) return c.json({ error: "Review refused" }, response.status === 409 ? 409 : 503);
       const result = (await response.json()) as Report;
-      const check = checkBody(result, sha, files);
+      const check = checkBody(result, sha, matched);
+      if (unchecked)
+        check.output.summary +=
+          " " + unchecked + " metadata file(s) couldn't be compared: the snapshot holds source only.";
       if (mismatch) {
         check.conclusion = "failure";
         check.output.title = "Transport snapshot mismatch";

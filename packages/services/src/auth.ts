@@ -25,7 +25,7 @@ export interface AuthOptions {
   trustedOrigins?: string[];
   github?: { clientId: string; clientSecret: string } | undefined;
   google?: { clientId: string; clientSecret: string } | undefined;
-  /** Where password-reset and invitation links go. Without email (P15), the API logs them in development. */
+  /** Sends password-reset, invitation and verification links (accountMailer). */
   sendLink?: (to: string, url: string, purpose: "reset" | "invitation" | "verify") => Promise<void>;
   /** Tests turn Better Auth's own per-address limits off. */
   rateLimit?: boolean;
@@ -69,6 +69,8 @@ export function createAuth(o: AuthOptions) {
       autoSignIn: true,
       // The product metric is a first review within 3 minutes of signing up (B.1): no email round trip.
       requireEmailVerification: false,
+      // Whoever knew the old password is signed out.
+      revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
         await o.sendLink?.(user.email, url, "reset");
       },
@@ -89,7 +91,10 @@ export function createAuth(o: AuthOptions) {
       window: 60,
       max: 100,
       // Each demo visitor costs a workspace and up to 3 live AI runs: a few per address an hour.
-      customRules: { "/sign-in/anonymous": { window: 3600, max: 10 } },
+      customRules: {
+        "/sign-in/anonymous": { window: 3600, max: 10 },
+        "/request-password-reset": { window: 900, max: 5 },
+      },
     },
     plugins: [
       organization({

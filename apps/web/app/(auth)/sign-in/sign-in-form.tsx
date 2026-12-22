@@ -6,7 +6,9 @@ import { type FormEvent, useState } from "react";
 import { FormError } from "@/components/auth-shell";
 import { authClient, must } from "@/lib/auth-client";
 
-export function SignInForm({ next, social }: { next: string; social: { github: boolean; google: boolean } }) {
+export type SignInOptions = { github: boolean; google: boolean; passwordReset?: boolean };
+
+export function SignInForm({ next, options }: { next: string; options?: SignInOptions }) {
   const router = useRouter();
   const [step, setStep] = useState<"password" | "code">("password");
   const [error, setError] = useState<string>();
@@ -84,6 +86,11 @@ export function SignInForm({ next, social }: { next: string; social: { github: b
         <Field label="Password">
           {(p) => <Input {...p} name="password" type="password" autoComplete="current-password" required />}
         </Field>
+        {options?.passwordReset ? (
+          <a className="self-start text-sm text-accent-text underline" href="/forgot-password">
+            Forgot your password?
+          </a>
+        ) : null}
         <FormError message={error} />
         <Button type="submit" disabled={busy}>
           Sign in
@@ -102,7 +109,7 @@ export function SignInForm({ next, social }: { next: string; social: { github: b
         >
           Sign in with a passkey
         </Button>
-        {social.github ? (
+        {options?.github ? (
           <Button
             variant="secondary"
             disabled={busy}
@@ -111,7 +118,7 @@ export function SignInForm({ next, social }: { next: string; social: { github: b
             Continue with GitHub
           </Button>
         ) : null}
-        {social.google ? (
+        {options?.google ? (
           <Button
             variant="secondary"
             disabled={busy}

@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, ErrorState, Panel, SkeletonLines } from "@triage/ui";
+import { Button, ErrorState, Field, Panel, SkeletonLines, Textarea } from "@triage/ui";
 import { GitMerge, RefreshCw, Sparkles } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
@@ -20,6 +20,8 @@ type Row = {
   stages: string[];
   reason: string;
   conflicts: number;
+  canResolve: boolean;
+  needsSource: boolean;
 };
 type Preview = Row & {
   base: string | null;
@@ -95,7 +97,7 @@ export function Studio() {
           canMerge={canMerge}
           target={target}
           onDone={async () => {
-            setNotice(row.key + " merged into " + target + ".");
+            setNotice(row.key + " is done for " + target + ".");
             await queue.refetch();
           }}
         />
@@ -126,11 +128,16 @@ function Review({
       api(path + "/merge", { method: "POST", body: { revision: p.revision, choices: p.choices } }),
     onSuccess: onDone,
   });
+  const resolve = useMutation({
+    mutationFn: (body: { revision: string; note: string; source?: string }) =>
+      api(path + "/resolve", { method: "POST", body }),
+    onSuccess: onDone,
+  });
   if (detail.isPending) return <SkeletonLines lines={6} label="Checking project syntax" />;
   if (detail.isError)
     return <ErrorState message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const p = suggest.data?.revision === detail.data.revision ? suggest.data : detail.data;
-  const error = suggest.error ?? merge.error;
+  const error = suggest.error ?? merge.error ?? resolve.error;
   return (
     <Panel id="retrofit-preview" title={p.key}>
       <div className="flex min-w-0 flex-col gap-4">
@@ -182,6 +189,55 @@ function Review({
             </Button>
             <span className="text-xs text-ink-muted">abaplint passed in the project context.</span>
           </div>
+        )}
+        {canMerge && p.kind === "manual" && p.canResolve && (
+          <form
+            className="flex flex-col gap-3 border-t border-border pt-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              const note = String(f.get("note") ?? "");
+              // Text areas change line ends. Keep the ones the project uses.
+              const text = String(f.get("source") ?? "").replaceAll("\r\n", "\n");
+              const source = p.project?.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text;
+              resolve.mutate({ revision: p.revision, note, ...(p.needsSource ? { source } : {}) });
+            }}
+          >
+            <h3 className="text-sm font-medium">Handled by hand</h3>
+            <p className="text-sm text-ink-muted">
+              Record this once the change is dealt with in {target}. Later transports for the object then
+              continue from here.
+            </p>
+            {p.needsSource && (
+              <Field
+                label={"Source in " + target + " after your work"}
+                hint="Leave it as it is if the project needs no change."
+              >
+                {(f) => (
+                  <Textarea
+                    {...f}
+                    name="source"
+                    rows={10}
+                    required
+                    spellCheck={false}
+                    className="font-mono text-xs"
+                    defaultValue={p.project ?? ""}
+                  />
+                )}
+              </Field>
+            )}
+            <Field label="What was done">
+              {(f) => <Textarea {...f} name="note" rows={2} minLength={10} maxLength={500} required />}
+            </Field>
+            <Button
+              className="self-start"
+              type="submit"
+              variant="secondary"
+              disabled={resolve.isPending || resolve.isSuccess}
+            >
+              {resolve.isPending ? "Recording…" : "Mark as handled"}
+            </Button>
+          </form>
         )}
       </div>
     </Panel>

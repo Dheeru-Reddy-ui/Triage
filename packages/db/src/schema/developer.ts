@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workspaces } from "./tenancy";
 import { at, bytea, pk } from "./types";
@@ -40,7 +41,11 @@ export const deliveries = pgTable(
     httpStatus: integer("http_status"),
     updatedAt: at("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("hook_time").on(t.workspaceId, t.hookId, t.createdAt)],
+  (t) => [
+    index("hook_time").on(t.workspaceId, t.hookId, t.createdAt),
+    // The dispatcher polls for these every few seconds.
+    index("delivery_queued").on(t.workspaceId, t.createdAt).where(sql`${t.status} = 'queued'`),
+  ],
 );
 export const importedChanges = pgTable(
   "imported_changes",

@@ -101,6 +101,8 @@ That speed came from compiling single-valued terms to direct evaluation, memoisi
 map keys, a cheap canonical encoding for keys, and building each glob pattern once per decision.
 The whole replay, database reads included, takes 2.4–3.2 seconds for 9,000 decisions over 90 days
 (`policy.test.ts`, "the backtest"), within the plan's 5 seconds.
+On a CI runner, which shares a few cores with the other packages' tests, the same test allows 20
+seconds, so the 5-second limit is checked on a developer machine only.
 
 ## Consequences
 

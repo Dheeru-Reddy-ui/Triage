@@ -2,7 +2,13 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { review } from "@triage/ai";
 import { isIntegrationChange } from "@triage/core";
 import { type Db, schema, withWorkspace } from "@triage/db";
-import { actorOf, requirePermission, saveReview } from "@triage/services";
+import {
+  actorOf,
+  dispatchWebhooks,
+  requirePermission,
+  saveReview,
+  type WorkflowClient,
+} from "@triage/services";
 import { and, eq, isNull, lt, lte, sql } from "drizzle-orm";
 import type { LandscapeSource } from "./landscape";
 import { type App, type Platform, principalOf } from "./platform";
@@ -129,4 +135,29 @@ export async function consumeReview(db: Db, land: LandscapeSource, ws: string) {
     }
     return true;
   });
+}
+
+/**
+ * One pass over a workspace: its queued reviews, then the webhooks that any review stored, including
+ * those from releases and the Bridge. One part failing doesn't hold up the other.
+ */
+export async function drainWorkspace(
+  db: Db,
+  land: LandscapeSource,
+  ws: string,
+  workflows: WorkflowClient,
+  stopping = () => false,
+): Promise<string[]> {
+  const failed: string[] = [];
+  try {
+    for (let i = 0; i < 10 && !stopping(); i++) if (!(await consumeReview(db, land, ws))) break;
+  } catch {
+    failed.push("review queue");
+  }
+  try {
+    if (!stopping()) await dispatchWebhooks(db, ws, workflows);
+  } catch {
+    failed.push("webhooks");
+  }
+  return failed;
 }

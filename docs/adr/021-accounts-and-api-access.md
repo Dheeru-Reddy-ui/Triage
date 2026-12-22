@@ -89,9 +89,12 @@ membership after an hour. P8 moves this job to a Temporal schedule.
 
 Residual risks:
 
-- Email verification is off until email delivery arrives (P15). Until then, someone could register
-  another person's address, though they'd still need that person's invitation link (a random UUID)
-  to join their organization. Verification gets switched on with email delivery.
+- Sign-up doesn't require a verified email address. Someone could register another person's address,
+  though they'd still need that person's invitation link (a random UUID) to join their organization.
+  The address's owner can take the account back with a password reset, which signs out every session.
+- Password-reset and invitation links go out by email when `SMTP_URL` is set. Without it the sign-in
+  page doesn't offer a reset, and admins copy the invitation link from the members page. Links are
+  never logged.
 - The rate limiter keeps its windows in the API process. With more than one replica, each enforces its
   own limit; a shared store (Valkey) is needed before scaling out.
 - Passkeys and GitHub/Google sign-in are wired and configured, but haven't been exercised against a

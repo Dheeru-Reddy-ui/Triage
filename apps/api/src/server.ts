@@ -8,13 +8,13 @@ import { demoLandscape } from "@triage/evals/demo";
 import { latestPublished } from "@triage/evals/published";
 import { landscapeSource, loadCleanCoreCatalog, servedLandscape } from "@triage/ingest";
 import {
+  accountMailer,
   anchorAll,
   auditVaultFrom,
   CleanCore,
   createAuth,
   createBus,
   createPolicyEngine,
-  dispatchWebhooks,
   PgKeyStore,
   PgWorkflowStore,
   purgeExpiredDemos,
@@ -30,7 +30,7 @@ import pino from "pino";
 import { runAnalytics } from "./analytics";
 import { createApp } from "./app";
 import { bridgeSockets } from "./bridge";
-import { consumeReview } from "./queue";
+import { drainWorkspace } from "./queue";
 
 loadDotEnv();
 const env = loadEnv("api");
@@ -96,22 +96,7 @@ const auth = createAuth({
   baseURL: env.TRIAGE_PUBLIC_URL,
   github,
   google,
-  sendLink: async (to, url, purpose) => {
-    if (purpose === "verify") {
-      if (!digestMail) throw new Error("Email verification is disabled");
-      const text = "Verify your TRiage email address by opening this link:\n" + url;
-      await digestMail({
-        to: [to],
-        subject: "Verify your TRiage email address",
-        text,
-        html:
-          "<pre>" + text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") + "</pre>",
-      });
-      return;
-    }
-    if (env.NODE_ENV === "production") log.warn({ purpose }, "no email transport configured: link not sent");
-    else log.info({ purpose }, "no email transport configured");
-  },
+  sendLink: accountMailer(digestMail, (purpose, reason) => log.warn({ purpose }, reason)),
 });
 
 // The landscape every workspace reads until it connects its own systems (P7): the Kestrel sample, plus
@@ -187,7 +172,7 @@ log.info({ key: auditVault.key.id, rekor: auditVault.rekor?.url ?? "off" }, "aud
 
 const app = createApp({
   aiMode: env.TRIAGE_AI_MODE,
-  signIn: { github: Boolean(github), google: Boolean(google) },
+  signIn: { github: Boolean(github), google: Boolean(google), passwordReset: Boolean(digestMail) },
   platform: {
     db,
     auth,
@@ -233,8 +218,6 @@ async function upkeep() {
     await ensurePartitions(db);
     const purged = await purgeExpiredDemos(db);
     if (purged.workspaces + purged.users > 0) log.info(purged, "expired demo workspaces purged");
-    for (const ws of await db.select({ id: schema.workspaces.id }).from(schema.workspaces))
-      await dispatchWebhooks(db, ws.id, workflows);
     const anchors = await anchorAll(db, auditVault);
     if (anchors.anchored + anchors.failed > 0) log.info(anchors, "audit anchors");
   } catch (e) {
@@ -271,11 +254,8 @@ let draining: Promise<void> | undefined;
 let stopping = false;
 async function drain() {
   for (const ws of await db.select({ id: schema.workspaces.id }).from(schema.workspaces)) {
-    try {
-      for (let i = 0; i < 10 && !stopping; i++) if (!(await consumeReview(db, land, ws.id))) break;
-    } catch {
-      log.error({ workspace: ws.id }, "review queue unavailable");
-    }
+    const failed = await drainWorkspace(db, land, ws.id, workflows, () => stopping);
+    if (failed.length) log.error({ workspace: ws.id, failed }, "background work unavailable");
   }
 }
 const queueTimer = setInterval(() => {

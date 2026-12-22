@@ -56,9 +56,19 @@ export function IncidentList() {
             code: "COMPUTE_BCD_OVERFLOW",
             line: 14,
             start: new Date((hour - 168) * 3600000).toISOString(),
-            counts: Array.from({ length: 169 }, (_, i) =>
-              i === 168 ? 34 : Math.round(4 + 3 * Math.cos(((i - 13) * Math.PI) / 12)),
-            ),
+            // Tied to the clock, with earlier simulated spikes left in, so a later run agrees with
+            // the hours already recorded.
+            counts: Array.from({ length: 169 }, (_, i) => {
+              const at = hour - 168 + i;
+              const past = q.data?.items.find(
+                (x) =>
+                  x.program === "ZR_SD_PRICING" &&
+                  x.summary.startsWith("ST22 COMPUTE_BCD_OVERFLOW ") &&
+                  Date.parse(x.hour) === at * 3600000,
+              );
+              if (past) return past.detail.analysis.peak.observed;
+              return i === 168 ? 34 : Math.round(4 + 3 * Math.cos((((at % 24) - 13) * Math.PI) / 12));
+            }),
           };
       return api<{ incidentId: string | null }>("/signals", { method: "POST", body });
     },

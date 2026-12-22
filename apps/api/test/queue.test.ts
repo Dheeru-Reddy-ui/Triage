@@ -2,9 +2,11 @@ import { schema, withWorkspace } from "@triage/db";
 import { demoLandscape } from "@triage/evals/demo";
 import { landscapeSource } from "@triage/ingest";
 import { eq } from "drizzle-orm";
-import { expect, it } from "vitest";
-import { consumeReview } from "../src/queue";
+import { expect, it, vi } from "vitest";
+import { consumeReview, drainWorkspace } from "../src/queue";
 import { harness } from "./helpers";
+
+vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "93.184.216.34", family: 4 }] }));
 
 it("atomically queues validated transports, isolates jobs and persists only once", async () => {
   const sample = demoLandscape();
@@ -64,6 +66,51 @@ it("atomically queues validated transports, isolates jobs and persists only once
       status: "failed",
       reviewId: null,
     });
+  } finally {
+    await h.t.close();
+  }
+}, 90000);
+
+it("sends webhooks for queued reviews in the same pass, and logs who changes a webhook", async () => {
+  const sample = demoLandscape();
+  const reviews = { landscape: () => sample };
+  const starts: string[] = [];
+  const workflows = {
+    start: async (ref: { id: string }) => starts.push(ref.id) > 0,
+    signal: async () => {},
+  };
+  const h = await harness({ reviews }, { platform: { workflows } });
+  try {
+    const user = await h.t.signUp("hooks@acme.test");
+    const { workspaceId } = await h.t.createOrg(user, "Hooks");
+    const made = await h.req("POST", "/v1/webhooks", {
+      as: user,
+      body: { url: "https://hooks.example.com/services/private-path" },
+    });
+    expect(made.ok).toBe(true);
+    const { id } = (await made.json()) as { id: string };
+    const body = [{ change: "K4DK900231", target: "K4P" }];
+    expect((await h.req("POST", "/v1/reviews/queue", { as: user, body })).status).toBe(202);
+    const land = landscapeSource(reviews);
+    expect(await drainWorkspace(h.t.db, land, workspaceId, workflows)).toEqual([]);
+    expect(starts).toHaveLength(1);
+    // An engine outage is reported and the delivery stays queued for the next pass.
+    const down = { ...workflows, start: async () => Promise.reject(new Error("down")) };
+    expect((await h.req("POST", "/v1/reviews/queue", { as: user, body })).status).toBe(202);
+    expect(await drainWorkspace(h.t.db, land, workspaceId, down)).toEqual(["webhooks"]);
+    await drainWorkspace(h.t.db, land, workspaceId, workflows);
+    expect(new Set(starts).size).toBe(2);
+    const replay = "/v1/webhooks/deliveries/" + starts[0] + "/replay";
+    expect((await h.req("POST", replay, { as: user })).status).toBe(200);
+    expect((await h.req("DELETE", "/v1/webhooks/" + id, { as: user })).ok).toBe(true);
+    const events = await withWorkspace(h.t.db, workspaceId, (tx) => tx.select().from(schema.auditEvents));
+    const hooks = events.filter((e) => e.action.startsWith("webhook."));
+    expect(hooks.map((e) => e.action).sort()).toEqual([
+      "webhook.created",
+      "webhook.disabled",
+      "webhook.replayed",
+    ]);
+    expect(JSON.stringify(hooks)).not.toContain("private-path");
   } finally {
     await h.t.close();
   }

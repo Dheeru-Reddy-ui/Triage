@@ -51,15 +51,15 @@ const Meta = z
     version: z.string(),
     aiMode: z.enum(["auto", "offline", "replay", "record"]),
     docs: z.string(),
-    /** Which sign-in buttons to show besides email, passkey and the visitor demo. */
-    signIn: z.object({ github: z.boolean(), google: z.boolean() }),
+    /** Which sign-in options to show besides email, passkey and the visitor demo. */
+    signIn: z.object({ github: z.boolean(), google: z.boolean(), passwordReset: z.boolean() }),
   })
   .openapi("Meta");
 
 export interface AppOptions {
   aiMode?: "auto" | "offline" | "replay" | "record";
-  /** OAuth providers configured for sign-in. */
-  signIn?: { github: boolean; google: boolean } | undefined;
+  /** OAuth providers configured for sign-in, and whether the server can email a reset link. */
+  signIn?: { github: boolean; google: boolean; passwordReset: boolean } | undefined;
   /** Accounts, tokens, quotas and the database (P6). Reviews need it. */
   platform?: Platform | undefined;
   /** Mounts /v1/changes and /v1/reviews (P4, P6). */
@@ -150,7 +150,7 @@ export function createApp(options: AppOptions = {}) {
           version: API_VERSION,
           aiMode: options.aiMode ?? "auto",
           docs: "/openapi.json",
-          signIn: options.signIn ?? { github: false, google: false },
+          signIn: options.signIn ?? { github: false, google: false, passwordReset: false },
         },
         200,
       ),

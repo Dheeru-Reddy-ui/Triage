@@ -12,7 +12,7 @@ import { hookUrl, publicAddress, webhookActivity } from "@triage/services";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { Triage } from "../../../packages/sdk/dist/index.js";
 import { createMcp } from "../../mcp/dist/server.js";
-import { gitBlob } from "../src/github";
+import { compareFiles, gitBlob, upsertComment } from "../src/github";
 import { type Harness, harness, type Session } from "./helpers";
 
 let h: Harness, user: Session, token: string, ws: string, server: ServerType, base: string;
@@ -177,6 +177,10 @@ it("handles ETags, pagination, malformed CSV, atomic preview and scoped ticket s
   const post = (body: unknown) => h.req("POST", "/v1/changes/import", { as: token, body });
   expect((await post({ csv: "bad" })).status).toBe(400);
   const preview = (await (await post({ csv })).json()) as { digest: string };
+  const gaps = (await (await post({ csv: csv.replace("\n", "\n\n\n") })).json()) as {
+    rows: { line: number }[];
+  };
+  expect(gaps.rows.map((r) => r.line)).toEqual([4]);
   expect((await post({ csv: csv + "x", confirm: preview.digest })).status).toBe(409);
   expect((await post({ csv, confirm: preview.digest })).status).toBe(200);
   expect((await post({ csv, confirm: preview.digest })).status).toBe(409);
@@ -252,3 +256,48 @@ it("pins public destinations, signs deliveries, logs retries and replays with a 
   expect(starts).toHaveLength(2);
   expect(starts[1]).not.toBe(delivery);
 }, 60000);
+it("accepts a deleted object's removed files and refuses other removals", () => {
+  const snapshot = demo.transports.get(change)!;
+  const deletion = { ...snapshot, items: [...snapshot.items, { key: "PROG:ZR_OLD", op: "delete" as const }] };
+  const kept = { filename: "src/zr_sd_pricing.prog.abap", sha: gitBlob(source), status: "modified" };
+  const gone = (name: string) => ({ filename: "src/" + name, sha: "0".repeat(40), status: "removed" });
+  const old = [gone("zr_old.prog.abap"), gone("zr_old.prog.xml")];
+  expect(compareFiles(demo, deletion, [kept, ...old])).toMatchObject({
+    mismatch: false,
+    matched: [kept.filename],
+  });
+  expect(compareFiles(demo, deletion, old).mismatch).toBe(false);
+  expect(compareFiles(demo, snapshot, [kept, ...old]).mismatch).toBe(true);
+  // The transport still carries this source, so removing it from the branch disagrees.
+  expect(compareFiles(demo, deletion, [gone("zr_sd_pricing.prog.abap")]).mismatch).toBe(true);
+  expect(compareFiles(demo, deletion, [{ ...kept, sha: "0".repeat(40) }]).mismatch).toBe(true);
+  // Metadata the snapshot doesn't hold is reported, and doesn't pass on its own.
+  const xml = { ...kept, filename: "src/zr_sd_pricing.prog.xml", sha: "1".repeat(40) };
+  expect(compareFiles(demo, deletion, [kept, xml])).toMatchObject({ mismatch: false, unchecked: 1 });
+  expect(compareFiles(demo, deletion, [xml]).mismatch).toBe(true);
+});
+it("keeps one comment per pull request and updates it on each push", async () => {
+  type Comment = { id: number; body: string; performed_via_github_app: { id: number } | null };
+  const comments: Comment[] = Array.from({ length: 100 }, (_, i) => ({
+    id: i,
+    body: "<!-- triage-review --> quoted by a person",
+    performed_via_github_app: null,
+  }));
+  const client = {
+    async request(route: string, o: Record<string, unknown>) {
+      if (route.startsWith("GET")) {
+        const page = Number(o.page);
+        return { data: comments.slice((page - 1) * 100, page * 100) };
+      }
+      if (route.startsWith("PATCH")) comments.find((c) => c.id === o.comment_id)!.body = String(o.body);
+      else comments.push({ id: comments.length, body: String(o.body), performed_via_github_app: { id: 7 } });
+      return { data: {} };
+    },
+  };
+  const pr = { owner: "test", repo: "abap", issue_number: 9 };
+  await upsertComment(client, pr, 7, "Review one");
+  await upsertComment(client, pr, 7, "Review two");
+  expect(comments).toHaveLength(101);
+  expect(comments[100]?.body).toContain("Review two");
+  expect(comments.slice(0, 100).every((c) => c.body.includes("quoted"))).toBe(true);
+});

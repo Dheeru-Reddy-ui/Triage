@@ -443,7 +443,8 @@ checks. [The build log](docs/build-log.md) records every phase's evidence, and t
 Open `/app/retrofit` to compare a maintenance import, its common base and the simulated K5D project.
 The queue follows successful QA and production imports. Reviewers can accept a checked result or
 request a conflict suggestion. Template changes stay manual. A required ABAP Unit check without
-a connected runner also stays manual.
+a connected runner also stays manual. A person records what they changed by hand, and later imports
+of the object carry on from there.
 
 The [phase audit](docs/phase-audit.md) covers the current working tree, the additional decimal
 contract checks and 60 retrofit cases. [ADR 030](docs/adr/030-retrofit.md) describes the API,
@@ -488,7 +489,7 @@ status sync, and the remaining SAP Cloud ALM validation. See the [SDK](packages/
 
 The [executive dashboard](http://localhost:3040/app#executive) groups deployment frequency, lead time, failure rate and recovery by system and team. Select a day in the change calendar for its change and failure counts. The [landscape radar](http://localhost:3040/app/landscape#scheduled-drift) compares QA with production and maintenance with the project line every hour.
 
-Apply migration 0013. Set `SMTP_URL` and `TRIAGE_PUBLIC_URL` to enable opt-in Monday email for verified workspace members. See [ADR 034](docs/adr/034-analytics.md) for definitions, recovery limitations, the hand-calculated fixture and operational details.
+Apply migration 0013. Set `SMTP_URL` and `TRIAGE_PUBLIC_URL` to enable opt-in Monday email for verified workspace members. The same settings send invitations and password-reset links. See [ADR 034](docs/adr/034-analytics.md) for definitions, recovery limitations, the hand-calculated fixture and operational details.
 
 ### P17 SAP Bridge
 

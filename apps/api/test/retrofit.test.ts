@@ -11,6 +11,7 @@ type Item = {
   kind: string;
   revision: string;
   candidate: string | null;
+  project: string | null;
   reason: string;
   choices: string[];
 };
@@ -58,6 +59,17 @@ describe("Retrofit studio", () => {
     expect((await merge(first)).status).toBe(409);
     expect((await queue())[1]?.kind).toBe("merged");
     expect((await queue(other))[1]?.kind).toBe("semi");
+    const resolve = (as: Session, body: unknown) =>
+      h.req("POST", "/v1/retrofit/" + template.id + "/resolve", { as, body });
+    const { revision, project } = await detail(template);
+    const done = { revision, note: "The template owner approved it", source: project };
+    expect((await resolve(auditor, done)).status).toBe(403);
+    expect((await resolve(admin, { ...done, note: "ok" })).status).toBe(400);
+    expect((await resolve(admin, { ...done, source: undefined })).status).toBe(400);
+    expect((await resolve(admin, { ...done, revision: "0".repeat(64) })).status).toBe(409);
+    expect((await resolve(admin, done)).status).toBe(200);
+    expect((await queue()).at(-1)?.kind).toBe("merged");
+    expect((await queue(other)).at(-1)?.kind).toBe("manual");
   }, 60000);
   it("routes a scripted reasoner answer through the guard and rechecks it before acceptance", async () => {
     const mock = await new MockProviders().start();

@@ -29,6 +29,10 @@ spec:
           - path: /hooks/github
             pathType: Exact
             backend: { service: { name: triage-api, port: { number: {{ .Values.api.port }} } } }
+          # The SAP Bridge agent's WebSocket (apps/bridge).
+          - path: /bridge/connect
+            pathType: Exact
+            backend: { service: { name: triage-api, port: { number: {{ .Values.api.port }} } } }
           - path: /openapi.json
             pathType: Exact
             backend: { service: { name: triage-api, port: { number: {{ .Values.api.port }} } } }

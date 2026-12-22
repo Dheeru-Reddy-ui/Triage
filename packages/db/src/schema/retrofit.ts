@@ -14,9 +14,13 @@ export const retrofitItems = pgTable(
     object: text("object").notNull(),
     target: text("target").notNull(),
     revision: text("revision").notNull(),
-    source: text("source").notNull(),
-    maintenance: text("maintenance").notNull(),
+    /** Null when the object has no single source, such as customizing or a deletion handled by hand. */
+    source: text("source"),
+    maintenance: text("maintenance"),
+    /** auto, semi or reviewed merges; manual: handled by a person; superseded: a newer change was already in. */
     method: text("method").notNull(),
+    /** What the person did, for a manual resolution. */
+    note: text("note"),
     actor: text("actor").notNull(),
     mergedAt: at("merged_at").notNull().defaultNow(),
   },

@@ -158,6 +158,7 @@ export async function ingestSignals(
       count,
       hour: new Date(start + i * HOUR),
       line: analysis.anomaly && i === peak?.peak ? (input.line ?? null) : null,
+      createdAt: now,
     }));
     await tx.insert(signals).values(buckets).onConflictDoNothing();
     const rows = await tx
@@ -175,14 +176,28 @@ export async function ingestSignals(
         ),
       )
       .orderBy(asc(signals.hour));
+    // A count recorded while its hour was still running can grow until one arrives after the hour
+    // ends. The database refuses any other change to a signal.
+    for (const [i, row] of rows.entries()) {
+      const next = buckets[i];
+      const ends = row.hour.getTime() + HOUR;
+      if (!next || row.createdAt.getTime() >= ends || next.count < row.count) continue;
+      if (next.count === row.count && now.getTime() < ends) continue;
+      const [revised] = await tx
+        .update(signals)
+        .set({ count: next.count, line: next.line ?? row.line, createdAt: now })
+        .where(
+          and(eq(signals.id, row.id), eq(signals.count, row.count), eq(signals.createdAt, row.createdAt)),
+        )
+        .returning();
+      if (revised) rows[i] = revised;
+    }
     if (
       rows.length !== counts.length ||
-      rows.some(
-        (row, i) =>
-          row.count !== counts[i] ||
-          row.code !== code ||
-          (buckets[i]?.line != null && row.line !== buckets[i]?.line),
-      )
+      rows.some((row, i) => {
+        const line = buckets[i]?.line;
+        return row.count !== counts[i] || (line != null && row.line != null && row.line !== line);
+      })
     )
       throw new ServiceError(409, "Conflicting program hour already recorded", "conflict");
     const result = { analysis, comparisons };
@@ -259,12 +274,7 @@ export function listIncidents(db: Db, workspaceId: string, id?: string, search?:
         and(
           eq(incidents.workspaceId, workspaceId),
           id ? eq(incidents.id, id) : undefined,
-          search
-            ? ilike(
-                incidents.summary,
-                "%" + search.replace(/[\\%_]/g, "\\\\id ? eq(incidents.id, id) : undefined") + "%",
-              )
-            : undefined,
+          search ? ilike(incidents.summary, "%" + search.replace(/[\\%_]/g, "\\$&") + "%") : undefined,
         ),
       )
       .orderBy(desc(signals.hour))

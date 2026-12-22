@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { AuthShell } from "@/components/auth-shell";
 import { safeNext } from "@/lib/me";
 import { apiJson } from "@/lib/server-api";
-import { SignInForm } from "./sign-in-form";
+import { SignInForm, type SignInOptions } from "./sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in · TRiage" };
 
@@ -11,7 +11,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   await connection();
   const { next } = await searchParams;
   const target = safeNext(next);
-  const meta = await apiJson<{ signIn?: { github: boolean; google: boolean } }>("/v1/meta");
+  const meta = await apiJson<{ signIn?: SignInOptions }>("/v1/meta");
   return (
     <AuthShell
       title="Sign in"
@@ -29,7 +29,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </>
       }
     >
-      <SignInForm next={target} social={meta?.signIn ?? { github: false, google: false }} />
+      <SignInForm next={target} options={meta?.signIn} />
     </AuthShell>
   );
 }

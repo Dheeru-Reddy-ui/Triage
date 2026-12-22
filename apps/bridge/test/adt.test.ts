@@ -1,10 +1,11 @@
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { ADTClient } from "abap-adt-api";
-import { expect, it } from "vitest";
-import { mutate, readChange, runChecks } from "../src/adt.js";
-import { endpoint } from "../src/agent.js";
-import { report, scope } from "../src/protocol.js";
+import { expect, it, vi } from "vitest";
+import { mutate, type Reader, readChange, runChecks } from "../src/adt.js";
+import { endpoint, poll } from "../src/agent.js";
+import { type Report, report, scope } from "../src/protocol.js";
 
 const settings = scope.parse({ system: "D01", package: "ZTEAM", transports: ["D01K900001"] });
 const id = settings.transports[0]!;
@@ -110,3 +111,74 @@ it("uses the pinned ADT client against loopback and requires exact consent for e
     server.close();
   }
 }, 30000);
+
+it("beats before each SAP call, reports the second read's time and stops when the API is gone", async () => {
+  let now = Date.UTC(2026, 11, 21, 12);
+  vi.useFakeTimers({ toFake: ["Date"], now });
+  const names = ["ZONE", "ZTWO", "ZTHREE"];
+  let calls = 0;
+  // Every SAP call takes 20 seconds.
+  const slow =
+    <T>(answer: (...args: string[]) => T) =>
+    async (...args: string[]) => {
+      calls++;
+      now += 20_000;
+      vi.setSystemTime(now);
+      return answer(...args);
+    };
+  const nameOf = (url: string) => (url.split("/").at(-1) as string).toUpperCase();
+  const reader = {
+    transportDetails: slow((n) => ({
+      "tm:number": n,
+      "tm:owner": "TEST",
+      "tm:status": "D",
+      tasks: [],
+      objects: names.map((name) => ({ "tm:pgmid": "R3TR", "tm:type": "PROG", "tm:name": name })),
+    })),
+    searchObject: slow((name) => [
+      {
+        "adtcore:name": name,
+        "adtcore:uri": "/sap/bc/adt/programs/programs/" + name.toLowerCase(),
+        "adtcore:packageName": "ZTEAM",
+      },
+    ]),
+    objectStructure: slow((url) => ({ metaData: { "adtcore:name": nameOf(url), "adtcore:changedAt": 1 } })),
+    getObjectSource: slow(() => "REPORT z."),
+    atcCheckVariant: slow(() => "CHECK"),
+    createAtcRun: slow(() => ({ id: "RUN", infos: [] })),
+    atcWorklists: slow(() => ({ id: "RUN", objectSetIsComplete: true, objects: [] })),
+    unitTestRun: slow(() => []),
+  } as unknown as Reader;
+  const snapshot = { capturedAt: new Date(now).toISOString(), components: {}, objects: {} };
+  const watch = { ...settings, qa: snapshot, prod: snapshot, variant: "DEFAULT" };
+  try {
+    let last = now;
+    let longest = 0;
+    const beat = async () => {
+      longest = Math.max(longest, now - last);
+      last = now;
+    };
+    const sent: Report[] = [];
+    await poll(reader, watch, new Map(), async (r) => void sent.push(r), beat);
+    expect(calls).toBeGreaterThan(20);
+    // The API closes a session that is quiet for 90 seconds and refuses observations over 5 minutes old.
+    expect(longest).toBeLessThan(90_000);
+    expect(sent).toHaveLength(1);
+    expect(now - Date.parse(sent[0]?.observedAt ?? "")).toBeLessThan(5 * 60_000);
+    calls = 0;
+    let beats = 0;
+    const lost = async () => {
+      if (++beats > 5) throw Error("Disconnected");
+    };
+    await expect(poll(reader, watch, new Map(), async () => {}, lost)).rejects.toThrow();
+    expect(calls).toBeLessThan(6);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("has a route in the Helm chart", () => {
+  const chart = new URL("../../../infra/helm/triage/templates/ingress.yaml", import.meta.url);
+  expect(readFileSync(chart, "utf8")).toMatch(
+    /path: \/bridge\/connect\s+pathType: Exact\s+backend: \{ service: \{ name: triage-api,/,
+  );
+});

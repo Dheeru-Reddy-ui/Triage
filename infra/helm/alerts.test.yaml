@@ -47,7 +47,7 @@ tests:
         exp_alerts:
           - exp_labels: { severity: critical }
             exp_annotations:
-              summary: A workflow failed or stalled. Inspect release history before retrying.
+              summary: A workflow failed or stalled in the last hour. Inspect release history before retrying.
   - name: scrape interrupted
     interval: 1m
     input_series:

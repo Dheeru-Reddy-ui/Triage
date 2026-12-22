@@ -142,14 +142,15 @@ async function snapshot(tx: Tx, ws: string, line: RetrofitLine, lock = false) {
     .from(retrofitItems)
     .where(and(eq(retrofitItems.workspaceId, ws), eq(retrofitItems.target, target)))
     .orderBy(asc(retrofitItems.mergedAt), asc(retrofitItems.id));
-  const overlay = new Map(accepted.map((r) => [r.object, r.source]));
   const latest = new Map<string, (typeof accepted)[number]>();
   const predecessor = new Map<string, (typeof accepted)[number]>();
   for (const r of accepted) {
     const previous = latest.get(r.object);
     if (previous) predecessor.set(r.id, previous);
-    latest.set(r.object, r);
+    // A superseded change left the project as the newer one made it.
+    if (r.method !== "superseded") latest.set(r.object, r);
   }
+  const overlay = new Map([...latest].flatMap(([key, r]) => (r.source === null ? [] : [[key, r.source]])));
   const projectRevision = digest(accepted.map((r) => r.id));
   const done = new Map(accepted.map((r) => [digest([r.change, r.object]), r]));
   const rows = [];
@@ -171,15 +172,18 @@ async function snapshot(tx: Tx, ws: string, line: RetrofitLine, lock = false) {
         key,
         package: idx.packageOf(key) ?? "",
         config: idx.landscape.config,
-        base: previous?.maintenance ?? source(base),
-        maintenance: merged?.maintenance ?? source(ver),
-        project: previous?.source ?? source(project),
+        base: previous ? previous.maintenance : source(base),
+        maintenance: merged ? merged.maintenance : source(ver),
+        project: previous ? previous.source : source(project),
       };
+      const held = !merged && waiting.has(key);
+      const superseded = Boolean(
+        previous && !merged && reached.has(previous.change) && idx.compareExport(previous.change, ref) >= 0,
+      );
       if (t.customizing.length || item?.op === "delete" || ver?.ddic)
         input.blocked = "Structural changes, deletions and customizing require manual review.";
-      else if (waiting.has(key)) input.blocked = "Resolve the earlier transport for this object first.";
-      else if (previous && idx.compareExport(previous.change, ref) >= 0 && !merged)
-        input.blocked = "An equal or later maintenance change was already applied.";
+      if (held) input.blocked = "Resolve the earlier transport for this object first.";
+      else if (superseded) input.blocked = "An equal or later maintenance change was already applied.";
       else if (previous && !reached.has(previous.change))
         input.blocked =
           "A previously merged maintenance change was rolled back. Reconcile the project manually.";
@@ -191,9 +195,21 @@ async function snapshot(tx: Tx, ws: string, line: RetrofitLine, lock = false) {
             Object.keys(v.files ?? {}).some((f) => f.includes(".testclasses.")) ||
             /\bfor\s+testing\b/i.test(source(v) ?? "")),
       );
-      if (tests && !line.runUnit) input.blocked = "ABAP Unit is required but no runner is connected.";
+      if (tests && !line.runUnit && !held && !superseded)
+        input.blocked = "ABAP Unit is required but no runner is connected.";
       const revision = digest([ws, target, ref, input, tests, projectRevision]);
-      rows.push({ id, ref, key, stages: [...(reached.get(ref) ?? [])], revision, input, merged, tests });
+      rows.push({
+        id,
+        ref,
+        key,
+        stages: [...(reached.get(ref) ?? [])],
+        revision,
+        input,
+        merged,
+        tests,
+        held,
+        superseded,
+      });
     }
   }
   return { rows, overlay };
@@ -201,9 +217,13 @@ async function snapshot(tx: Tx, ws: string, line: RetrofitLine, lock = false) {
 
 type Snapshot = Awaited<ReturnType<typeof snapshot>>;
 type Row = Snapshot["rows"][number];
+const hasSource = (input: RetrofitInput) => input.maintenance !== null && input.project !== null;
 export type ResolveConflicts = (conflicts: Conflict[]) => Promise<RetrofitChoice[] | undefined>;
 function summary(row: Row) {
-  const plan = row.merged ? manualRetrofit("Merged into the project.") : planRetrofit(row.input);
+  const { merged } = row;
+  const plan = merged
+    ? manualRetrofit(merged.note ? "Handled by hand: " + merged.note : "Merged into the project.")
+    : planRetrofit(row.input);
   return {
     id: row.id,
     change: row.ref,
@@ -213,7 +233,10 @@ function summary(row: Row) {
     kind: row.merged ? ("merged" as const) : plan.kind,
     reason: plan.reason,
     conflicts: plan.conflicts.length,
-    mergedAt: row.merged?.mergedAt.toISOString() ?? null,
+    mergedAt: merged?.mergedAt.toISOString() ?? null,
+    // An earlier transport for the same object comes first. A newer one leaves nothing to edit.
+    canResolve: !merged && !row.held,
+    needsSource: !merged && !row.held && !row.superseded && hasSource(row.input),
   };
 }
 export async function retrofitQueue(db: Db, ws: string, line: RetrofitLine) {
@@ -249,7 +272,6 @@ async function preview(line: RetrofitLine, state: Snapshot, row: Row, resolve?: 
     choices: [] as RetrofitChoice[],
     conflicts: 0,
   });
-  if (row.tests && !line.runUnit) return manual("ABAP Unit is required but no runner is connected.");
   if (plan.conflicts.length && resolve) {
     const choices = await resolve(plan.conflicts).catch(() => undefined);
     if (!choices || choices.length !== plan.conflicts.length)
@@ -328,6 +350,75 @@ export async function mergeRetrofit(
         method,
         revision: row.revision,
         hash: digest(candidate),
+      },
+    });
+    return { id: result.id, mergedAt: result.mergedAt.toISOString() };
+  });
+}
+
+/**
+ * Records that a person dealt with a change the merge can't make: customizing, a deletion, a template,
+ * or a conflict edited by hand. Later transports for the object then compare with this state.
+ */
+export async function resolveRetrofit(
+  db: Db,
+  ws: string,
+  line: RetrofitLine,
+  id: string,
+  actor: ReturnType<typeof actorOf>,
+  request: { revision: string; note: string; source?: string | undefined },
+) {
+  const state = await withWorkspace(db, ws, (tx) => snapshot(tx, ws, line));
+  const row = find(state, id, request.revision);
+  if (row.merged) throw new ServiceError(409, "Already merged.");
+  if (row.held) throw new ServiceError(409, "Resolve the earlier transport for this object first.");
+  const { project, maintenance } = row.input;
+  const edited = !row.superseded && hasSource(row.input);
+  if (edited !== (request.source !== undefined))
+    throw new ServiceError(
+      400,
+      edited
+        ? "Include the project source as it is after your work."
+        : "This change has no single source to record.",
+      "bad_request",
+    );
+  if (request.source !== undefined && request.source !== project) {
+    const problem = validateRetrofit(line.idx, line.target, state.overlay, row.key, request.source);
+    if (problem) throw new ServiceError(409, problem);
+  }
+  const method = row.superseded ? "superseded" : "manual";
+  return withWorkspace(db, ws, async (tx) => {
+    const fresh = find(await snapshot(tx, ws, line, true), id, request.revision);
+    if (fresh.merged || fresh.held) throw new ServiceError(409, "Refresh the project.");
+    const [result] = await tx
+      .insert(retrofitItems)
+      .values({
+        workspaceId: ws,
+        target: line.target,
+        change: row.ref,
+        object: row.key,
+        source: request.source ?? project,
+        maintenance,
+        revision: row.revision,
+        actor: actor.actorId,
+        method,
+        note: request.note,
+      })
+      .returning();
+    if (!result) throw new Error("Project revision missing");
+    await appendAudit(tx, ws, {
+      ...actor,
+      action: "retrofit.resolved",
+      subjectType: "retrofit",
+      subjectId: result.id,
+      data: {
+        change: row.ref,
+        key: row.key,
+        target: line.target,
+        method,
+        note: request.note,
+        revision: row.revision,
+        hash: result.source === null ? null : digest(result.source),
       },
     });
     return { id: result.id, mergedAt: result.mergedAt.toISOString() };

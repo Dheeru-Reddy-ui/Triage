@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { KeyVault, loadRoles, type ReviewOutcome, repoRoot } from "@triage/ai";
 import { schema, verifyAudit, withWorkspace } from "@triage/db";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  accountMailer,
   addProviderKey,
   createToken,
   getReview,
@@ -92,6 +93,56 @@ describe("organizations", () => {
       priya,
     );
     expect(res.ok).toBe(false);
+  });
+});
+
+describe("account email", () => {
+  it("resets a password with a link that works once, and signs out other sessions", async () => {
+    const email = "reset@acme.test";
+    const old = await t.signUp(email, "Reset Tester");
+    const ask = (to: string) =>
+      t.call("/request-password-reset", { email: to, redirectTo: "/reset-password" });
+    expect((await ask(email)).status).toBe(200);
+    const links = () => t.links.filter((l) => l.purpose === "reset");
+    expect(links()).toHaveLength(1);
+    // An unknown address gets the same answer and no email.
+    expect((await ask("nobody@acme.test")).status).toBe(200);
+    expect(links()).toHaveLength(1);
+    const url = new URL(links()[0]?.url ?? "");
+    const opened = await t.call(url.pathname.replace("/api/auth", "") + url.search);
+    const landing = new URL(opened.headers.get("location") ?? "", url.origin);
+    expect(landing.pathname).toBe("/reset-password");
+    const body = { newPassword: "test-new-password-0000", token: landing.searchParams.get("token") };
+    expect((await t.call("/reset-password", body)).status).toBe(200);
+    expect((await t.call("/reset-password", body)).ok).toBe(false);
+    const signIn = (password: string) => t.call("/sign-in/email", { email, password });
+    expect((await signIn(TEST_PASSWORD)).ok).toBe(false);
+    expect((await signIn(body.newPassword)).status).toBe(200);
+    expect(await (await t.call("/get-session", undefined, old)).json()).toBeNull();
+  });
+
+  it("mails every kind of link, and never logs one", async () => {
+    const mail = vi.fn(async () => {});
+    const warn = vi.fn();
+    const url = "https://triage.test/x?token=abc&b=1";
+    const send = accountMailer(mail, warn);
+    for (const purpose of ["verify", "reset", "invitation"] as const) await send("a@acme.test", url, purpose);
+    expect(mail).toHaveBeenCalledTimes(3);
+    for (const [m] of mail.mock.calls as unknown as [{ to: string[]; text: string; html: string }][]) {
+      expect(m.to).toEqual(["a@acme.test"]);
+      expect(m.text).toContain(url);
+      expect(m.html).toContain("token=abc&amp;b=1");
+    }
+    expect(warn).not.toHaveBeenCalled();
+    mail.mockRejectedValue(new Error("refused " + url));
+    await expect(send("a@acme.test", url, "verify")).rejects.toThrow();
+    await send("a@acme.test", url, "reset");
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    const without = accountMailer(undefined, warn);
+    await without("a@acme.test", url, "invitation");
+    await expect(without("a@acme.test", url, "verify")).rejects.toThrow();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("token");
   });
 });
 

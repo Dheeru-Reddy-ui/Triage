@@ -56,6 +56,22 @@ export function exchange(socket: WebSocket, data: { type: "ping" } | Report) {
   });
 }
 
+class Disconnected extends Error {}
+
+/** Keeps the session alive through a long scan: the heartbeat gets its turn before each SAP call. */
+function paced(client: Reader, heartbeat: () => Promise<void>): Reader {
+  return new Proxy(client, {
+    get(target, name) {
+      const value = Reflect.get(target, name);
+      if (typeof value !== "function") return value;
+      return async (...args: unknown[]) => {
+        await heartbeat();
+        return value.apply(target, args);
+      };
+    },
+  });
+}
+
 export async function poll(
   client: Reader,
   settings: Scope & { qa: Report["qa"]; prod: Report["prod"]; variant: string },
@@ -63,25 +79,33 @@ export async function poll(
   publish: (r: Report) => Promise<void>,
   heartbeat?: () => Promise<void>,
 ) {
+  const beat = async () => {
+    await heartbeat?.().catch(() => {
+      throw new Disconnected();
+    });
+  };
+  const sap = paced(client, beat);
   for (const id of settings.transports) {
-    await heartbeat?.();
+    await beat();
     let change: Awaited<ReturnType<typeof readChange>>, fingerprint: string, frame: Report;
     try {
-      change = await readChange(client, settings, id);
+      change = await readChange(sap, settings, id);
       fingerprint = createHash("sha256")
         .update(JSON.stringify({ ...change, observedAt: null, qa: settings.qa, prod: settings.prod }))
         .digest("hex");
       if (seen.get(id) === fingerprint) continue;
-      const checks = await runChecks(client, change.sources, settings.variant);
+      const checks = await runChecks(sap, change.sources, settings.variant);
       // Do not attach check evidence to a transport edited while ATC or Unit was running.
-      const verified = await readChange(client, settings, id);
+      const verified = await readChange(sap, settings, id);
       if (
         JSON.stringify({ ...verified, observedAt: null }) !== JSON.stringify({ ...change, observedAt: null })
       )
         throw Error("Source changed during checks");
-      frame = report.parse({ ...change, checks, qa: settings.qa, prod: settings.prod });
+      // The API refuses old observations, and the checks can take minutes: send the time of the second read.
+      frame = report.parse({ ...verified, checks, qa: settings.qa, prod: settings.prod });
       if (Buffer.byteLength(JSON.stringify(frame)) > maxFrame) throw Error("Frame too large");
-    } catch {
+    } catch (e) {
+      if (e instanceof Disconnected) throw e;
       console.error("ADT read or validation failed for", id);
       continue;
     }

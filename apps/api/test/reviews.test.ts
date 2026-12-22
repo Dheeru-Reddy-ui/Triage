@@ -269,6 +269,7 @@ describe("reviews API, offline", () => {
       "/v1/retrofit",
       "/v1/retrofit/{id}",
       "/v1/retrofit/{id}/merge",
+      "/v1/retrofit/{id}/resolve",
       "/v1/retrofit/{id}/suggest",
       "/v1/reviews",
       "/v1/reviews/queue",

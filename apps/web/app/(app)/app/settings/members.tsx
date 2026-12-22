@@ -143,7 +143,7 @@ export function MembersSection({ admin, selfId }: { admin: boolean; selfId?: str
           </form>
         ) : null}
         <p className="text-xs text-ink-subtle">
-          Email delivery arrives later; until then, send the invite link yourself.
+          A server with email set up sends the invitation. You can also copy the link and send it yourself.
         </p>
         <FormError message={error} />
       </CardContent>

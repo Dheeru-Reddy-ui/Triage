@@ -18,6 +18,15 @@ test("compare three sources, protect templates and merge once into a fresh proje
     await page.getByRole("button", { name: "Merge into K5D" }).click();
     await expect(returns).toContainText("Merged");
   }
+  // A template can't be merged here. Someone deals with it by hand and records that.
+  const template = page.getByRole("button", { name: /ZR_TEMPLATE/ });
+  if (!(await template.innerText()).includes("Merged")) {
+    await template.click();
+    await page.getByLabel("What was done").fill("The template owner applied the new rate");
+    await expectAccessible(page);
+    await page.getByRole("button", { name: "Mark as handled" }).click();
+    await expect(template).toContainText("Merged");
+  }
   await page.reload();
   await expect(returns).toContainText("Merged");
 });

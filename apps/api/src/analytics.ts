@@ -8,7 +8,7 @@ import {
   ServiceError,
   type smtpMailer,
 } from "@triage/services";
-import { and, asc, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { LandscapeSource } from "./landscape";
 import { type App, type Platform, principalOf } from "./platform";
 import { json } from "./responses";
@@ -133,12 +133,14 @@ export async function scanWorkspace(db: Db, land: LandscapeSource, workspaceId: 
         tx
           .select({ object: t.object, change: t.change, exact: sql<boolean>`${t.source} = ${t.maintenance}` })
           .from(t)
-          .where(and(eq(t.workspaceId, workspaceId), eq(t.target, line.target)))
+          .where(and(eq(t.workspaceId, workspaceId), eq(t.target, line.target), ne(t.method, "superseded")))
           .orderBy(asc(t.mergedAt), asc(t.id)),
       );
       const revisions = new Map<string, number | "merged">();
       for (const row of accepted) {
-        const version = line.idx.transports.get(row.change)?.items.find((i) => i.key === row.object)?.v;
+        const item = line.idx.transports.get(row.change)?.items.find((i) => i.key === row.object);
+        if (!item) continue; // Customizing isn't an object revision.
+        const version = item.v;
         revisions.set(row.object, row.exact && version !== undefined ? version : "merged");
       }
       const project = compareLandscape(line.idx, events, {

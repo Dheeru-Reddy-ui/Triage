@@ -24,19 +24,22 @@ const upload = z.strictObject({
 const { ticketLinks, importedChanges } = schema;
 
 export function preview(input: z.infer<typeof upload>) {
-  let records: string[][];
+  let parsed: { record: string[]; info: { lines: number } }[];
   try {
-    records = parse(input.csv, {
+    // With `info`, each row comes with its position; the package's types leave that out.
+    parsed = parse(input.csv, {
+      info: true,
       bom: true,
       skip_empty_lines: true,
       trim: true,
       max_record_size: 4096,
       delimiter: input.csv.split("\n")[0]?.includes(";") ? ";" : ",",
-    });
+    }) as unknown as typeof parsed;
   } catch {
     throw new ServiceError(400, "Invalid CSV format or row length");
   }
-  const headers = records.shift() ?? [];
+  const headers = parsed.shift()?.record ?? [];
+  const records = parsed.map((p) => p.record);
   if (
     !records.length ||
     records.length > 1000 ||
@@ -72,7 +75,8 @@ export function preview(input: z.infer<typeof upload>) {
       description.length <= 500 &&
       !(author + description).includes("\0");
     seen.add(ref);
-    return { line: i + 2, ref, ticket, author, description, valid };
+    // The line in the file: blank lines count, and a record over several lines is named by its last.
+    return { line: parsed[i]?.info.lines ?? i + 2, ref, ticket, author, description, valid };
   });
   const digest = createHash("sha256").update(JSON.stringify({ headers, map, rows })).digest("hex");
   return { headers, mapping: map, rows, digest };
